@@ -10,5 +10,7 @@ export default defineConfig({
   },
   networks: {
     hardhatMainnet: { type: 'edr-simulated', chainType: 'l1', chainId: 31337, accounts: { count: 80 } },
+    localhost: { type: 'http', chainType: 'l1', chainId: 31337,
+      url: process.env.AEGIS_LOCAL_RPC_URL || 'http://127.0.0.1:8545' },
   },
 });

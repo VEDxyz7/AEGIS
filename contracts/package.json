@@ -3,14 +3,14 @@
   "private": true,
   "type": "module",
   "devDependencies": {
-    "hardhat": "3.25.0",
     "@fhevm/hardhat-plugin-v3": "0.14.2",
     "@fhevm/sdk": "0.14.10",
     "@fhevm/solidity": "0.14.9",
+    "@nomicfoundation/hardhat-toolbox-mocha-ethers": "4.0.0",
     "@openzeppelin/confidential-contracts": "0.5.3",
     "@openzeppelin/contracts": "5.6.1",
     "@openzeppelin/contracts-upgradeable": "5.6.1",
-    "@nomicfoundation/hardhat-toolbox-mocha-ethers": "4.0.0",
+    "hardhat": "3.25.0",
     "viem": "2.58.15"
   },
   "overrides": {
@@ -19,6 +19,12 @@
     }
   },
   "scripts": {
-    "test": "hardhat test mocha"
+    "test": "hardhat test mocha",
+    "build": "hardhat build",
+    "aegis": "node --env-file-if-exists=.env scripts/aegis.ts",
+    "local-node": "node scripts/local-node.ts"
+  },
+  "dependencies": {
+    "@zama-fhe/sdk": "3.10.0"
   }
 }

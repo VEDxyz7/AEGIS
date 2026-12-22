@@ -3,7 +3,7 @@
 ## Status on 22 December 2026
 
 - Milestone (a) passed in Zama's local mock. The prototype is unaudited and has never run on BSC testnet.
-- The contracts and synthetic simulation pass locally, including 20 seeded schedules and parity on 150 per-round receipts. No keeper, web app or deployment is verified.
+- The contracts, synthetic simulation and two local rehearsals pass. The read-only BSC check passed. A web app and a BSC deployment remain pending.
 
 ## Milestone (a) results
 
@@ -21,7 +21,7 @@ Installed versions from `npm ls --depth=0` were `@fhevm/solidity@0.11.1`, `@fhev
 
 ## Next step
 
-Phase 4 builds testnet readiness scripts, rehearses both programmes on a local node and runs the read-only BSC network check.
+Phase 5 checks the test suite against isolated contract mutations, reviews defensive risks and records the audit and final report.
 
 ## Phase 1 migration
 
@@ -50,6 +50,12 @@ The initial 2.60M HCU per family exceeded the limit at eight. Removing a redunda
 
 The dependency-free TypeScript package uses Node 24's type stripping and `npm ci --offline --no-audit`. `npm test` passed all three simulation tests. Regeneration reproduced the JSON, CSV and [results page](RESULTS.md) byte for byte, and every scenario met all four calibration targets exactly. The local contract suite ended with `17 passing (15s)` and matched all 150 transfer receipts and 50 ending balances in the parity fixture.
 
+## Phase 4 readiness
+
+Both programmes settled and swept on a loopback node. Verified all family, agency and treasury balances, the second and third main refunds, held refunds in the small case, and all public cursor events. A keeper child process was terminated after six families and resumed from that cursor without duplicate receipts. The public writer refused to proceed without its confirmation flag. The contracts suite had `19 passing (19s)` and the simulator had three passing tests. The small `full` CLI command also returned `status: complete` locally. Gas breakdown and estimate are in the [runbook](TESTNET_RUNBOOK.md#gas-estimate).
+
+`npm run aegis -- check-network` returned chain ID `97`, gas price `100000000` wei (`0.1` gwei), both token decimals `6`, and the wrapper underlying `0xF468c93b4F9c5Fc72698d0674B7C5c61ceD124DC`. Bytecode lengths were ACL `170`, executor `170`, input verifier `170`, KMS verifier `170`, protocol config `170`, HCU limit `170`, registry `176`, cUSDCMock `212` and USDCMock `4482` bytes. No public-network transaction was sent.
+
 ## Decision log
 
 | Date | Decision and reason |
@@ -73,6 +79,7 @@ The dependency-free TypeScript package uses Node 24's type stripping and `npm ci
 | 22 December 2026 | Initialise Git inside AEGIS for the five requested local commits. The enclosing home-directory repository had no commits. |
 | 22 December 2026 | Use a public roster ceiling and cap bound to protect encrypted arithmetic. Include the expected public cursor in `process` so stale batches fail without reapplying payments. [Arithmetic and cursor](ARCHITECTURE.md#per-person-change) |
 | 22 December 2026 | Calibrate synthetic second offers to the WFP overlap figure and measure actual above-limit spending separately. Allocate budgets proportionally and count each earlier record once when a different organisation can see it. |
+| 22 December 2026 | Use main demo seed 7251 and a fixed four-family sweep fixture. Provision uniform agency test balances so visible wrapping does not disclose the funding amount. The read-only BSC price and the local receipt totals inform the runbook's estimate. |
 
 ## Reference discrepancies
 

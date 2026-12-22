@@ -1,0 +1,48 @@
+import { setTimeout as wait } from 'node:timers/promises';
+
+export const GAS_LIMIT = 16_777_216;
+export const DEFAULT_BATCH = 6;
+
+function retryType(error: unknown): 'capacity' | 'temporary' | undefined {
+  const e = error as { code?: string; data?: unknown; message?: string; info?: { error?: { data?: unknown } } };
+  const message = [e.code, JSON.stringify(e.data), JSON.stringify(e.info?.error?.data), e.message].join(' ');
+  if (/0x77e3c293|HCU|out of gas|gas (?:limit|required) exceeds|transaction gas limit/i.test(message)) return 'capacity';
+  if (/timeout|TIMEOUT|NETWORK_ERROR|SERVER_ERROR|socket|ECONNRESET|rate limit|429|503|ETIMEDOUT|nonce|already known/i.test(message)) return 'temporary';
+}
+
+export async function runKeeper(aegis, agency: number, requested = DEFAULT_BATCH, onBatch = async (_receipt, _next) => {}) {
+  if (!Number.isSafeInteger(requested) || requested < 1) throw new Error('Batch size must be a positive integer');
+  let batchSize = requested;
+  let retries = 0;
+  while (true) {
+    let state;
+    try {
+      state = await aegis.roundOf(agency);
+    } catch (error) {
+      if (retryType(error) !== 'temporary' || ++retries > 3) throw error;
+      await wait(200 * retries);
+      continue;
+    }
+    if (state.status !== 2n) return state;
+    let receipt;
+    try {
+      receipt = await (await aegis.process(agency, state.next, batchSize, { gasLimit: GAS_LIMIT })).wait();
+    } catch (error) {
+      const type = retryType(error);
+      const current = await aegis.roundOf(agency).catch(() => undefined);
+      if (current && (current.next !== state.next || current.status !== 2n)) {
+        retries = 0;
+        continue;
+      }
+      if (type === 'capacity' && batchSize > 1) {
+        batchSize = Math.max(1, Math.floor(batchSize / 2));
+        continue;
+      }
+      if (type !== 'temporary' || ++retries > 3) throw error;
+      await wait(200 * retries);
+      continue;
+    }
+    retries = 0;
+    await onBatch(receipt, Number(state.next));
+  }
+}

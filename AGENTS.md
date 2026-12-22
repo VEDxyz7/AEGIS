@@ -44,7 +44,10 @@ AEGIS lets aid agencies share one confidential limit per family. A later payment
 | --- | --- |
 | Copy the reference for the baseline | From the project root, `baseline_dir="$(mktemp -d "${TMPDIR:-/tmp}/aegis-baseline.XXXXXX")" && cp -R reference/. "$baseline_dir/"` |
 | Install and run the baseline once authorised | `cd "$baseline_dir" && npm ci && npm test` in the same shell |
-| Migrated contract tests, deploy, keeper, simulation, web dev and build | TBD as each entry point lands |
+| Working contract tests | `cd contracts && npm test` |
+| Offline simulation tests and outputs | `cd simulation && npm test && npm run simulate` |
+| Local programme and read-only BSC check | [TESTNET_RUNBOOK](docs/TESTNET_RUNBOOK.md) |
+| Web dev and build | TBD |
 
 ## Definition of done
 
