@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { compare, generate, limitPerPerson, organisations, scenarios, targets } from '../src/calibration.ts';
+import { compare, generate, limitPerPerson, organisations, partialDiagnostics, scenarios, targets } from '../src/calibration.ts';
 import { parityFixture, programmePayments } from '../src/model.ts';
 
 test('all assumptions reproduce the WFP calibration inputs with 18 fictional organisations', () => {
@@ -40,4 +40,30 @@ test('policy outputs distinguish overspend, denied top-ups and disclosure', () =
   const [, full] = compare(generate(220226, { partialShare: 0, firstShare: 50 }));
   assert.equal(full.stillOwed, 0);
   assert.deepEqual(programmePayments(parityFixture()).map(round => round.length), [50, 50, 50]);
+});
+
+test('partial-cohort weighting and owed amounts hold across 256 seeds per scenario', () => {
+  for (const assumption of scenarios) {
+    let peopleShare = 0;
+    let secondPaymentShare = 0;
+    let count = 0;
+    for (let seed = 220226; seed < 220482; seed++) {
+      const data = generate(seed, assumption);
+      const d = partialDiagnostics(data);
+      const [noCheck, shared, aegis] = compare(data);
+      assert.equal(shared.stillOwed, d.owed);
+      assert.equal(d.owed + noCheck.aboveLimit, targets.secondPayments);
+      assert.equal(shared.visibleRecords, targets.overlapHouseholds);
+      assert.equal(noCheck.visibleRecords, 0);
+      assert.deepEqual(aegis, { policy: 'AEGIS', aboveLimit: 0, stillOwed: 0, visibleRecords: 0 });
+      peopleShare += d.peopleShare;
+      secondPaymentShare += d.secondPaymentShare;
+      count = data.partialCount;
+    }
+    assert.ok(Math.abs(peopleShare / 256 - count / targets.overlapHouseholds) < .003);
+    assert.ok(Math.abs(secondPaymentShare / 256 - count / targets.overlapHouseholds) < .003);
+  }
+  const original = partialDiagnostics(generate(220226, { partialShare: 50, firstShare: 25 }));
+  assert.equal(original.owed, 616_352);
+  assert.equal(original.owed, original.partialSecondPayments);
 });

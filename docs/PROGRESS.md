@@ -21,7 +21,11 @@ Installed versions from `npm ls --depth=0` were `@fhevm/solidity@0.11.1`, `@fhev
 
 ## Next step
 
-Review [REPORT_1](REPORT_1.md) and the open design risks before authorising a future live smoke test. The web app is outside this work.
+Run the seven review parts locally. Public deployment and web coding remain pending.
+
+## Review progress
+
+- Part 1 passed four simulation tests. At the original seed, all UAH 616,352 in second offers to the 40 partial families fits into the remaining room. The WFP amount is a budget for second offers. The larger 75% fraction applies to household caps. Partial families held 50.15% of overlap people against 50.63% of families. Kept the size-independent selection and reported 256 seeds for each scenario. The 50% / 25% median owed is UAH 619,271 with a UAH 597,113–641,923 interval. [Diagnostics and sensitivity](RESULTS.md)
 
 ## Phase 1 migration
 

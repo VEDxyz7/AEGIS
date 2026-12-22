@@ -42,6 +42,7 @@ function allocate(total: number, capacities: number[]): number[] {
 
 export function generate(seed: number, { partialShare, firstShare }: Assumptions) {
   const random = seeded(seed);
+  // The cohort positions are fixed before drawing sizes. Partial membership never uses size or offer value.
   const households: Household[] = Array.from({ length: targets.households }, (_, i) => ({
     id: `synthetic-${i + 1}`, size: i < targets.overlapHouseholds ? 3 + Math.floor(random() * 3) : 1 + Math.floor(random() * 5),
   }));
@@ -64,6 +65,23 @@ export function generate(seed: number, { partialShare, firstShare }: Assumptions
   const second = secondAmounts.map((amount, i) => makeOffer(eligible[i],
     organisations[(firstOrgs[i] + 1 + Math.floor(random() * (organisations.length - 1))) % organisations.length], amount));
   return { synthetic: true, seed, partialShare, firstShare, partialCount, households, first, second };
+}
+
+export function partialDiagnostics(data: ReturnType<typeof generate>) {
+  let people = 0;
+  let partialPeople = 0;
+  let partialSecondPayments = 0;
+  let owed = 0;
+  for (const [i, offer] of data.second.entries()) {
+    const size = data.households[i].size;
+    people += size;
+    if (i >= data.partialCount) continue;
+    partialPeople += size;
+    partialSecondPayments += offer.amount;
+    owed += Math.min(offer.amount, size * limitPerPerson - data.first[i].amount);
+  }
+  return { people, partialPeople, partialSecondPayments, owed,
+    peopleShare: partialPeople / people, secondPaymentShare: partialSecondPayments / targets.secondPayments };
 }
 
 export function compare(data: ReturnType<typeof generate>) {
