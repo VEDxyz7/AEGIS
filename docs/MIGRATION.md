@@ -6,6 +6,12 @@ The working contracts package uses the [migration reference manifest](../migrati
 
 The local tests use the plugin runtime. App and keeper live clients use stable `@zama-fhe/sdk@3.10.0`. Its underlying SDK does not ship a BSC testnet preset, so live client configuration must use the sourced chain values below. Client behaviour on testnet remains unverified.
 
+## Zod advisory
+
+The previous runtime audit reached `zod@3.25.76` through `@zama-fhe/sdk@3.10.0` → `viem@2.58.15` → `abitype@1.2.3` and its optional Zod peer. That peer accepts `^3.22.0 || ^4.0.0`. The SDK's own Zod was already on `4.6.7`. The advisory describes memory exhaustion in array validation and lists `4.6.6` as patched. [GitHub advisory GHSA-mrhx-c7xc-m3w5](https://github.com/advisories/GHSA-mrhx-c7xc-m3w5)
+
+The CLI has no app-level import of `abitype/zod`. Module tracing of its SDK and adapter imports did not load that entry point. A direct smoke test loaded it successfully with patched Zod and parsed a valid ABI. A scoped npm override now resolves `abitype`'s Zod to `4.6.7`. A clean `npm ci` and both suites passed, and `npm audit --omit=dev` found zero vulnerabilities. The full graph still reports 14 high and three moderate advisories in development dependencies, including Hardhat packages with Zod 3 peers. Keep the existing toolchain pins and rerun audits for the future independent web package. Live relayer code paths remain untested.
+
 ## BSC testnet settings
 
 Chain ID **97**, Solidity config **`ZamaMultiChainConfig`**, SDK preset **`bscTestnet`**, Foundry alias **`bnb_smart_chain_testnet`**. The shared relayer is `https://relayer.testnet.zama.org`. Its BSC preset requires no API key. The network's listed public RPC is `https://data-seed-prebsc-1-s1.bnbchain.org:8545`. The SDK's gateway chain ID is `10901`. [Solidity package](https://registry.npmjs.org/@fhevm%2fsolidity/0.14.9) · [Zama SDK configuration](https://docs.zama.org/protocol/sdk/guides/configuration) · [Zama chain and relayer table](https://docs.zama.org/protocol/solidity-guides/foundry/reference/chains-and-rpc#testnet-bnb_smart_chain_testnet) · [SDK preset package](https://registry.npmjs.org/@fhevm%2fsdk/0.14.10) · [BNB network settings](https://docs.bnbchain.org/bnb-smart-chain/developers/wallet-configuration/)
