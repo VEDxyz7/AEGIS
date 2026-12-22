@@ -30,7 +30,7 @@ Run these steps from `contracts/`. **Only the operator runs commands containing 
    npm run verify-live -- --controls
    ```
 
-   Expect chain `97`, code at the configured hosts, six decimals in both tokens and the expected underlying. Check that `paused` is `false`. The wrapper publishes global pause controls. The selector check found none of the probed per-wallet control interfaces and cannot rule out custom or future restrictions. A token call that refuses a wallet can block its whole round. If the wrapper is paused or addresses differ, stop and investigate the configured token and chain before funding.
+   Expect chain `97`, code at the configured hosts, six decimals in both tokens, wrapper rate 1 and the expected underlying. Check that `paused` is `false`. The wrapper publishes global pause controls. The selector check found none of the probed per-wallet control interfaces and cannot rule out custom or future restrictions. A token call that refuses a wallet can block its whole round. If the wrapper is paused or addresses differ, stop and investigate the configured token and chain before funding.
 
 5. **Run the four-family programme with one family per batch.**
 
@@ -83,8 +83,20 @@ npm run wallets -- share --network local
 npm run aegis -- check-network --network local
 npm run aegis -- full --network local --programme small --batch-size 1
 npm run verify-live -- --network local --file deployments/local-small.json
+npm run aegis -- export-events --record deployments/local-small.json
 npm run aegis -- full --network local --programme main --batch-size 6
 npm run verify-live -- --network local --file deployments/local-main.json
+npm run aegis -- export-events --record deployments/local-main.json
 ```
 
 Local development wallets stand in for the generated operator wallets and the faucet. Use fresh record paths if repeating against a new local node. The local clock advances automatically and the mock’s plaintext storage can change gas with value, so local gas separation is informational. Testnet run gas and relayer timings remain unmeasured until operator verification.
+
+## Gas estimate
+
+| Programme | Local journal gas | Local processing HCU | Estimated testnet gas | At 0.1 gwei |
+| --- | ---: | ---: | ---: | ---: |
+| Four households, batch 1 | 45,761,938 | 28,573,304 | 47,892,594 | 0.00479 tBNB |
+| 50 households, batch 6 | 346,283,633 | 357,166,300 | 348,414,289 | 0.03484 tBNB |
+| Combined | 392,045,571 | 385,739,604 | 396,306,883 | 0.03963 tBNB |
+
+The estimate includes enrolment, removes local-only token deployment and mint, and allows 6M gas for testnet provisioning per programme. Budget 0.06 tBNB at the quoted price, including the role-share buffer. Recompute at the observed gas price. Real gas, HCU and relayer latency remain unmeasured.

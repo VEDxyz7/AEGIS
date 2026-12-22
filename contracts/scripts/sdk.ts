@@ -11,5 +11,5 @@ export function liveSdk(rpc: string, signer) {
     verifyingContractAddressDecryption: '0x5d8bd78e2ea6bbe41f26dfe9fdaeaa349e077478',
     verifyingContractAddressInputVerification: '0x483b9de06e4e4c7d35ccf5837a1668487406d955',
     keyVerification: { chain: sepolia } } as const;
-  return new ZamaSDK(createConfig({ chains: [chain], relayers: { 97: node() }, signer, telemetry: 'off' }));
+  return new ZamaSDK(createConfig({ chains: [chain], relayers: { 97: node() }, signer, permitTTL: 1, telemetry: 'off' }));
 }

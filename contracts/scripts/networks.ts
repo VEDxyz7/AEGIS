@@ -28,15 +28,15 @@ export async function checkNetwork(provider = new JsonRpcProvider(bscRpc())) {
     name, (await provider.getCode(address)).slice(2).length / 2,
   ])));
   if (Object.values(code).includes(0)) throw new Error('A configured contract has no bytecode');
-  const abi = ['function decimals() view returns (uint8)', 'function underlying() view returns (address)'];
+  const abi = ['function decimals() view returns (uint8)', 'function underlying() view returns (address)', 'function rate() view returns (uint256)'];
   const underlying = new Contract(protocol.USDCMock, abi, provider);
   const wrapper = new Contract(protocol.cUSDCMock, abi, provider);
-  const [underlyingDecimals, wrappedDecimals, asset, gasPrice] = await Promise.all([
-    underlying.decimals(), wrapper.decimals(), wrapper.underlying(), provider.send('eth_gasPrice', []),
+  const [underlyingDecimals, wrappedDecimals, asset, rate, gasPrice] = await Promise.all([
+    underlying.decimals(), wrapper.decimals(), wrapper.underlying(), wrapper.rate(), provider.send('eth_gasPrice', []),
   ]);
   if (underlyingDecimals !== BigInt(DECIMALS) || wrappedDecimals !== BigInt(DECIMALS) ||
-    asset.toLowerCase() !== protocol.USDCMock) throw new Error('Unexpected wrapper configuration');
+    asset.toLowerCase() !== protocol.USDCMock || rate !== 1n) throw new Error('Unexpected wrapper configuration');
   return { chainId: Number(chainId), bytecodeBytes: code, underlyingDecimals: Number(underlyingDecimals),
-    wrappedDecimals: Number(wrappedDecimals), underlying: asset, gasPriceWei: BigInt(gasPrice).toString(),
+    wrappedDecimals: Number(wrappedDecimals), underlying: asset, wrapperRate: rate.toString(), gasPriceWei: BigInt(gasPrice).toString(),
     gasPriceGwei: formatUnits(BigInt(gasPrice), 9) };
 }

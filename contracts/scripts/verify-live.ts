@@ -79,7 +79,9 @@ async function cli() {
               await sdk.permits.grantPermit([address]);
               const values = await sdk.decryption.decryptValues(handles.map(encryptedValue => ({ encryptedValue, contractAddress: address })));
               actual = handles.map(handle => values[handle]);
-            } finally { await sdk.permits.clear(); }
+            } finally {
+              try { await sdk.permits.clear(); } finally { sdk.terminate(); }
+            }
           }
           const equals = actual.every((value, j) => BigInt(value) === [BigInt(demo.sizes[i]), BigInt(demo.sizes[i]) * demo.limit, expected.families[i]][j]);
           console.log(`Family ${i + 1}: ${equals ? 'PASS' : 'FAIL'}`);
