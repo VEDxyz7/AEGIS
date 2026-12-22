@@ -1,5 +1,7 @@
 # AEGIS engineering report 1
 
+This is the first engineering checkpoint. The [follow-up review](REPORT_2.md) supersedes its open proof-recovery, round-order and runtime Zod findings and includes fresh measurements.
+
 22 December 2026. Five local commits, one per phase. The two reference directories were preserved. BSC activity was limited to read-only checks. No web app was started.
 
 ## Phase status

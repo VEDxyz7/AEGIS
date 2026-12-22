@@ -8,8 +8,8 @@ Multiple aid agencies can owe support to the same family under one shared progra
 
 1. An independent registrar applies the agencies' published criteria, checks family identity off-chain and enrols each wallet with an encrypted household size and one encrypted yes/no per agency. The registrar locks the roster before funding.
 2. Each agency submits one encrypted per-person offer. The app warns before submitting an above-limit offer. The contract funds at the [capped rate](ARCHITECTURE.md#per-person-change) and collects the full required deposit or zero. Zama's signed yes/no confirms funding.
-3. A keeper processes every enrolled family in batches for each funded round. The family receives `min(offer, limit - already received)`, with an encrypted zero when uncovered.
-4. After closing, an agency gets one refund if enough covered families were paid in full and enough were reduced. Any held balance goes to the agreed treasury after the sweep delay. The auditor can confirm the outcome. See [settlement mechanics](ARCHITECTURE.md#sweep-delay).
+3. A keeper processes funded rounds in confirmation order and visits every enrolled family in each round. The family receives `min(offer, limit - already received)`, with an encrypted zero when uncovered.
+4. After closing, an agency gets one refund if enough covered families were paid in full and enough were reduced. Any held balance goes to the agreed treasury after the sweep delay. If a funding proof stays unavailable past the recovery deadline, anyone can cancel that round and return its deposit. See [settlement mechanics](ARCHITECTURE.md#contract-lifecycle).
 
 | Screen | User and task |
 | --- | --- |
