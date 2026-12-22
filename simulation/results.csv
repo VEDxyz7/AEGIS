@@ -1,0 +1,37 @@
+synthetic,seed,assumed_partial_share_pct,assumed_first_share_pct,partial_families,policy,above_limit_uah,still_owed_uah,visible_earlier_records
+true,220226,0,25,0,No check,1228912,0,0
+true,220226,0,25,0,Shared records,0,0,79
+true,220226,0,25,0,AEGIS,0,0,0
+true,220226,0,50,0,No check,1228912,0,0
+true,220226,0,50,0,Shared records,0,0,79
+true,220226,0,50,0,AEGIS,0,0,0
+true,220226,0,75,0,No check,1228912,0,0
+true,220226,0,75,0,Shared records,0,0,79
+true,220226,0,75,0,AEGIS,0,0,0
+true,220226,10,25,8,No check,1101132,0,0
+true,220226,10,25,8,Shared records,0,127780,79
+true,220226,10,25,8,AEGIS,0,0,0
+true,220226,10,50,8,No check,1115692,0,0
+true,220226,10,50,8,Shared records,0,113220,79
+true,220226,10,50,8,AEGIS,0,0,0
+true,220226,10,75,8,No check,1172302,0,0
+true,220226,10,75,8,Shared records,0,56610,79
+true,220226,10,75,8,AEGIS,0,0,0
+true,220226,25,25,20,No check,905704,0,0
+true,220226,25,25,20,Shared records,0,323208,79
+true,220226,25,25,20,AEGIS,0,0,0
+true,220226,25,50,20,No check,942532,0,0
+true,220226,25,50,20,Shared records,0,286380,79
+true,220226,25,50,20,AEGIS,0,0,0
+true,220226,25,75,20,No check,1085722,0,0
+true,220226,25,75,20,Shared records,0,143190,79
+true,220226,25,75,20,AEGIS,0,0,0
+true,220226,50,25,40,No check,612560,0,0
+true,220226,50,25,40,Shared records,0,616352,79
+true,220226,50,25,40,AEGIS,0,0,0
+true,220226,50,50,40,No check,682792,0,0
+true,220226,50,50,40,Shared records,0,546120,79
+true,220226,50,50,40,AEGIS,0,0,0
+true,220226,50,75,40,No check,955852,0,0
+true,220226,50,75,40,Shared records,0,273060,79
+true,220226,50,75,40,AEGIS,0,0,0

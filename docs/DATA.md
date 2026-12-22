@@ -15,9 +15,9 @@ Use UAH 12,300 per person for three months only in the live demo and its validat
 ## Synthetic dataset
 
 - Use a documented seed, stable ordering and fictional organisations. Each offer record has a household ID, organisation, category, currency, amount, start and end. Keep assumed household sizes in the synthetic roster so the same records can be evaluated against per-person limits.
-- Calibrate at 1:1,000 to about 1,124 households, UAH 10,514,613 planned, 79 overlapping households and UAH 1,228,912 overlap. Use integer units, record any rounding, and report the targets alongside achieved totals. Define the calibration overlap as the above-limit money under the no-check policy. Its size is set from WFP's figure.
-- Generate non-overlapping and overlapping offers in a stable order. Allocate the overlap budget across the overlapping households and keep the combined planned budget fixed. For full overlap, the prior offer fills the limit. For partial overlap, the later offer includes both a payable gap and excess. Use the same roster, records and ordering for all policies within a scenario.
-- Show multiple scenarios from all-full to all-partial overlap, with intermediate shares. Publish the assumed share, household-size distribution, assumed caps, ordering and seed. Treat household counts and budgets as calibration constraints, with the full/partial mix and per-household records as assumptions. Label the dataset, outputs and demo views **synthetic**.
+- The 1:1,000 calibration uses 1,124 households, UAH 10,514,613 planned, 79 households with a planned second payment and UAH 1,228,912 of second payments. The second-payment amount comes from WFP's published overlap total. Above-limit money is then measured separately for each policy and scenario.
+- Use the same roster and ordering across policies. The earlier offer fills the limit for full overlap and pays the assumed fraction of the limit for partial overlap. Allocate the second payments and the residual first-offer budget proportionally to household caps and reconcile rounding in integer UAH.
+- Vary the partial share at 0%, 10%, 25% and 50% and the first-payment fraction at 25%, 50% and 75% of the cap. Both are assumptions. [Synthetic results](RESULTS.md) documents the seed and generated sizes.
 
 ## Policies and measures
 

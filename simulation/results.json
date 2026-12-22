@@ -1,0 +1,336 @@
+{
+  "synthetic": true,
+  "seed": 220226,
+  "currency": "UAH",
+  "limitPerPerson": 6660,
+  "organisations": [
+    "Amber Commons",
+    "Birch Relief",
+    "Cedar Table",
+    "Dawn Bridge",
+    "Elm Haven",
+    "Fern Support",
+    "Grove Partners",
+    "Harbor Meadow",
+    "Indigo Pantry",
+    "Juniper Circle",
+    "Kestrel Trust",
+    "Linden House",
+    "Maple Neighbours",
+    "North Orchard",
+    "Oak Lantern",
+    "Pine Shelter",
+    "Quill Community",
+    "River Vale"
+  ],
+  "targets": {
+    "households": 1124,
+    "planned": 10514613,
+    "overlapHouseholds": 79,
+    "secondPayments": 1228912
+  },
+  "overlapSource": "The overlap size is an input taken from WFP’s published total. Second offers are calibrated to it.",
+  "assumptions": "Partial share is the assumed percentage of overlap families whose first payment was partial. First share is their assumed first payment as a percentage of the limit.",
+  "cases": [
+    {
+      "partialShare": 0,
+      "firstShare": 25,
+      "partialCount": 0,
+      "policies": [
+        {
+          "policy": "No check",
+          "aboveLimit": 1228912,
+          "stillOwed": 0,
+          "visibleRecords": 0
+        },
+        {
+          "policy": "Shared records",
+          "aboveLimit": 0,
+          "stillOwed": 0,
+          "visibleRecords": 79
+        },
+        {
+          "policy": "AEGIS",
+          "aboveLimit": 0,
+          "stillOwed": 0,
+          "visibleRecords": 0
+        }
+      ]
+    },
+    {
+      "partialShare": 0,
+      "firstShare": 50,
+      "partialCount": 0,
+      "policies": [
+        {
+          "policy": "No check",
+          "aboveLimit": 1228912,
+          "stillOwed": 0,
+          "visibleRecords": 0
+        },
+        {
+          "policy": "Shared records",
+          "aboveLimit": 0,
+          "stillOwed": 0,
+          "visibleRecords": 79
+        },
+        {
+          "policy": "AEGIS",
+          "aboveLimit": 0,
+          "stillOwed": 0,
+          "visibleRecords": 0
+        }
+      ]
+    },
+    {
+      "partialShare": 0,
+      "firstShare": 75,
+      "partialCount": 0,
+      "policies": [
+        {
+          "policy": "No check",
+          "aboveLimit": 1228912,
+          "stillOwed": 0,
+          "visibleRecords": 0
+        },
+        {
+          "policy": "Shared records",
+          "aboveLimit": 0,
+          "stillOwed": 0,
+          "visibleRecords": 79
+        },
+        {
+          "policy": "AEGIS",
+          "aboveLimit": 0,
+          "stillOwed": 0,
+          "visibleRecords": 0
+        }
+      ]
+    },
+    {
+      "partialShare": 10,
+      "firstShare": 25,
+      "partialCount": 8,
+      "policies": [
+        {
+          "policy": "No check",
+          "aboveLimit": 1101132,
+          "stillOwed": 0,
+          "visibleRecords": 0
+        },
+        {
+          "policy": "Shared records",
+          "aboveLimit": 0,
+          "stillOwed": 127780,
+          "visibleRecords": 79
+        },
+        {
+          "policy": "AEGIS",
+          "aboveLimit": 0,
+          "stillOwed": 0,
+          "visibleRecords": 0
+        }
+      ]
+    },
+    {
+      "partialShare": 10,
+      "firstShare": 50,
+      "partialCount": 8,
+      "policies": [
+        {
+          "policy": "No check",
+          "aboveLimit": 1115692,
+          "stillOwed": 0,
+          "visibleRecords": 0
+        },
+        {
+          "policy": "Shared records",
+          "aboveLimit": 0,
+          "stillOwed": 113220,
+          "visibleRecords": 79
+        },
+        {
+          "policy": "AEGIS",
+          "aboveLimit": 0,
+          "stillOwed": 0,
+          "visibleRecords": 0
+        }
+      ]
+    },
+    {
+      "partialShare": 10,
+      "firstShare": 75,
+      "partialCount": 8,
+      "policies": [
+        {
+          "policy": "No check",
+          "aboveLimit": 1172302,
+          "stillOwed": 0,
+          "visibleRecords": 0
+        },
+        {
+          "policy": "Shared records",
+          "aboveLimit": 0,
+          "stillOwed": 56610,
+          "visibleRecords": 79
+        },
+        {
+          "policy": "AEGIS",
+          "aboveLimit": 0,
+          "stillOwed": 0,
+          "visibleRecords": 0
+        }
+      ]
+    },
+    {
+      "partialShare": 25,
+      "firstShare": 25,
+      "partialCount": 20,
+      "policies": [
+        {
+          "policy": "No check",
+          "aboveLimit": 905704,
+          "stillOwed": 0,
+          "visibleRecords": 0
+        },
+        {
+          "policy": "Shared records",
+          "aboveLimit": 0,
+          "stillOwed": 323208,
+          "visibleRecords": 79
+        },
+        {
+          "policy": "AEGIS",
+          "aboveLimit": 0,
+          "stillOwed": 0,
+          "visibleRecords": 0
+        }
+      ]
+    },
+    {
+      "partialShare": 25,
+      "firstShare": 50,
+      "partialCount": 20,
+      "policies": [
+        {
+          "policy": "No check",
+          "aboveLimit": 942532,
+          "stillOwed": 0,
+          "visibleRecords": 0
+        },
+        {
+          "policy": "Shared records",
+          "aboveLimit": 0,
+          "stillOwed": 286380,
+          "visibleRecords": 79
+        },
+        {
+          "policy": "AEGIS",
+          "aboveLimit": 0,
+          "stillOwed": 0,
+          "visibleRecords": 0
+        }
+      ]
+    },
+    {
+      "partialShare": 25,
+      "firstShare": 75,
+      "partialCount": 20,
+      "policies": [
+        {
+          "policy": "No check",
+          "aboveLimit": 1085722,
+          "stillOwed": 0,
+          "visibleRecords": 0
+        },
+        {
+          "policy": "Shared records",
+          "aboveLimit": 0,
+          "stillOwed": 143190,
+          "visibleRecords": 79
+        },
+        {
+          "policy": "AEGIS",
+          "aboveLimit": 0,
+          "stillOwed": 0,
+          "visibleRecords": 0
+        }
+      ]
+    },
+    {
+      "partialShare": 50,
+      "firstShare": 25,
+      "partialCount": 40,
+      "policies": [
+        {
+          "policy": "No check",
+          "aboveLimit": 612560,
+          "stillOwed": 0,
+          "visibleRecords": 0
+        },
+        {
+          "policy": "Shared records",
+          "aboveLimit": 0,
+          "stillOwed": 616352,
+          "visibleRecords": 79
+        },
+        {
+          "policy": "AEGIS",
+          "aboveLimit": 0,
+          "stillOwed": 0,
+          "visibleRecords": 0
+        }
+      ]
+    },
+    {
+      "partialShare": 50,
+      "firstShare": 50,
+      "partialCount": 40,
+      "policies": [
+        {
+          "policy": "No check",
+          "aboveLimit": 682792,
+          "stillOwed": 0,
+          "visibleRecords": 0
+        },
+        {
+          "policy": "Shared records",
+          "aboveLimit": 0,
+          "stillOwed": 546120,
+          "visibleRecords": 79
+        },
+        {
+          "policy": "AEGIS",
+          "aboveLimit": 0,
+          "stillOwed": 0,
+          "visibleRecords": 0
+        }
+      ]
+    },
+    {
+      "partialShare": 50,
+      "firstShare": 75,
+      "partialCount": 40,
+      "policies": [
+        {
+          "policy": "No check",
+          "aboveLimit": 955852,
+          "stillOwed": 0,
+          "visibleRecords": 0
+        },
+        {
+          "policy": "Shared records",
+          "aboveLimit": 0,
+          "stillOwed": 273060,
+          "visibleRecords": 79
+        },
+        {
+          "policy": "AEGIS",
+          "aboveLimit": 0,
+          "stillOwed": 0,
+          "visibleRecords": 0
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "name": "aegis-simulation",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=24" },
+  "scripts": {
+    "test": "node --test test/*.test.ts",
+    "simulate": "node src/run.ts"
+  }
+}

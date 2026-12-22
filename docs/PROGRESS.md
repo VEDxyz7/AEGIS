@@ -3,7 +3,7 @@
 ## Status on 22 December 2026
 
 - Milestone (a) passed in Zama's local mock. The prototype is unaudited and has never run on BSC testnet.
-- The migration and per-person contracts pass locally, including 20 seeded three-agency schedules. No keeper, simulation, web app or deployment is verified.
+- The contracts and synthetic simulation pass locally, including 20 seeded schedules and parity on 150 per-round receipts. No keeper, web app or deployment is verified.
 
 ## Milestone (a) results
 
@@ -21,7 +21,7 @@ Installed versions from `npm ls --depth=0` were `@fhevm/solidity@0.11.1`, `@fhev
 
 ## Next step
 
-Phase 3 will implement and validate the seeded, offline simulation and cross-check all payments in one 50-family sample.
+Phase 4 builds testnet readiness scripts, rehearses both programmes on a local node and runs the read-only BSC network check.
 
 ## Phase 1 migration
 
@@ -46,6 +46,10 @@ The new gap test failed against the original constructor before implementation. 
 
 The initial 2.60M HCU per family exceeded the limit at eight. Removing a redundant encrypted minimum under the documented payment invariant gave 2.38M per family and left the requested default of six comfortably below the local limits. Eight passed. Public-network cost is untested.
 
+## Phase 3 simulation
+
+The dependency-free TypeScript package uses Node 24's type stripping and `npm ci --offline --no-audit`. `npm test` passed all three simulation tests. Regeneration reproduced the JSON, CSV and [results page](RESULTS.md) byte for byte, and every scenario met all four calibration targets exactly. The local contract suite ended with `17 passing (15s)` and matched all 150 transfer receipts and 50 ending balances in the parity fixture.
+
 ## Decision log
 
 | Date | Decision and reason |
@@ -68,6 +72,7 @@ The initial 2.60M HCU per family exceeded the limit at eight. Removing a redunda
 | 22 December 2026 | Set local transaction gas explicitly, with a ceiling of 16,777,216 and a configurable batch size default of six. Make read-only BSC testnet checks and keep all writes local during this work. |
 | 22 December 2026 | Initialise Git inside AEGIS for the five requested local commits. The enclosing home-directory repository had no commits. |
 | 22 December 2026 | Use a public roster ceiling and cap bound to protect encrypted arithmetic. Include the expected public cursor in `process` so stale batches fail without reapplying payments. [Arithmetic and cursor](ARCHITECTURE.md#per-person-change) |
+| 22 December 2026 | Calibrate synthetic second offers to the WFP overlap figure and measure actual above-limit spending separately. Allocate budgets proportionally and count each earlier record once when a different organisation can see it. |
 
 ## Reference discrepancies
 
