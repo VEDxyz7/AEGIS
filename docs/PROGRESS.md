@@ -1,0 +1,75 @@
+# Progress
+
+## Status on 22 December 2026
+
+- Milestone (a) passed in Zama's local mock. The prototype is unaudited and has never run on BSC testnet.
+- The migration passes all nine original tests locally. Per-person funding and three-agency tests are next. No keeper, simulation, web app or deployment is verified.
+
+## Milestone (a) results
+
+Ran `npm ci`, then `npm test` in a temporary copy that included the reference `.npmrc`. Both commands exited successfully on Node `v24.12.0` and npm `11.6.2`. `npm ci` added 256 packages and audited 257. It reported 17 vulnerabilities (12 low, 3 moderate, 2 high) and deprecation warnings for `lodash.isequal@4.5.0`, `glob@10.5.0` and `@zama-fhe/relayer-sdk@0.4.1`.
+
+```text
+Compiled 16 Solidity files successfully (evm target: cancun).
+      1 families: 1.99M of 20M, depth 1.05M of 5M
+      6 families: 11.94M of 20M, depth 2.13M of 5M
+      9 families: 17.91M of 20M, depth 2.78M of 5M
+  9 passing (3s)
+```
+
+Installed versions from `npm ls --depth=0` were `@fhevm/solidity@0.11.1`, `@fhevm/hardhat-plugin@0.4.2`, `@fhevm/mock-utils@0.4.2`, `@nomicfoundation/hardhat-ethers@3.1.4`, `@openzeppelin/confidential-contracts@0.5.3`, `@openzeppelin/contracts@5.6.1`, `@openzeppelin/contracts-upgradeable@5.6.1`, `@zama-fhe/relayer-sdk@0.4.1`, `encrypted-types@0.0.4`, `ethers@6.18.0` and `hardhat@2.30.0`. Compiler was Solidity `0.8.28`.
+
+## Next step
+
+Phase 2 starts with failing tests for per-person payments, access rules and three-agency settlement.
+
+## Phase 1 migration
+
+With Node `v24.12.0`, `npm ci` succeeded with the unchanged migration lockfile. `npm test` finished with `9 passing (3s)` in the local cleartext host. The migrated suite uses an explicit 80-account development network for the 16-family cases and retains the original assertions. The original access test measures the old household aggregate in this migration-only checkpoint. The per-person implementation replaces that aggregate with covered people.
+
+| Families | HCU | Depth HCU | Gas |
+| ---: | ---: | ---: | ---: |
+| 1 | 1.99M | 1.05M | 1,838,799 |
+| 6 | 11.94M | 2.13M | 9,539,169 |
+| 9 | 17.91M | 2.78M | 14,181,257 |
+
+## Decision log
+
+| Date | Decision and reason |
+| --- | --- |
+| 22 December 2026 | Run baseline work in a temporary copy so dependency and build output stays outside the reference. |
+| 22 December 2026 | Record reference behaviour and migration requirements separately so baseline evidence remains traceable. |
+| 22 December 2026 | Evaluate simulated underpayment against the smaller of the family cap and eligible demand. This counts lost entitlement when enough aid was offered to fill the gap. |
+| 22 December 2026 | Complete the 50-family, three-agency web run on BSC testnet before expanding to about 200 families, where refund thresholds are easier to meet. Then sequence the donor report, encrypted duplicate-ID check and private spending. Consider AI only if time remains. The [later stages](PLAN.md#later-stages) are deferred and subject to the 10 January 2027 feature freeze. |
+| 22 December 2026 | Approve only the funding yes/no as a public decryption. It may drive state and events after `FHE.checkSignatures`. [Privacy rule](PRIVACY.md#public-decryption) |
+| 22 December 2026 | Give each agency access to its own total covered people. Only the family may decrypt its own size. The registrar knows it from enrolment. [Access rules](PRIVACY.md#access) |
+| 22 December 2026 | Cap the per-person offer at the limit, use the capped rate for funding and full-payment counts, and warn before an above-limit submission. [Contract design](ARCHITECTURE.md#per-person-change) |
+| 22 December 2026 | Use the WFP 2022 rate only in the simulation and the UNHCR April 2026 rate only for the live demo. [Rate sources](DATA.md) |
+| 22 December 2026 | Make the sweep delay public and immutable, with a 30-day production default and minutes for demo deployments. [Sweep design](ARCHITECTURE.md#sweep-delay) |
+| 22 December 2026 | Use minimum group 5 for the 50-family demo and 10 for 200 families. Seed demo coverage at about half the families per agency. [Plan](PLAN.md#plan) |
+| 22 December 2026 | Run a second, very small programme on BSC testnet to show a held refund reaching the treasury. [Demo scope](PRODUCT.md#demo-scope) |
+| 22 December 2026 | Use a single neutral no-refund message so the app keeps the reason private. [Refund status](PRIVACY.md#refund-status) |
+| 22 December 2026 | Follow the brief and memory docs where the reference PDF differs. Restrict public material to the [approved claims](PRODUCT.md#claims). |
+| 22 December 2026 | Pin the contracts package to `migration-reference/package.json`, including its npm override. OpenZeppelin does not officially declare support for this combination. Use `ZamaMultiChainConfig`, Node 24 and stable `@zama-fhe/sdk@3.10.0` for live client work. Keep contracts, simulation and future web dependencies separate. |
+| 22 December 2026 | Use the public mint on BSC testnet USDCMock (`0xf468c93b4f9c5fc72698d0674b7c5c61ced124dc`), which has six decimals and a 1,000,000-token per-call limit, then wrap into cUSDCMock. Demo amounts use 1 test token = 1 UAH. |
+| 22 December 2026 | Set local transaction gas explicitly, with a ceiling of 16,777,216 and a configurable batch size default of six. Make read-only BSC testnet checks and keep all writes local during this work. |
+| 22 December 2026 | Initialise Git inside AEGIS for the five requested local commits. The enclosing home-directory repository had no commits. |
+
+## Reference discrepancies
+
+| Reference | Brief and consequence |
+| --- | --- |
+| Contract and PDF calculate a flat cap and offer per household and fund by household count. The PDF gives agencies that count. | Use encrypted household size and the [per-person design](ARCHITECTURE.md#per-person-change), with the [approved permissions](PRIVACY.md#access). |
+| `fund` publishes a boolean, and verified funding results drive round events. | Approved as the sole [public decryption](PRIVACY.md#public-decryption). |
+| The PDF frames the demo around two rounds and names BSC testnet as the next step. The tests use two agencies and the config is local-only. | The [plan](PLAN.md) runs the baseline and migration first, implements per-person logic and three-agency tests, then runs both live programmes. |
+| The reference has a fixed 30-day sweep delay. | The [sweep delay](ARCHITECTURE.md#sweep-delay) is configurable at deployment for the demo. |
+| The PDF includes broader claims about Building Blocks and a reported data breach. | Public material is limited by the [claim rules](PRODUCT.md#claims). The synthetic shared-records policy is a model, with no verified claim about Building Blocks top-ups. |
+
+## Known rough edges
+
+- Baseline batches have little HCU headroom at nine families. Profile migrated costs before sizing the live keeper. Large batches are outside the first release's quality bar.
+- Mobile layout and decryption speed are untested. Wallet recovery is outside the demo scope. See [known privacy and programme limits](PRIVACY.md#known-limits).
+
+## Open questions
+
+The five prior design questions are closed by the decisions above.

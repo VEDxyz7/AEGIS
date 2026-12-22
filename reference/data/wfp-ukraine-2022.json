@@ -1,0 +1,14 @@
+{
+  "source": "WFP, Building Blocks Ukraine Unintended Assistance Overlap Prevention Report, 31 August 2022",
+  "url": "https://docs.wfp.org/api/documents/WFP-0000146541/download/",
+  "period": { "start": "2022-05-01", "end": "2022-08-31" },
+  "currency": "UAH",
+  "organizations": 18,
+  "withCoordination": {
+    "householdsUploaded": 1124073, "assistanceUploaded": 10514612640, "assistanceUploadedUsd": 337434795,
+    "householdsAssisted": 1094647, "assistanceProvided": 9285700560, "assistanceProvidedUsd": 302390638,
+    "householdsPrevented": 78623, "assistancePrevented": 1228912080, "assistancePreventedUsd": 35044157
+  },
+  "standardRate": { "perPersonPerMonth": 2220, "months": 3, "perPersonPerPeriod": 6660 },
+  "notPublished": ["household-level records", "per-organization totals", "full versus partial overlap", "household size"]
+}
