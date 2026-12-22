@@ -12,6 +12,26 @@ export function gasComparison(covered: bigint[], uncovered: bigint[]) {
     separationGas: Number(gap), meanDifferenceGas: average(covered) - average(uncovered) };
 }
 
+/** Small programmes compare one family with one family, so only a large gap counts. Later main rounds compare 48. */
+export function gasVerdict(programme: string, covered: bigint[], uncovered: bigint[]) {
+  const comparison = gasComparison(covered, uncovered);
+  if (comparison.status === 'insufficient') return { ok: false, comparison };
+  const difference = Math.abs(comparison.meanDifferenceGas!);
+  const ok = programme === 'small' ? difference <= 1000 : difference <= 200 && comparison.separationGas === 0;
+  return { ok, comparison };
+}
+
+/** A refusal must come from the access rules. An outage or an unknown error proves nothing. */
+export async function attemptForbidden(open: () => Promise<unknown>): Promise<'refused' | 'opened' | 'unverified'> {
+  try { await open(); return 'opened'; }
+  catch (error) {
+    for (let e = error, depth = 0; e && depth < 5; e = e.cause, depth++) {
+      if (e.code === 'NOT_ENTITLED' || /not (?:authorized|allowed|entitled)/i.test(String(e.message))) return 'refused';
+    }
+    return 'unverified';
+  }
+}
+
 export async function checkTransferControls(provider) {
   const implementationSlot = '0x360894a13ba1a3210667c828492db98dca3e2076cc3735a920a3ca505d382bbc';
   const address = protocol.cUSDCMock;

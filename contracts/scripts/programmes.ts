@@ -6,10 +6,10 @@ export const DENOMINATION = '1 test token = 1 UAH';
 export const AGENCY_TEST_BALANCE = 5_000_000n * UNIT;
 const limit = 12_300n * UNIT;
 
-export type Demo = Programme & { name: string; seed?: number; minGroup: number; agencyNames: string[] };
+export type Demo = Programme & { name: string; seed?: number; minGroup: number; agencyNames: string[]; batchSizes: number[] };
 
 export const small: Demo = {
-  name: 'small', minGroup: 5, limit,
+  name: 'small', minGroup: 5, limit, batchSizes: [1, 1, 1],
   agencyNames: ['Amber Commons', 'Birch Relief', 'Cedar Table'],
   sizes: [2, 1, 4, 3],
   coverage: [[true, true, false], [true, false, true], [false, true, false], [false, false, true]],
@@ -20,7 +20,7 @@ export const main: Demo = (() => {
   const seed = 7251;
   const random = seeded(seed);
   const sizes = Array.from({ length: 50 }, () => 1 + Math.floor(random() * 5));
-  return { name: 'main', seed, minGroup: 5, limit, sizes, agencyNames: small.agencyNames,
+  return { name: 'main', seed, minGroup: 5, limit, sizes, batchSizes: [6, 1, 1], agencyNames: small.agencyNames,
     coverage: sizes.map(() => small.agencyNames.map(() => random() < .5)),
     rates: [10_800n * UNIT, limit, limit] };
 })();

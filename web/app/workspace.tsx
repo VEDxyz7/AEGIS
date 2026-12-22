@@ -1,27 +1,36 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import { isAddress, parseUnits, type EventLog } from 'ethers';
-import { readLogRanges } from '../../contracts/scripts/log-ranges';
-import { contract, gas, money, names, rpcProvider, statusLabels, token, wallet, withWallet, zeroRefund,
-  type Address, type Encrypted, type Programme } from './chain';
+import { isAddress, isHexString, parseUnits } from 'ethers';
+import { ActivityLog, summarise, transfersTo, type SavedActivity, type Summary } from './activity';
+import { contract, gas, money, names, rpcProvider, statusLabels, token, wallet, withDemoFamily, withWallet, zeroRefund,
+  type Address, type Encrypted, type Programme, type Step, type WalletSession } from './chain';
+import { readFamily, tryAnotherFamily, type Attempt, type FamilyData } from './family';
+import { Home } from './home';
 
-type View = 'Public' | 'Registrar' | 'Agency' | 'Family';
+type View = 'Home' | 'Activity' | 'Registrar' | 'Agency' | 'Family';
 type Round = { status: bigint; next: bigint; covered: Address; funded: Address };
-type Settlement = { name: string; agency?: number; hash: string; block: number; timestamp?: number };
-type ProgrammeState = { count: number; locked: boolean; swept: boolean; close: bigint; sweep: bigint;
-  cancel: bigint; cap: bigint; now: bigint; asset: Address; registrar: string; active: number;
-  rounds: Round[]; order: number[]; markers: Set<string>; settlement: Settlement[] };
-type FamilyData = { size: bigint; limit: bigint; total: bigint; earlier: bigint; now: bigint; receiptCount: number;
-  receipts: { agency: number; value: bigint; timestamp: number }[] };
-type Snapshot = { chainId: number; address: string; startBlock: number; throughBlock: number;
-  events: { name: string; args: { agency?: string; household?: string }; block: number; hash: string }[] };
-const settlementNames = ['Settled', 'RoundCancelled', 'Swept'] as const;
-const tabs: View[] = ['Public', 'Registrar', 'Agency', 'Family'];
+type Fixed = { close: bigint; sweep: bigint; cancel: bigint; cap: bigint; asset: Address; registrar: string };
+type ProgrammeState = Fixed & { count: number; locked: boolean; now: bigint; active: number; rounds: Round[] };
+const tabs: View[] = ['Home', 'Activity', 'Registrar', 'Agency', 'Family'];
+const REFRESH_MS = 10_000;
+const DEMO_PROGRAMME = 1;
+const stepText: Record<Step, string> = {
+  wallet: 'Check your wallet and approve the transaction.',
+  encrypting: 'Encrypting on this device. This usually takes 10 to 20 seconds.',
+  opening: 'Checking access and decrypting. Approve the request if your wallet asks. This can take up to 90 seconds.',
+  confirming: 'Sent. Waiting for the network to confirm it.',
+};
+const attemptText: Record<Attempt, string> = {
+  refused: 'Refused. Only the family that received a payment can open it, so the access rules turned this request down.',
+  opened: 'This request was not refused. That should never happen, so please report it. No amount is shown.',
+  unfinished: 'The request did not finish, so it proves nothing either way. Try again.',
+};
 const formatDate = (stamp: bigint) => new Date(Number(stamp) * 1000).toLocaleString('en-GB', { timeZone: 'UTC', dateStyle: 'medium', timeStyle: 'short' }) + ' UTC';
 function message(error: unknown) {
   const e = error as { code?: string | number; message?: string; cause?: { code?: string | number } };
   if ([4001, 'ACTION_REJECTED', 'SIGNING_REJECTED'].includes(e.code ?? '') || e.cause?.code === 4001) return 'You declined the wallet request. You can try again.';
+  if (e.message === 'busy') return 'An earlier request is still finishing. Wait a moment, then try again.';
   if (e.message === 'network') return 'Switch your wallet to the programme network and try again.';
   if (e.message === 'reserved') return 'Enter a family wallet that is available for enrolment.';
   if (e.message === 'duplicate') return 'This wallet is already enrolled.';
@@ -31,12 +40,26 @@ function message(error: unknown) {
   return 'The request could not be completed. Check the current status and try again.';
 }
 
-export default function Workspace({ chainId, rpc, logRpc, programmes }: { chainId: number; rpc: string; logRpc: string; programmes: Programme[] }) {
-  const [view, setView] = useState<View>('Public');
+function Waiting({ text }: { text: string }) {
+  const [seconds, setSeconds] = useState(0);
+  useEffect(() => {
+    const timer = setInterval(() => setSeconds(value => value + 1), 1000);
+    return () => clearInterval(timer);
+  }, []);
+  return <p className="status"><span role="status">{text}</span> <span className="elapsed" aria-hidden="true">{seconds} s</span></p>;
+}
+
+type Props = { chainId: number; rpc: string; logRpc: string; programmes: Programme[]; demoKey?: string };
+export default function Workspace({ chainId, rpc, logRpc, programmes, demoKey }: Props) {
+  const [view, setView] = useState<View>('Home');
   const [selection, setSelection] = useState(0);
   const [account, setAccount] = useState('');
   const [network, setNetwork] = useState(0);
   const [state, setState] = useState<ProgrammeState>();
+  const [summary, setSummary] = useState<Summary>();
+  const [session, setSession] = useState(0);
+  const [demo, setDemo] = useState(false);
+  const [attempt, setAttempt] = useState<Attempt>();
   const [role, setRole] = useState<{ enrolled: boolean; agency: number }>();
   const [problem, setProblem] = useState('');
   const [refreshProblem, setRefreshProblem] = useState(false);
@@ -52,24 +75,35 @@ export default function Workspace({ chainId, rpc, logRpc, programmes }: { chainI
   const [refund, setRefund] = useState<bigint>();
   const [approved, setApproved] = useState<boolean>();
   const [family, setFamily] = useState<FamilyData>();
-  const generation = useRef(0);
+  const generation = useRef(1);
   const walletRead = useRef(0);
-  const loading = useRef(false);
-  const request = useRef(false);
-  const blockTimes = useRef(new Map<number, number>());
-  const snapshots = useRef(new Map<string, Promise<Snapshot | null>>());
+  const loading = useRef('');
+  const again = useRef(false);
+  const selected = useRef(programmes[0].address);
+  const shown = useRef('');
+  const request = useRef(0);
+  const activity = useRef(new Map<string, Promise<ActivityLog>>());
+  const fixed = useRef(new Map<string, Fixed>());
+  const complete = useRef(new Set<string>());
   const enrolButton = useRef<HTMLButtonElement>(null);
   const lockButton = useRef<HTMLButtonElement>(null);
   const programme = programmes[selection];
-  const provider = useMemo(() => rpcProvider(rpc), [rpc]);
-  const logProvider = useMemo(() => rpcProvider(logRpc), [logRpc]);
-  const configured = isAddress(programme.address) && Number.isSafeInteger(programme.block) && programme.block >= (chainId === 97 ? 1 : 0);
+  const provider = useMemo(() => rpcProvider(rpc, chainId), [rpc, chainId]);
+  const logProvider = useMemo(() => rpcProvider(logRpc, chainId), [logRpc, chainId]);
+  const usable = useCallback((p: Programme) => isAddress(p.address) && Number.isSafeInteger(p.block) && p.block >= (chainId === 97 ? 1 : 0), [chainId]);
+  const configured = usable(programme);
+  const demoReady = isHexString(demoKey, 32) && !!programmes[DEMO_PROGRAMME] && usable(programmes[DEMO_PROGRAMME]);
   const aegis = useMemo(() => configured ? contract(programme.address, provider) : undefined, [configured, programme.address, provider]);
-  const logAegis = useMemo(() => configured ? contract(programme.address, logProvider) : undefined, [configured, programme.address, logProvider]);
-  const query = useCallback(async (source: NonNullable<typeof logAegis>, filter: ReturnType<NonNullable<typeof logAegis>['filters'][string]>, from = programme.block) => {
-    const end = await logProvider.getBlockNumber();
-    return readLogRanges(from, end, (first, last) => source.queryFilter(filter, first, last)) as Promise<EventLog[]>;
-  }, [logProvider, programme.block]);
+  /** The saved file loads from this site first, so the page has content before any network call. */
+  const activityFor = useCallback((p: Programme) => {
+    let log = activity.current.get(p.address);
+    if (!log) {
+      log = fetch(p.exported, { cache: 'no-cache' }).then(response => response.ok ? response.json() as Promise<SavedActivity> : null).catch(() => null)
+        .then(saved => { const fresh = new ActivityLog(p, chainId); fresh.adopt(saved); return fresh; });
+      activity.current.set(p.address, log);
+    }
+    return log;
+  }, [chainId]);
 
   useEffect(() => {
     if (family === undefined && refund === undefined && covered === undefined) return;
@@ -81,9 +115,9 @@ export default function Workspace({ chainId, rpc, logRpc, programmes }: { chainI
   }, [family, refund, covered]);
 
   const clear = useCallback(() => {
-    generation.current++;
+    generation.current++; setSession(value => value + 1);
     setCovered(undefined); setRefund(undefined); setFamily(undefined);
-    setRole(undefined); setApproved(undefined);
+    setRole(undefined); setApproved(undefined); setDemo(false); setAttempt(undefined);
     setCoverage(['', '', '']); setAddress(''); setSize(''); setLocking(false);
     setOffer(''); setAck(false); setBusy(''); setProblem(''); setNotice(''); setRefreshProblem(false);
   }, []);
@@ -108,68 +142,79 @@ export default function Workspace({ chainId, rpc, logRpc, programmes }: { chainI
     };
   }, [clear]);
 
-  const refresh = useCallback(async () => {
-    if (!aegis || !logAegis || loading.current) return;
-    loading.current = true;
-    const started = generation.current;
+  const refresh = useCallback(async (force = false) => {
+    if (!aegis || (document.hidden && !force)) return;
+    // Public activity belongs to the programme, not the private session, so changing tabs never discards it.
+    const id = programme.address;
+    if (loading.current === id) { again.current ||= force; return; }
+    loading.current = id;
+    const current = () => selected.current === id;
     try {
-      if (!snapshots.current.has(programme.exported)) snapshots.current.set(programme.exported,
-        fetch(programme.exported, { cache: 'no-store' }).then(response => response.ok ? response.json() : null).catch(() => null));
-      const exported = await snapshots.current.get(programme.exported);
-      const snapshot = exported?.chainId === chainId && typeof exported.address === 'string' && exported.address.toLowerCase() === programme.address.toLowerCase()
-        && Array.isArray(exported.events) && Number.isSafeInteger(exported.throughBlock)
-        && exported.startBlock === programme.block && exported.throughBlock >= programme.block ? exported : null;
-      const [actualChain, logsChain] = await Promise.all([provider.send('eth_chainId', []), logProvider.send('eth_chainId', [])]);
-      if ([actualChain, logsChain].some(id => Number(BigInt(id)) !== chainId)) throw new Error('network');
-      const from = snapshot ? snapshot.throughBlock + 1 : programme.block;
-      const [count, locked, swept, close, sweep, cancel, cap, asset, registrar, currentRound, rounds, block, startedEvents, processed, logSettlement] = await Promise.all([
-        aegis.householdCount(), aegis.locked(), aegis.swept(), aegis.closesAt(), aegis.sweepDelay(), aegis.cancelDelay(), aegis.cap(),
-        aegis.token(), aegis.registrar(), aegis.processingRound(), Promise.all(names.map((_, i) => aegis.roundOf(i))),
-        provider.getBlock('latest'), query(logAegis, logAegis.filters.RoundStarted(), from),
-        query(logAegis, logAegis.filters.Processed(), from),
-        Promise.all(settlementNames.map(name => query(logAegis, logAegis.filters[name](), from))),
-      ]);
-      const [enrolled, agent] = account && network === chainId ? await Promise.all([aegis.enrolled(account), aegis.agencyId(account)]) : [false, 0n];
-      const approval = account && network === chainId && agent > 0n
-        ? await token(asset, provider).isOperator(account, programme.address).catch(() => undefined) : undefined;
-      const archived = (snapshot?.events ?? []).filter(e => settlementNames.some(name => name === e.name)).map(event => ({
-        name: event.name, agency: event.args.agency === undefined ? undefined : Number(event.args.agency), hash: event.hash, block: event.block,
-      }));
-      const live = logSettlement.flatMap(events => events.map(event => ({
-        name: event.eventName, agency: event.args.length ? Number(event.args.agency) : undefined,
-        hash: event.transactionHash, block: event.blockNumber,
-      })));
-      const settlement = await Promise.all([...archived, ...live].sort((a, b) => a.block - b.block).map(async event => {
-        let timestamp = blockTimes.current.get(event.block);
-        if (timestamp === undefined) {
-          timestamp = (await provider.getBlock(event.block).catch(() => null))?.timestamp;
-          if (timestamp !== undefined) blockTimes.current.set(event.block, timestamp);
-        }
-        return { ...event, timestamp };
-      }));
-      if (started !== generation.current) return;
-      setApproved(approval);
+      const log = await activityFor(programme);
+      if (!current()) return;
+      if (log.events.length) setSummary(summarise(log.events));
+      if (complete.current.has(id) && shown.current === id && !force) { setRefreshProblem(false); return; }
+      if (!fixed.current.has(programme.address)) {
+        const ids = await Promise.all((provider === logProvider ? [provider] : [provider, logProvider]).map(source => source.send('eth_chainId', [])));
+        if (ids.some(value => Number(BigInt(value)) !== chainId)) throw new Error('network');
+        const [close, sweep, cancel, cap, asset, registrar] = await Promise.all([aegis.closesAt(), aegis.sweepDelay(), aegis.cancelDelay(),
+          aegis.cap(), aegis.token(), aegis.registrar()]);
+        fixed.current.set(programme.address, { close, sweep, cancel, cap, asset, registrar });
+      }
+      const [, count, locked, active, rounds, block] = await Promise.all([log.update(logProvider), aegis.householdCount(), aegis.locked(),
+        aegis.processingRound(), Promise.all(names.map((_, i) => aegis.roundOf(i))), provider.getBlock('latest')]);
+      if (!current()) return;
+      setSummary(summarise(log.events));
+      setState({ ...fixed.current.get(programme.address)!, count: Number(count), locked, rounds, now: BigInt(block!.timestamp),
+        active: active.ready ? Number(active.agency) : -1 });
+      shown.current = id;
+      if (log.finished) complete.current.add(id);
       setRefreshProblem(false);
-      setRole({ enrolled, agency: Number(agent) - 1 });
-      setState({ count: Number(count), locked, swept, close, sweep, cancel, cap, asset, registrar,
-        now: BigInt(block!.timestamp), active: currentRound.ready ? Number(currentRound.agency) : -1, rounds, settlement,
-        order: [...(snapshot?.events.filter(e => e.name === 'RoundStarted').map(e => Number(e.args.agency)) ?? []),
-          ...startedEvents.map(e => Number(e.args.agency))],
-        markers: new Set([...(snapshot?.events.filter(e => e.name === 'Processed').map(e => `${e.args.household}:${e.args.agency}`) ?? []),
-          ...processed.map(e => `${e.args.household}:${e.args.agency}`)]),
-      });
-    } catch {
-      if (started === generation.current) setRefreshProblem(true);
-    } finally { loading.current = false; }
-  }, [aegis, logAegis, account, chainId, network, programme, provider, logProvider, query]);
+    } catch { if (current()) setRefreshProblem(true); }
+    finally {
+      if (loading.current === id) {
+        loading.current = '';
+        if (again.current) { again.current = false; void refresh(true); }
+      }
+    }
+  }, [aegis, activityFor, chainId, programme, provider, logProvider]);
   useEffect(() => {
     void refresh();
-    const timer = setInterval(refresh, 2500);
+    const timer = setInterval(() => void refresh(), REFRESH_MS);
     return () => clearInterval(timer);
   }, [refresh]);
 
-  function selectView(next: View) { clear(); setView(next); }
-  function selectProgramme(next: number) { clear(); setState(undefined); setSelection(next); }
+  const asset = state?.asset;
+  const readRole = useCallback(async () => {
+    if (!aegis || !asset || !account || network !== chainId) return;
+    const started = generation.current;
+    try {
+      const [enrolled, id] = await Promise.all([aegis.enrolled(account), aegis.agencyId(account)]);
+      const approval = id > 0n ? await token(asset, provider).isOperator(account, programme.address).catch(() => undefined) : undefined;
+      if (started !== generation.current) return;
+      setRole({ enrolled, agency: Number(id) - 1 }); setApproved(approval);
+    } catch { if (started === generation.current) setRefreshProblem(true); }
+  }, [aegis, asset, account, network, chainId, provider, programme.address]);
+  useEffect(() => { if (view === 'Agency' || view === 'Family') void readRole(); }, [readRole, view, session]);
+
+  useEffect(() => {
+    const open = () => {
+      const wanted = tabs.find(tab => tab.toLowerCase() === location.hash.slice(1));
+      if (wanted) { clear(); setView(wanted); }
+    };
+    open();
+    window.addEventListener('hashchange', open);
+    return () => window.removeEventListener('hashchange', open);
+  }, [clear]);
+
+  function selectView(next: View) {
+    clear(); setView(next); window.scrollTo(0, 0);
+    history.replaceState(null, '', next === 'Home' ? location.pathname : `#${next.toLowerCase()}`);
+  }
+  function selectProgramme(next: number) {
+    clear();
+    if (next !== selection) { selected.current = programmes[next].address; shown.current = ''; setState(undefined); setSummary(undefined); setSelection(next); }
+  }
   async function connect() {
     setProblem('');
     const source = wallet();
@@ -181,27 +226,51 @@ export default function Workspace({ chainId, rpc, logRpc, programmes }: { chainI
     } catch (error) { setProblem(message(error)); }
   }
 
-  async function action<T>(label: string, perform: () => Promise<T>, apply?: (value: T) => void, success = '') {
-    if (request.current || !aegis || !account || network !== chainId) return;
-    request.current = true;
+  async function run<T>(perform: (progress: (step: Step) => void) => Promise<T>, apply?: (value: T) => void, success = '', update = true) {
     const current = generation.current;
-    setBusy(label); setProblem(''); setNotice('');
+    if (request.current) {
+      // A double click needs no message. After changing tabs, the earlier request is out of sight, so say why nothing happens.
+      if (request.current !== current) setProblem(message(new Error('busy')));
+      return;
+    }
+    request.current = current;
+    setBusy('Preparing the request.'); setProblem(''); setNotice('');
     try {
-      const result = await perform();
+      const result = await perform(step => { if (current === generation.current) setBusy(stepText[step]); });
       if (current !== generation.current) return;
       if (success) setNotice(success);
-      apply?.(result); await refresh();
+      apply?.(result);
+      if (update) await Promise.all([refresh(true), readRole()]);
     } catch (error) { if (current === generation.current) setProblem(message(error)); }
-    finally { request.current = false; if (current === generation.current) setBusy(''); }
+    finally { request.current = 0; if (current === generation.current) setBusy(''); }
   }
-  const scoped = <T,>(work: Parameters<typeof withWallet<T>>[3]) => withWallet(rpc, chainId, account, work);
+  async function action<T>(perform: (session: WalletSession) => Promise<T>, apply?: (value: T) => void, success = '') {
+    if (!aegis || !account || network !== chainId) return;
+    await run(progress => withWallet({ rpc, chainId, progress }, account, perform), apply, success);
+  }
+  async function openDemo<T>(work: (source: Parameters<typeof readFamily>[0], session: WalletSession, address: string) => Promise<T>, apply: (value: T) => void) {
+    const target = programmes[DEMO_PROGRAMME];
+    await run(progress => withDemoFamily({ rpc, chainId, progress }, demoKey!, async session => {
+      const log = await activityFor(target);
+      return work({ programme: target, log, provider, logProvider }, session, await session.signer.getAddress());
+    }), apply, '', false);
+  }
+  function viewDemo() {
+    selectProgramme(DEMO_PROGRAMME); selectView('Family'); setDemo(true);
+    void openDemo((source, session, address) => readFamily(source, address, session), setFamily);
+  }
+  function tryDemo() {
+    setAttempt(undefined);
+    void openDemo((source, session, address) => tryAnotherFamily(source, address, session), setAttempt);
+  }
   const programmeAddress = programme.address as Address;
   const transactionLink = (hash: string) => `https://testnet.bscscan.com/tx/${hash}`;
   const pair = (encryptedValue: Address, contractAddress = programmeAddress) => ({ encryptedValue, contractAddress });
   const agency = role?.agency ?? -1;
   const round = state?.rounds[agency];
   const ownRegistrar = !!state && state.registrar.toLowerCase() === account.toLowerCase();
-  const ready = !!state && !!aegis && !!account && network === chainId;
+  const connected = !!account && network === chainId;
+  const ready = !!state && !!aegis && connected;
   let offerAmount: bigint | undefined;
   if (/^\d+(\.\d{1,6})?$/.test(offer)) {
     const parsed = parseUnits(offer, 6);
@@ -217,108 +286,93 @@ export default function Workspace({ chainId, rpc, logRpc, programmes }: { chainI
     if (address.toLowerCase() === programme.address.toLowerCase() || /^0x0{40}$/i.test(address)) {
       setProblem('Enter a family wallet that is available for enrolment.'); return;
     }
-    void action('Encrypting this enrolment. Check your wallet when asked.', () => scoped(async session => {
+    void action(async session => {
       if (await aegis.enrolled(address)) throw new Error('duplicate');
       const [asset, auditor, treasury, agencyRole] = await Promise.all([aegis.token(), aegis.auditor(), aegis.treasury(), aegis.agencyId(address)]);
       if (agencyRole !== 0n || [account, asset, auditor, treasury].some(role => role.toLowerCase() === address.toLowerCase())) throw new Error('reserved');
       const values: Encrypted[] = [{ type: 'euint8', value: BigInt(size) }, ...coverage.map(value => ({ type: 'ebool' as const, value: value === 'yes' }))];
       const input = await session.encrypt(values, programme.address);
       const [sizeHandle, ...flags] = input.encryptedValues;
-      await (await contract(programme.address, session.signer).enrol(address, sizeHandle, flags, input.inputProof, gas)).wait();
-    }), () => { setAddress(''); setSize(''); setCoverage(['', '', '']); enrolButton.current?.focus(); }, 'Family enrolled.');
+      await session.send(() => contract(programme.address, session.signer).enrol(address, sizeHandle, flags, input.inputProof, gas));
+    }, () => { setAddress(''); setSize(''); setCoverage(['', '', '']); enrolButton.current?.focus(); }, 'Family enrolled.');
   }
 
   function revealFamily() {
-    if (!aegis || !logAegis || !state || !role?.enrolled) return;
+    if (!role?.enrolled) return;
     setFamily(undefined);
-    void action('Loading your private receipts. Check your wallet when asked.', () => scoped(async session => {
-      const records = await query(logAegis, logAegis.filters.Enrolled());
-      const member = records.find(e => e.args.wallet.toLowerCase() === account.toLowerCase());
-      if (!member) throw new Error('unauthorised');
-      const i = member.args.household;
-      const asset = token(state.asset, logProvider);
-      const [s, l, t, transfers, markers] = await Promise.all([
-        aegis.householdSizeOf(i), aegis.limitOf(i), aegis.receivedOf(i),
-        query(asset, asset.filters.ConfidentialTransfer(programme.address, account)),
-        query(logAegis, logAegis.filters.Processed()),
-      ]);
-      const own = new Map((markers as EventLog[]).filter(log => log.args.household === i).map(log => [log.transactionHash, Number(log.args.agency)]));
-      const relevant = (transfers as EventLog[]).filter(log => own.has(log.transactionHash));
-      const plain = await session.reveal([pair(s), pair(l), pair(t), ...relevant.map(log => pair(log.args.amount, state.asset))]);
-      const receipts = await Promise.all(relevant.map(async log => ({ agency: own.get(log.transactionHash)!,
-        value: BigInt(plain[log.args.amount as Address] as bigint), timestamp: (await provider.getBlock(log.blockNumber))!.timestamp })));
-      const total = BigInt(plain[t as Address] as bigint);
-      const latest = receipts.findLast(log => log.value > 0n)?.value ?? 0n;
-      return { size: BigInt(plain[s as Address] as number), limit: BigInt(plain[l as Address] as bigint), total,
-        earlier: total - latest, now: latest, receiptCount: receipts.length, receipts };
-    }), setFamily);
+    void action(async session => readFamily({ programme, log: await activityFor(programme), provider, logProvider }, account, session), setFamily);
   }
 
   function fund(event: FormEvent) {
     event.preventDefault();
     if (!state || !round || offerAmount === undefined || (above && !ack)) return;
-    void action('Encrypting your offer. Check your wallet when asked.', () => scoped(async session => {
+    void action(async session => {
       const operator = token(state.asset, session.signer);
       if (!(await operator.isOperator(account, programme.address))) {
-        await (await operator.setOperator(programme.address, state.close, gas)).wait();
+        await session.send(() => operator.setOperator(programme.address, state.close, gas));
       }
       const input = await session.encrypt([{ type: 'euint64', value: offerAmount }], programme.address);
-      await (await contract(programme.address, session.signer).fund(input.encryptedValues[0], input.inputProof, gas)).wait();
-    }), undefined, 'Offer submitted. Waiting for the funding proof.');
+      await session.send(() => contract(programme.address, session.signer).fund(input.encryptedValues[0], input.inputProof, gas));
+    }, undefined, 'Offer submitted. Waiting for the funding proof.');
   }
 
   function revealRefund() {
-    if (!aegis || !logAegis || !state || !round) return;
-    void action('Loading your private settlement.', () => scoped(async session => {
-      const asset = token(state.asset, logProvider);
-      const logs = await query(asset, asset.filters.ConfidentialTransfer(programme.address, account));
-      const events = await query(logAegis, round.status === 5n ? logAegis.filters.RoundCancelled() : logAegis.filters.Settled());
-      const matched = events.find(e => Number(e.args.agency) === agency);
-      const receipt = logs.find(l => l.transactionHash === matched?.transactionHash);
-      if (!receipt) throw new Error('receipt');
-      const handle = receipt.args.amount as Address;
-      const plain = await session.reveal([pair(handle, state.asset)]);
-      return BigInt(plain[handle] as bigint);
-    }), setRefund);
+    if (!state || !round) return;
+    void action(async session => {
+      const log = await activityFor(programme);
+      await log.update(logProvider);
+      const event = log.events.find(item => item.name === (round.status === 5n ? 'RoundCancelled' : 'Settled') && Number(item.args.agency) === agency);
+      if (!event) throw new Error('receipt');
+      const [transfer] = await transfersTo(provider, logProvider, state.asset, programme.address, account, [event.hash]);
+      if (!transfer) throw new Error('receipt');
+      const plain = await session.reveal([pair(transfer.amount, state.asset)]);
+      return BigInt(plain[transfer.amount] as bigint);
+    }, setRefund);
   }
 
+  const columns = summary ? [...summary.order, ...names.map((_, i) => i).filter(i => !summary.order.includes(i))] : [];
+  const count = Math.max(state?.count ?? 0, summary?.count ?? 0);
+  const contractUrl = chainId === 97 && configured ? `https://testnet.bscscan.com/address/${programme.address}` : undefined;
   return <>
-    <a className="skip" href="#content">Skip to programme</a>
+    <a className="skip" href="#content">Skip to content</a>
     <header className="mast"><div className="mast-inner"><span className="brand">AEGIS</span><nav aria-label="Programme screens">
       {tabs.map(tab => <button key={tab} aria-current={view === tab ? 'page' : undefined} onClick={() => selectView(tab)}>{tab}</button>)}
     </nav><button className="outline connect" onClick={() => { if (account) { clear(); setAccount(''); } else void connect(); }}>
       {account ? 'Hide wallet' : 'Connect wallet'}</button></div></header>
     <main id="content" className="workspace">
+      {view === 'Home' ? <Home contractUrl={contractUrl} onActivity={() => selectView('Activity')} onDemo={demoReady ? viewDemo : undefined}/> : <>
       <div className="scope"><label>Programme <select aria-label="Programme" value={selection} onChange={e => selectProgramme(Number(e.target.value))}>
         {programmes.map((p, i) => <option key={p.label} value={i}>{p.label}</option>)}</select></label>
         <span>{chainId === 97 ? 'BSC testnet' : 'Local rehearsal'}</span>{account && <span className="wallet">Wallet {account.slice(0, 6)}…{account.slice(-4)}</span>}
       </div>
-      <p className="labels">Synthetic households <span>·</span> Test money · 1 test token = 1 UAH <span>·</span> Demo timing · shortened delays{state ? ` · ${Number(state.cancel) / 60} min recovery / ${Number(state.sweep) / 60} min sweep` : ''}</p>
-      {problem && <p className="error" role="alert">{problem} <button className="text" onClick={() => { setProblem(''); void refresh(); }}>Retry</button></p>}
-      {refreshProblem && <p className="error" role="alert">Updates paused. <button className="text" onClick={() => void refresh()}>Retry</button></p>}
-      {busy && <p className="status" role="status">{busy}</p>}{notice && <p className="status" role="status">{notice}</p>}
-      {view !== 'Public' && account && network !== chainId && <p className="error" role="alert">Switch your wallet to the programme network to continue.</p>}
-      {!aegis && <p className="notice">Set this programme’s contract address and deployment start block to load its activity.</p>}
-      {aegis && !state && <p role="status">Loading programme status…</p>}
+      <p className="labels">Made-up families and test money. 1 test token = 1 UAH.{state ? ` Waiting times are shortened for the demo: ${Number(state.cancel) / 60} minutes to recover a deposit, ${Number(state.sweep) / 60} minutes before leftover money moves.` : ''}</p>
+      </>}
+      {problem && <p className="error" role="alert">{problem} <button className="text" onClick={() => { setProblem(''); void refresh(true); }}>Dismiss</button></p>}
+      {view !== 'Home' && refreshProblem && <p className="error" role="alert">Updates paused. {summary && 'You are seeing the last saved activity. '}<button className="text" onClick={() => void refresh(true)}>Retry</button></p>}
+      {busy && <Waiting key={busy} text={busy}/>}{notice && <p className="status" role="status">{notice}</p>}
+      {(['Registrar', 'Agency', 'Family'] as View[]).includes(view) && !demo && account && network !== chainId && <p className="error" role="alert">Switch your wallet to the programme network to continue.</p>}
+      {view !== 'Home' && !aegis && <p className="notice">This programme has not been published yet.</p>}
+      {view !== 'Home' && aegis && !state && !summary && !refreshProblem && <p role="status">Loading programme activity…</p>}
 
-      {view === 'Public' && <section><h1>Programme activity</h1><p className="intro">Every enrolled wallet goes through each funded round. The public record shows progress and keeps amounts private.</p>
-        {state && <>
-          <dl className="summary"><div><dt>Enrolled wallets</dt><dd>{state.count}</dd></div><div><dt>Roster</dt><dd>{state.locked ? 'Locked' : 'Open'}</dd></div>
-            <div><dt>Closes</dt><dd>{formatDate(state.close)}</dd></div></dl>
-          <div className="section-head"><h2>Wallet activity</h2><span><b className="mark solid"/> Processed <b className="mark"/> Pending</span></div>
-          {state.count ? <div className="grid-scroll" tabIndex={0} aria-label="Wallet activity grid"><table><thead><tr><th scope="col">Household</th>
-            {[...state.order, ...names.map((_, i) => i).filter(i => !state.order.includes(i))].map(i => <th scope="col" key={i}>{names[i]}<small>{state.active === i ? 'Processing' : statusLabels[Number(state.rounds[i].status)]} · {Number(state.rounds[i].next)}/{state.count}</small></th>)}</tr></thead>
-            <tbody>{Array.from({ length: state.count }, (_, h) => <tr key={h}><th scope="row">Household {String(h + 1).padStart(2, '0')}</th>
-              {[...state.order, ...names.map((_, i) => i).filter(i => !state.order.includes(i))].map(i => {
-                const done = state.markers.has(`${h}:${i}`); return <td key={i}><span className={done ? 'mark solid' : 'mark'} aria-label={done ? 'Processed' : 'Pending'} role="img"/></td>;
-              })}</tr>)}</tbody></table></div> : <p className="notice">No wallets are enrolled yet.</p>}
-          <div className="bottom-line"><span>{state.swept ? 'Treasury transfer complete' : 'Treasury transfer pending'}</span>
-            <span>{state.order.length ? `${state.order.length} confirmed rounds` : 'No confirmed rounds yet'}</span>
-            {chainId === 97 && <a href={`https://testnet.bscscan.com/address/${programme.address}`} target="_blank" rel="noreferrer">View public contract</a>}</div>
-          {state.settlement.length > 0 && <details className="settlement"><summary>Settlement activity</summary><ul>
-            {state.settlement.map(event => <li key={`${event.hash}:${event.agency}`}>
-              {event.name === 'Swept' ? 'Treasury transfer recorded' : `${names[event.agency!]} · ${event.name === 'Settled' ? 'Settlement recorded' : 'Round cancelled'}`}
-              {event.timestamp !== undefined && ` · ${formatDate(BigInt(event.timestamp))}`}
+      {view === 'Activity' && <section><h1>Programme activity</h1>
+        <p className="intro">Every row looks the same on purpose. Each enrolled family gets the same step in every round, even when that agency does not cover it and the hidden amount is zero. This record shows progress, not who was paid.</p>
+        {summary && <>
+          <dl className="summary"><div><dt>Enrolled families</dt><dd>{count}</dd></div><div><dt>Family list</dt><dd>{state?.locked || summary.locked ? 'Locked' : 'Open'}</dd></div>
+            <div><dt>Closes</dt><dd>{state ? formatDate(state.close) : 'Loading…'}</dd></div></dl>
+          <div className="section-head"><h2>Steps completed</h2><span><b className="mark solid"/> Processed <b className="mark"/> Pending</span></div>
+          {count ? <div className="grid-scroll" tabIndex={0} role="group" aria-label="Family activity grid"><table><thead><tr><th scope="col">Family</th>
+            {columns.map(i => { const { status, next } = summary.round(i); return <th scope="col" key={i}>{names[i]}<small>{state?.active === i && status === 2 ? 'Processing' : statusLabels[status]} · {next}/{count}</small></th>; })}</tr></thead>
+            <tbody>{Array.from({ length: count }, (_, h) => <tr key={h}><th scope="row">Family {String(h + 1).padStart(2, '0')}</th>
+              {columns.map(i => {
+                const done = summary.markers.has(`${h}:${i}`); return <td key={i}><span className={done ? 'mark solid' : 'mark'} aria-label={done ? 'Processed' : 'Pending'} role="img"/></td>;
+              })}</tr>)}</tbody></table></div> : <p className="notice">No families are enrolled yet.</p>}
+          <div className="bottom-line"><span>{summary.swept ? 'Leftover money moved to the relief treasury' : 'Leftover money has not moved yet'}</span>
+            <span>{summary.order.length ? `${summary.order.length} confirmed rounds` : 'No confirmed rounds yet'}</span>
+            {contractUrl && <a href={contractUrl} target="_blank" rel="noreferrer">Public contract</a>}</div>
+          {summary.settlement.length > 0 && <details className="settlement"><summary>Settlement activity</summary><ul>
+            {summary.settlement.map(event => <li key={`${event.hash}:${event.args.agency}`}>
+              {event.name === 'Swept' ? 'Treasury transfer recorded' : `${names[Number(event.args.agency)]} · ${event.name === 'Settled' ? 'Settlement recorded' : 'Round cancelled'}`}
+              {event.time !== undefined && ` · ${formatDate(BigInt(event.time))}`}
               {chainId === 97 && <> · <a href={transactionLink(event.hash)} target="_blank" rel="noreferrer">View transaction</a></>}
             </li>)}
           </ul></details>}
@@ -326,7 +380,7 @@ export default function Workspace({ chainId, rpc, logRpc, programmes }: { chainI
       </section>}
 
       {view === 'Registrar' && <section><h1>Enrol families</h1><p className="intro">Add the wallets approved for this programme, then lock the roster.</p>
-        {!ready ? <p>Connect the registrar wallet.</p> : !ownRegistrar ? <p>This wallet cannot enrol families.</p> :
+        {!connected ? <div className="empty"><p>Connect the registrar wallet.</p><p>The registrar is independent of the agencies. It checks each family once, enters its size and which agencies cover it, then locks the list. Those answers are encrypted before they leave the browser.</p></div> : !ready ? <p role="status">Loading programme status…</p> : !ownRegistrar ? <p>This wallet cannot enrol families.</p> :
           <div className="split"><div>{state?.locked ? <p className="notice">The roster is locked. No more wallets can be added.</p> :
             <form onSubmit={enrol} className="form"><label>Family wallet<input value={address} onChange={e => setAddress(e.target.value)} placeholder="Wallet address" required autoComplete="off" /></label>
               <label>Household size<input type="number" min="0" max="255" value={size} onChange={e => setSize(e.target.value)} required aria-describedby="size-help" /></label>
@@ -335,45 +389,57 @@ export default function Workspace({ chainId, rpc, logRpc, programmes }: { chainI
               <button ref={enrolButton} disabled={!!busy}>Enrol wallet</button></form>}</div>
             <aside><h2>Roster</h2><p><strong className="big">{state?.count}</strong> enrolled wallets</p><p>{state?.locked ? 'Locked' : 'Open for enrolment'}</p>
               {!state?.locked && (!locking ? <button ref={lockButton} className="outline" disabled={!state?.count || !!busy} onClick={() => setLocking(true)}>Lock roster</button> :
-                <div><p>Confirm that enrolment is complete.</p><button disabled={!!busy} onClick={() => action('Approve roster lock in your wallet.', () => scoped(async s => { await (await contract(programme.address, s.signer).lock(gas)).wait(); }), () => setLocking(false), 'Roster locked.')}>Confirm lock</button><button className="text" onClick={() => { setLocking(false); requestAnimationFrame(() => lockButton.current?.focus()); }}>Back</button></div>)}
+                <div><p>Confirm that enrolment is complete.</p><button disabled={!!busy} onClick={() => action(s => s.send(() => contract(programme.address, s.signer).lock(gas)), () => setLocking(false), 'Roster locked.')}>Confirm lock</button><button className="text" onClick={() => { setLocking(false); requestAnimationFrame(() => lockButton.current?.focus()); }}>Back</button></div>)}
             </aside></div>}
       </section>}
 
       {view === 'Agency' && <section><h1>{agency >= 0 ? names[agency] : 'Fund a round'}</h1><p className="intro">Set your offer, follow the round and view your own settlement.</p>
-        {!ready ? <p>Connect your agency wallet.</p> : !role ? <p role="status">Checking wallet access…</p> : !round || !state ? <p>This wallet is not an agency in the selected programme.</p> :
+        {!connected ? <div className="empty"><p>Connect your agency wallet.</p>
+          <ol><li>See how many people you cover in total. You never see which families they are.</li>
+            <li>Offer one amount per person. The contract collects your deposit and tops up each covered family to its limit.</li>
+            <li>After closing, open your own refund. It is released only when it cannot reveal a single family’s payment.</li></ol></div> : !ready || !role ? <p role="status">Checking wallet access…</p> : !round || !state ? <p>This wallet is not an agency in the selected programme.</p> :
           <><dl className="summary"><div><dt>Per-person limit</dt><dd>{money(state.cap)}</dd></div><div><dt>Round status</dt><dd>{statusLabels[Number(round.status)]}</dd></div><div><dt>Wallets processed</dt><dd>{Number(round.next)} / {state.count}</dd></div></dl>
             <p className="agency-context">Closes {formatDate(state.close)}
               {round.status === 0n && state.now < state.close && ` · Token approval ${approved === undefined ? 'unavailable' : approved ? 'active' : 'needed'}`}
-              {state.order.includes(agency) && ` · Confirmation order ${state.order.indexOf(agency) + 1} of ${names.length}`}</p>
+              {summary?.order.includes(agency) && ` · Confirmation order ${summary.order.indexOf(agency) + 1} of ${names.length}`}</p>
             <div className="split"><div>{!state.locked ? <p>Waiting for the registrar to lock the roster.</p> : <>
               {round.status === 0n && <form onSubmit={fund} className="form"><label>Offer per person (UAH)<input inputMode="decimal" value={offer} onChange={e => { setOffer(e.target.value); setAck(false); }} required autoComplete="off" /></label>
                 {above && <div className="notice" role="alert"><p>Your offer is above the programme limit. Your per-person offer will be capped at {money(state.cap)}. Your deposit will use the capped rate.</p><label className="inline"><input type="checkbox" checked={ack} onChange={e => setAck(e.target.checked)} /> Use the capped rate</label></div>}
                 {state.now >= state.close && <p>This programme has closed to new offers.</p>}
                 {covered !== undefined && capped !== undefined && <p>Required deposit · <b>{money(covered * capped)}</b></p>}
                 <button disabled={!!busy || offerAmount === undefined || (above && !ack) || state.now >= state.close}>Submit encrypted offer</button></form>}
-              {round.status === 1n && <><p>Waiting for the funding proof. Recovery opens {formatDate(state.close + state.cancel)}.</p><button disabled={!!busy} onClick={() => action('Verifying the funding result.', () => scoped(async s => {
-                const proof = await s.proof(round.funded); await (await contract(programme.address, s.signer).confirmFunding(agency, proof.ok, proof.proof, gas)).wait(); return proof.ok;
-              }), ok => setNotice(ok ? 'Funding confirmed.' : 'The full deposit was not collected. Check your balance and approval before retrying.'))}>Confirm funding</button>
-              {state.now >= state.close + state.cancel && <button className="outline" disabled={!!busy} onClick={() => action('Approve cancellation in your wallet.', () => scoped(async s => { await (await contract(programme.address, s.signer).cancelUnconfirmed(agency, gas)).wait(); }), undefined, 'This round was cancelled.')}>Cancel unconfirmed round</button>}</>}
+              {round.status === 1n && <><p>Waiting for the funding proof. Recovery opens {formatDate(state.close + state.cancel)}.</p><button disabled={!!busy} onClick={() => action(async s => {
+                const proof = await s.proof(round.funded); await s.send(() => contract(programme.address, s.signer).confirmFunding(agency, proof.ok, proof.proof, gas)); return proof.ok;
+              }, ok => setNotice(ok ? 'Funding confirmed.' : 'The full deposit was not collected. Check your balance and approval before retrying.'))}>Confirm funding</button>
+              {state.now >= state.close + state.cancel && <button className="outline" disabled={!!busy} onClick={() => action(s => s.send(() => contract(programme.address, s.signer).cancelUnconfirmed(agency, gas)), undefined, 'This round was cancelled.')}>Cancel unconfirmed round</button>}</>}
               {round.status === 2n && <p>{state.active === agency ? 'This round is ready to process.' : 'Earlier confirmed rounds are still processing.'}</p>}
               {round.status === 3n && <p>Payments processed. Waiting for settlement.</p>}
               {round.status >= 4n && <><h2>{round.status === 4n ? 'Settlement' : 'Returned deposit'}</h2><button className="outline" disabled={!!busy} onClick={revealRefund}>{round.status === 4n ? 'Reveal my refund' : 'Reveal returned deposit'}</button>
                 {refund !== undefined && <p className="notice">{refund === 0n && round.status === 4n ? zeroRefund : money(refund)}</p>}</>}
             </>}</div><aside><h2>Covered people</h2><p>Only your agency can view this aggregate.</p>
-              {covered !== undefined ? <p className="big">{covered.toString()}</p> : <button className="outline" disabled={!state.locked || !!busy} onClick={() => action('Loading your covered-people total.', () => scoped(async s => BigInt((await s.reveal([pair(round.covered)]))[round.covered] as bigint)), setCovered)}>Reveal covered people</button>}
+              {covered !== undefined ? <p className="big">{covered.toString()}</p> : <button className="outline" disabled={!state.locked || !!busy} onClick={() => action(async s => BigInt((await s.reveal([pair(round.covered)]))[round.covered] as bigint), setCovered)}>Reveal covered people</button>}
             </aside></div></>}
       </section>}
 
       {view === 'Family' && <section><h1>Your support</h1><p className="intro">See what this programme has paid your family and how much of your limit remains.</p>
-        {!ready ? <p>Connect the wallet you enrolled with.</p> : !role ? <p role="status">Checking wallet access…</p> : !role.enrolled ? <p>This wallet is not enrolled in the selected programme.</p> :
-          <>{!family && <button disabled={!!busy} onClick={revealFamily}>View my payments</button>}
-            {family && <><dl className="family-story"><div><dt>Received earlier</dt><dd>{money(family.earlier)}</dd></div><div><dt>Received now</dt><dd>{money(family.now)}</dd></div><div className="total"><dt>Total received</dt><dd>{money(family.total)}</dd></div><div><dt>Your family limit</dt><dd>{money(family.limit)}</dd></div></dl>
-              <p className="hint">“Received now” is your latest payment that added to your total.</p>
-              <p className="bottom-line">Household size {family.size.toString()} <span>Remaining {money(family.limit - family.total)}</span></p>
-              {!family.receiptCount ? <p>No payments have been processed yet.</p> : <details><summary>Private receipts</summary><ul>{family.receipts.map((r, i) => <li key={i}>{names[r.agency]} · {money(r.value)} · {formatDate(BigInt(r.timestamp))}</li>)}</ul></details>}
-              <div className="private-actions"><button className="outline" onClick={() => setFamily(undefined)}>Hide my payments</button>
-                <button className="text" onClick={revealFamily}>Refresh private receipts</button></div></>}
-          </>}
+        {demo && <p className="notice">You are viewing a demo family. This page uses a public test key for a synthetic family, so anyone can open this one record. A real family’s key stays in its own wallet.</p>}
+        {!demo && (!connected ? <div className="empty"><p>Connect the wallet you enrolled with.</p>
+          <p>Your payments are stored encrypted. Only your wallet can open them, and only on this screen. You will see what you received earlier, what you received now, your total and your limit.</p>
+          <p>No agency can open your record, and you cannot open another family’s.</p>
+          {demoReady && <><button onClick={viewDemo} disabled={!!busy}>View as a demo family</button><p className="small">No wallet needed. It uses a public test key for a synthetic family.</p></>}</div>
+          : !ready || !role ? <p role="status">Checking wallet access…</p> : !role.enrolled ? <p>This wallet is not enrolled in the selected programme.</p>
+          : !family && <button disabled={!!busy} onClick={revealFamily}>View my payments</button>)}
+        {demo && !family && !busy && <button onClick={viewDemo}>View as a demo family</button>}
+        {family && <><dl className="family-story"><div><dt>Received earlier</dt><dd>{money(family.earlier)}</dd></div><div><dt>Received now</dt><dd>{money(family.now)}</dd></div><div className="total"><dt>Total received</dt><dd>{money(family.total)}</dd></div><div><dt>Your family limit</dt><dd>{money(family.limit)}</dd></div></dl>
+          <p className="hint">“Received now” is the latest payment that added to the total.</p>
+          <p className="bottom-line">Family size {family.size.toString()} <span>Remaining {money(family.limit - family.total)}</span></p>
+          {!family.receipts.length ? <p>No payments have been processed yet.</p> : <details><summary>Private receipts</summary><ul>{family.receipts.map((receipt, i) => <li key={i}>{names[receipt.agency]} · {money(receipt.value)}{receipt.time !== undefined && ` · ${formatDate(BigInt(receipt.time))}`}</li>)}</ul></details>}
+          {demo ? <div className="attempt"><h2>Now try to look at someone else</h2>
+            <p>This sends a real request, with the same key, to open a payment made to a different family.</p>
+            <button className="outline" disabled={!!busy} onClick={tryDemo}>Try to open another family’s payment</button>
+            {attempt && <p className={attempt === 'refused' ? 'notice' : 'error'} role="status">{attemptText[attempt]}</p>}</div>
+            : <div className="private-actions"><button className="outline" onClick={() => setFamily(undefined)}>Hide my payments</button>
+              <button className="text" disabled={!!busy} onClick={revealFamily}>Refresh private receipts</button></div>}</>}
       </section>}
     </main>
   </>;

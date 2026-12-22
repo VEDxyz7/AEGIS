@@ -23,6 +23,27 @@ Installed versions from `npm ls --depth=0` were `@fhevm/solidity@0.11.1`, `@fhev
 
 The operator begins [runbook step 1](TESTNET_RUNBOOK.md#operator-checklist) with `cd contracts && npm ci && npm run build && npm run wallets -- create --chain-id 97`. Complete the small run and verification before the main run. The subsequent milestone is the chain-97 web rehearsal.
 
+## Website (TASKS.md Section B)
+
+23 December 2026. Seven browser tests passed in Chrome, and the production build passed its own check. Nothing was deployed.
+
+- The home page explains the problem with figures read from the simulation results.
+- Saved activity loads first. At 400,000 blocks past the saved file, a finished programme made 15 requests and no log scan. An open one made 41 log requests once, then one per refresh.
+- The optional demo family opens one synthetic record without a wallet and shows a refused request. On BSC testnet, a read-only check with a random throwaway key was refused with `NOT_ENTITLED`.
+- Fixed two faults found on the way: changing tabs could drop a refresh in progress, and choosing the current tab again could leave wallet access unchecked.
+- `web/` builds without the rest of the project. [Hosting steps](WEB_APP.md#host-on-vercel)
+
+## Testnet run safety (TASKS.md Section A)
+
+23 December 2026. All contract test files passed, 49 tests in total, and the simulator passed 4. Both command-line rehearsals passed after every sending role started with an empty wallet. Nothing was sent to a public network.
+
+- Gas sharing now funds expected use plus one full gas limit. The previous shares failed at the first agency step.
+- `full --resume` continues from the saved record and chain state. A test interrupted the small programme at each write, across 11 stages, and resumed to exact balances.
+- `preflight` is read-only and runs before every new `full`. Operator failures now have plain messages.
+- The live check covers token receipts, refunds, auditor counts, the treasury and two forbidden decryptions. It has only run against the local host.
+- The main programme defaults to batches of 6, 1 and 1. Local gas was 45,761,866 small and 367,162,319 main.
+- Rough edge: an interruption between a transaction being mined and its receipt being saved leaves that hash out of the record. Payments are unaffected, but the reported total fee is slightly low.
+
 ## Launch preparation
 
 - Part 1 recalibrated the full-rate baseline. Across 256 seeds, median shared-records underpayment was UAH 156,510 in the 25% / 50% case and UAH 469,530 in the 50% / 25% case. The previous model is retained as a sensitivity case. Four offline tests passed. [Results](RESULTS.md)

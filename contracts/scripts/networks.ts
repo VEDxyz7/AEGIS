@@ -1,10 +1,10 @@
-import { Contract, JsonRpcProvider, formatUnits } from 'ethers';
+import { Contract, FetchRequest, JsonRpcProvider, formatUnits } from 'ethers';
 import { DECIMALS } from './programmes.ts';
 
 export const BSC_CHAIN = 97n;
 export const LOCAL_CHAIN = 31337n;
 export const RELAYER = 'https://relayer.testnet.zama.org';
-const DEFAULT_RPC = 'https://data-seed-prebsc-1-s1.bnbchain.org:8545';
+const DEFAULT_RPC = 'https://bsc-testnet.bnbchain.org';
 export const protocol = {
   acl: '0x9adac873ae2f737af011f0778305cff0b220ac36',
   executor: '0x24f6bbcd97e2fe90e43cb9c32b89a9828d8ece08',
@@ -21,7 +21,14 @@ export const bscRpc = () => process.env.AEGIS_BSC_RPC_URL || DEFAULT_RPC;
 export const bscLogsRpc = () => process.env.AEGIS_BSC_LOG_RPC_URL || 'https://bsc-testnet-rpc.publicnode.com';
 export const localRpc = () => process.env.AEGIS_LOCAL_RPC_URL || 'http://127.0.0.1:8545';
 
-export async function checkNetwork(provider = new JsonRpcProvider(bscRpc())) {
+/** Fail after 30 seconds and never retry network detection forever. Callers check eth_chainId themselves. */
+export function connect(url: string, chain: bigint, options = {}) {
+  const request = new FetchRequest(url);
+  request.timeout = 30_000;
+  return new JsonRpcProvider(request, Number(chain), { staticNetwork: true, cacheTimeout: -1, ...options });
+}
+
+export async function checkNetwork(provider = connect(bscRpc(), BSC_CHAIN)) {
   const chainId = BigInt(await provider.send('eth_chainId', []));
   if (chainId !== BSC_CHAIN) throw new Error('Unexpected chain ID');
   const code = Object.fromEntries(await Promise.all(Object.entries(protocol).map(async ([name, address]) => [

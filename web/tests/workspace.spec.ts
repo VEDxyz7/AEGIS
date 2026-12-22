@@ -5,7 +5,7 @@ import { Contract, JsonRpcProvider } from 'ethers';
 const fixtures = () => JSON.parse(readFileSync('.playwright-fixture.json', 'utf8'));
 const shot = '../docs/screenshots';
 const names = ['Amber Commons', 'Birch Relief', 'Cedar Table'];
-const labels = { Public: 'Programme activity', Registrar: 'Enrol families', Agency: 'Fund a round', Family: 'Your support' };
+const labels = { Home: 'Duplicate checks stop the second payment. AEGIS gets it right.', Activity: 'Programme activity', Registrar: 'Enrol families', Agency: 'Fund a round', Family: 'Your support' };
 
 async function bridge(page: Page) {
   const data = fixtures();
@@ -66,8 +66,8 @@ test('real development-wallet workflow, denial and session cleanup', async ({ pa
   page.on('console', msg => logs.push(msg.text()));
   try {
     await page.goto('/');
-    await page.getByLabel('Programme', { exact: true }).selectOption('1');
     await select(page, 'Registrar');
+    await page.getByLabel('Programme', { exact: true }).selectOption('1');
     await page.evaluate(() => (window as any).__rejectWalletRequest());
     await page.getByRole('button', { name: 'Connect wallet' }).click();
     await expect(page.getByText('You declined the wallet request.', { exact: false })).toBeVisible();
@@ -87,8 +87,12 @@ test('real development-wallet workflow, denial and session cleanup', async ({ pa
       await page.getByLabel('Family wallet').fill(signers[8 + i]);
       await page.getByLabel('Household size').fill(String(size));
       for (const [a, flag] of coverage.entries()) await page.getByRole('group', { name: names[a] }).getByRole('radio', { name: flag ? 'Yes' : 'No' }).check();
-      await page.getByRole('button', { name: 'Enrol wallet' }).click();
+      // A double click must submit once.
+      if (i === 0) await page.getByRole('button', { name: 'Enrol wallet' }).dblclick();
+      else await page.getByRole('button', { name: 'Enrol wallet' }).click();
       await expect(page.getByText('Family enrolled.', { exact: true })).toBeVisible({ timeout: 30_000 });
+      await expect(page.locator('aside .big')).toHaveText(String(i + 1));
+      await expect(page.getByRole('alert').filter({ hasText: /\S/ })).toHaveCount(0);
     }
     await page.getByRole('button', { name: 'Lock roster' }).click();
     await page.getByRole('button', { name: 'Confirm lock' }).click();
@@ -159,7 +163,7 @@ test('public grid, keyboard visibility, contrast and role screenshots', async ({
   try {
     await page.goto('/');
     await page.keyboard.press('Tab');
-    await expect(page.getByRole('link', { name: 'Skip to programme' })).toBeFocused();
+    await expect(page.getByRole('link', { name: 'Skip to content' })).toBeFocused();
     await page.keyboard.press('Enter');
     const contrast = await page.locator('h1').evaluate(node => {
       const rgb = (v: string) => (v.match(/[0-9.]+/g) || []).slice(0, 3).map(Number);
@@ -170,11 +174,11 @@ test('public grid, keyboard visibility, contrast and role screenshots', async ({
     expect(contrast).toBeGreaterThan(4.5);
     for (const [width, suffix] of [[1440, 'desktop'], [390, 'mobile']] as const) {
       await page.setViewportSize({ width, height: suffix === 'mobile' ? 844 : 1000 });
-      for (const [view, index] of [['Public', -1], ['Agency', 5], ['Family', 8]] as const) {
+      for (const [view, index] of [['Home', -1], ['Activity', -1], ['Agency', 5], ['Family', 8]] as const) {
         await account(index);
         await select(page, view);
         await expect(page.getByRole('heading', { level: 1, name: view === 'Agency' ? names[0] : labels[view] })).toBeVisible();
-        if (view === 'Public') {
+        if (view === 'Activity') {
           await expect(page.getByRole('button', { name: 'Connect wallet' })).toBeVisible();
           await expect(page.getByRole('table').getByRole('row')).toHaveCount(51);
           await expect(page.getByRole('img', { name: 'Processed' })).toHaveCount(150);
@@ -182,8 +186,136 @@ test('public grid, keyboard visibility, contrast and role screenshots', async ({
         if (view === 'Family') await expect(page.getByRole('button', { name: 'View my payments' })).toBeVisible();
         const size = await page.evaluate(() => [document.documentElement.scrollWidth, innerWidth]);
         expect(size[0]).toBeLessThanOrEqual(size[1]);
-        await saveScreenshot(page, `${view.toLowerCase()}-${suffix}`);
+        await saveScreenshot(page, `${view === 'Activity' ? 'public' : view.toLowerCase()}-${suffix}`);
       }
     }
   } finally { rpc.destroy(); }
+});
+
+const shift = 400_000;
+/** Pretends the chain has moved 400,000 blocks past the saved file, and counts every request. */
+async function farAhead(page: Page, rpcUrl: string) {
+  const counts: Record<string, number> = {};
+  let largest = 0;
+  await page.route(url => url.href.startsWith(rpcUrl), async route => {
+    if (route.request().method() !== 'POST') return route.continue();
+    const body = route.request().postDataJSON();
+    counts[body.method] = (counts[body.method] ?? 0) + 1;
+    if (body.method === 'eth_getLogs') {
+      const { fromBlock, toBlock } = body.params[0];
+      largest = Math.max(largest, Number(toBlock) - Number(fromBlock) + 1);
+    }
+    const response = await route.fetch();
+    const answer = await response.json();
+    if (body.method === 'eth_blockNumber') answer.result = `0x${(Number(answer.result) + shift).toString(16)}`;
+    await route.fulfill({ response, json: answer });
+  });
+  return { counts, largest: () => largest };
+}
+
+test('a finished programme needs no log scan 400,000 blocks later, and an open one reads each block once', async ({ page }) => {
+  const { data, rpc } = await bridge(page);
+  try {
+    const { counts, largest } = await farAhead(page, data.rpc);
+    await page.goto('/#activity');
+    await expect(page.getByRole('img', { name: 'Processed' })).toHaveCount(150);
+    await expect(page.getByText('Leftover money moved to the relief treasury')).toBeVisible();
+    await expect(page.locator('.summary')).toContainText('UTC');
+    const first = { ...counts };
+    await page.waitForTimeout(11_000);
+    expect(counts.eth_getLogs ?? 0).toBe(0);
+    expect(counts).toEqual(first);
+    console.log(`Finished programme: ${Object.values(first).reduce((a, b) => a + b, 0)} requests in total, 0 for logs, 0 per refresh.`);
+
+    for (const key of Object.keys(counts)) delete counts[key];
+    await page.getByLabel('Programme', { exact: true }).selectOption('1');
+    await expect.poll(() => counts.eth_getLogs ?? 0, { timeout: 30_000 }).toBeGreaterThanOrEqual(40);
+    await expect(page.locator('.summary')).toContainText('UTC');
+    const scan = counts.eth_getLogs;
+    expect(scan).toBeLessThanOrEqual(42);
+    expect(largest()).toBeLessThanOrEqual(10_000);
+    await rpc.send('evm_mine', []);
+    await expect.poll(() => counts.eth_getLogs, { timeout: 15_000 }).toBe(scan + 1);
+    console.log(`Open programme: ${scan} log requests to catch up, then 1 per refresh.`);
+  } finally { rpc.destroy(); }
+});
+
+test('saved activity appears before and without any network answer', async ({ page }) => {
+  const { data, rpc } = await bridge(page);
+  try {
+    await page.route(url => url.href.startsWith(data.rpc), route => route.abort());
+    await page.goto('/#activity');
+    await expect(page.getByRole('img', { name: 'Processed' })).toHaveCount(150);
+    await expect(page.getByText('You are seeing the last saved activity.', { exact: false })).toBeVisible();
+  } finally { rpc.destroy(); }
+});
+
+test('home explains the problem with the simulation figures and works by keyboard', async ({ page }) => {
+  const { rpc } = await bridge(page);
+  try {
+    const response = await page.goto('/');
+    expect(response!.headers()['cross-origin-opener-policy']).toBe('same-origin');
+    expect(response!.headers()['cross-origin-embedder-policy']).toBe('require-corp');
+    expect(await page.evaluate(() => crossOriginIsolated)).toBe(true);
+    await expect(page.getByText('Overlap is a proven, multi-million-dollar problem.', { exact: false })).toBeVisible();
+    await expect(page.getByText('That is UAH 10,800 over the limit.', { exact: false })).toBeVisible();
+    await expect(page.getByText('Pays exactly UAH 1,500.', { exact: false })).toBeVisible();
+    const lead = JSON.parse(readFileSync('../simulation/results.json', 'utf8')).baseline
+      .find((item: any) => item.partialShare === 25 && item.firstShare === 50);
+    for (const policy of lead.policies) {
+      await expect(page.getByRole('row', { name: policy.policy })).toContainText(
+        `UAH ${policy.aboveLimit.median.toLocaleString('en-GB')}UAH ${policy.stillOwed.median.toLocaleString('en-GB')}${policy.visibleRecords.median}`);
+    }
+    for (const who of ['Family', 'Agency', 'Registrar', 'Auditor', 'Public']) await expect(page.getByRole('rowheader', { name: who, exact: true })).toBeVisible();
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.getByRole('button', { name: 'See live activity' }).focus();
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('heading', { level: 1, name: 'Programme activity' })).toBeVisible();
+    for (const view of ['Family', 'Agency', 'Registrar']) {
+      await select(page, view);
+      await expect(page.locator('.empty')).toBeVisible();
+    }
+  } finally { rpc.destroy(); }
+});
+
+test('a judge opens the demo family without a wallet and is refused another family', async ({ page }) => {
+  const { data, rpc, signers } = await bridge(page);
+  const sent: string[] = [];
+  page.on('request', request => { if (request.url().startsWith(data.rpc)) sent.push(request.postData() ?? ''); });
+  try {
+    const before = await rpc.send('eth_getTransactionCount', [signers[9], 'pending']);
+    await page.goto('/');
+    await page.getByRole('button', { name: 'View as a demo family' }).click();
+    await expect(page.getByText('public test key for a synthetic family', { exact: false })).toBeVisible();
+    const story = page.locator('.family-story');
+    await expect(story).toBeVisible({ timeout: 60_000 });
+    await expect(story.locator('dd')).toHaveText(['UAH 10,800', 'UAH 1,500', 'UAH 12,300', 'UAH 12,300']);
+    await page.getByText('Private receipts').click();
+    await expect(page.locator('details li')).toHaveCount(3);
+    await page.getByRole('button', { name: 'Try to open another family’s payment' }).click();
+    await expect(page.getByText('Refused. Only the family that received a payment can open it', { exact: false })).toBeVisible({ timeout: 60_000 });
+    for (const [width, suffix] of [[1440, 'desktop'], [390, 'mobile']] as const) {
+      await page.setViewportSize({ width, height: suffix === 'mobile' ? 844 : 1000 });
+      const size = await page.evaluate(() => [document.documentElement.scrollWidth, innerWidth]);
+      expect(size[0]).toBeLessThanOrEqual(size[1]);
+      await saveScreenshot(page, `demo-family-${suffix}`);
+    }
+    expect(sent.join()).not.toMatch(/eth_send(Raw)?Transaction/);
+    expect(await rpc.send('eth_getTransactionCount', [signers[9], 'pending'])).toBe(before);
+    const stored = await page.evaluate(() => JSON.stringify([localStorage, sessionStorage, location.href]));
+    expect(stored).not.toMatch(/10,?800|1,?500|12,?300/);
+    await select(page, 'Activity');
+    await expect(story).toHaveCount(0);
+  } finally { rpc.destroy(); }
+});
+
+test('the demo key signs decryption permits only', async () => {
+  const { ReadOnlyWallet } = await import('../app/chain');
+  const wallet = new ReadOnlyWallet(`0x${'1'.repeat(64)}`);
+  const refused = /only approves decryption requests/;
+  await expect(wallet.sendTransaction()).rejects.toThrow(refused);
+  await expect(wallet.signTransaction()).rejects.toThrow(refused);
+  await expect(wallet.signMessage()).rejects.toThrow(refused);
+  await expect(wallet.signTypedData({}, { Permit: [{ name: 'value', type: 'uint256' }] }, { value: 1 })).rejects.toThrow(refused);
+  await expect(wallet.signTypedData({}, { UserDecryptRequestVerification: [{ name: 'value', type: 'uint256' }] }, { value: 1 })).resolves.toMatch(/^0x/);
 });

@@ -1,0 +1,63 @@
+{
+  "runs": 256,
+  "households": 1124,
+  "overlapHouseholds": 79,
+  "partialShare": 25,
+  "firstShare": 50,
+  "policies": [
+    {
+      "policy": "No check",
+      "aboveLimit": {
+        "median": 1072260,
+        "p05": 1052280,
+        "p95": 1092240
+      },
+      "stillOwed": {
+        "median": 0,
+        "p05": 0,
+        "p95": 0
+      },
+      "visibleRecords": {
+        "median": 0,
+        "p05": 0,
+        "p95": 0
+      }
+    },
+    {
+      "policy": "Shared records",
+      "aboveLimit": {
+        "median": 0,
+        "p05": 0,
+        "p95": 0
+      },
+      "stillOwed": {
+        "median": 156510,
+        "p05": 136530,
+        "p95": 173160
+      },
+      "visibleRecords": {
+        "median": 79,
+        "p05": 79,
+        "p95": 79
+      }
+    },
+    {
+      "policy": "AEGIS",
+      "aboveLimit": {
+        "median": 0,
+        "p05": 0,
+        "p95": 0
+      },
+      "stillOwed": {
+        "median": 0,
+        "p05": 0,
+        "p95": 0
+      },
+      "visibleRecords": {
+        "median": 0,
+        "p05": 0,
+        "p95": 0
+      }
+    }
+  ]
+}

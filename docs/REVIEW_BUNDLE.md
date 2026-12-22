@@ -1,10 +1,11 @@
 # Review bundle contents
 
-`aegis-review.zip` contains 98 tracked files, including contracts, the offline simulation, the Next.js app, both reference snapshots and eight screenshots. It excludes dependencies, Git metadata, build products, deployment journals, fixture exports and local environment files. Both environment templates contain empty values. The ZIP passed CRC, filename allow-list and secret-pattern checks. The offline simulation tests also passed after extraction.
+`aegis-review.zip` contains 115 files, including contracts, the offline simulation, the Next.js app, both reference snapshots and twelve screenshots. It excludes dependencies, Git metadata, build products, deployment journals, fixture exports and local environment files. Both environment templates contain empty values. The ZIP passed CRC, filename allow-list and secret-pattern checks.
 
 ```text
 .gitignore
 AGENTS.md
+TASKS.md
 contracts/.env.example
 contracts/contracts/Aegis.sol
 contracts/contracts/MockCUSD.sol
@@ -20,25 +21,31 @@ contracts/scripts/local-node.ts
 contracts/scripts/local-web-fixture.ts
 contracts/scripts/log-ranges.ts
 contracts/scripts/networks.ts
+contracts/scripts/preflight.ts
 contracts/scripts/programmes.ts
 contracts/scripts/provisioning.ts
 contracts/scripts/run-programme.ts
 contracts/scripts/runtime.ts
 contracts/scripts/sdk.ts
+contracts/scripts/transactions.ts
 contracts/scripts/verification.ts
 contracts/scripts/verify-live.ts
 contracts/scripts/wallet-cli.ts
 contracts/scripts/wallets.ts
 contracts/test/Aegis.test.ts
 contracts/test/Cancellation.test.ts
+contracts/test/DrainedWallets.test.ts
+contracts/test/OperatorErrors.test.ts
 contracts/test/OperatorResume.test.ts
 contracts/test/PerPerson.test.ts
 contracts/test/Readiness.test.ts
 contracts/test/Reentrancy.test.ts
+contracts/test/Resume.test.ts
 contracts/test/SimulationParity.test.ts
 contracts/test/Verification.test.ts
 contracts/test/Wallets.test.ts
 contracts/test/helpers/aegis.ts
+contracts/test/helpers/node.ts
 docs/ARCHITECTURE.md
 docs/DATA.md
 docs/MIGRATION.md
@@ -55,8 +62,12 @@ docs/TESTNET_RUNBOOK.md
 docs/WEB_APP.md
 docs/screenshots/agency-desktop.png
 docs/screenshots/agency-mobile.png
+docs/screenshots/demo-family-desktop.png
+docs/screenshots/demo-family-mobile.png
 docs/screenshots/family-desktop.png
 docs/screenshots/family-mobile.png
+docs/screenshots/home-desktop.png
+docs/screenshots/home-mobile.png
 docs/screenshots/public-desktop.png
 docs/screenshots/public-mobile.png
 docs/screenshots/registrar-desktop.png
@@ -87,17 +98,23 @@ simulation/test/calibration.test.ts
 web/.env.example
 web/AGENTS.md
 web/app/OFL.txt
+web/app/activity.ts
 web/app/chain.ts
+web/app/family.ts
 web/app/font.css
+web/app/home.tsx
 web/app/layout.tsx
 web/app/local-cleartext.ts
 web/app/page.tsx
+web/app/simulation.json
 web/app/workspace.css
 web/app/workspace.tsx
 web/next.config.ts
 web/package-lock.json
 web/package.json
 web/playwright.config.ts
+web/scripts/check-build.mjs
+web/scripts/sync-simulation.mjs
 web/tests/start-local.mjs
 web/tests/workspace.spec.ts
 web/tsconfig.json

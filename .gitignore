@@ -7,7 +7,8 @@ dist/
 /contracts/types/
 /aegis-review.zip
 /contracts/family-roster.json
-/contracts/deployments/
+/contracts/deployments/*
+!/contracts/deployments/testnet-*.json
 .env
 .env.*
 !.env.example
@@ -16,6 +17,7 @@ dist/
 /web/playwright-report/
 /web/test-results/
 /web/public/test-events/
-/web/public/events/
+/web/public/events/*
+!/web/public/events/*.json
 *.tsbuildinfo
 /web/next-env.d.ts

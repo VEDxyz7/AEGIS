@@ -1,7 +1,7 @@
 import { walletCommand } from './wallets.ts';
-import { OperatorError } from './runtime.ts';
+import { describe } from './transactions.ts';
 
 await walletCommand().catch(error => {
-  console.error(error instanceof OperatorError ? error.message : 'Wallet command failed. Check the operator environment and network.');
+  console.error(describe(error));
   process.exitCode = 1;
 });

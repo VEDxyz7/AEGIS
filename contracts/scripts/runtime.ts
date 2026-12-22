@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
-import { AbiCoder, Contract, ContractFactory, JsonRpcProvider, Wallet, getAddress } from 'ethers';
+import { AbiCoder, Contract, ContractFactory, Wallet, getAddress } from 'ethers';
 import type { Demo } from './programmes.ts';
-import { BSC_CHAIN, LOCAL_CHAIN, bscRpc, localRpc } from './networks.ts';
+import { BSC_CHAIN, LOCAL_CHAIN, bscRpc, connect, localRpc } from './networks.ts';
 
 export class OperatorError extends Error {}
 
@@ -21,7 +21,7 @@ export async function runtime(target: string, confirm: boolean, demo: Demo, kind
   allowWrites(target, confirm);
   const local = target === 'local';
   const rpc = local ? localRpc() : bscRpc();
-  const provider = new JsonRpcProvider(rpc);
+  const provider = connect(rpc, local ? LOCAL_CHAIN : BSC_CHAIN);
   if (BigInt(await provider.send('eth_chainId', [])) !== (local ? LOCAL_CHAIN : BSC_CHAIN)) {
     throw new OperatorError('RPC returned an unexpected chain ID');
   }
@@ -46,7 +46,10 @@ export async function runtime(target: string, confirm: boolean, demo: Demo, kind
     if (!value) throw new OperatorError(`Missing environment variable ${name}`);
     return value;
   };
-  const wallet = (name: string) => new Wallet(env(name), provider);
+  const wallet = (name: string) => {
+    try { return new Wallet(env(name), provider); }
+    catch (error) { throw error instanceof OperatorError ? error : new OperatorError(`${name} is not a valid test key`); }
+  };
   const keeper = wallet('AEGIS_KEEPER_KEY');
   if (kind === 'keeper') return { local, keeper, provider };
   const { liveSdk } = await import('./sdk.ts');
@@ -64,7 +67,7 @@ export async function runtime(target: string, confirm: boolean, demo: Demo, kind
       const result = await sdk.decryption.decryptPublicValues([handle]);
       const [clearValue] = AbiCoder.defaultAbiCoder().decode(['bool'], result.abiEncodedClearValues);
       return { clearValue, proof: result.decryptionProof };
-    } };
+    }, close: () => sdk.terminate() };
 }
 
 export async function getAegis(address: string, signer) {

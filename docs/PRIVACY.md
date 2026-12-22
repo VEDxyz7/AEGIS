@@ -17,6 +17,10 @@ Agencies, the auditor and the public cannot decrypt any household size. The auth
 
 Member, agency, registrar, auditor and treasury addresses are distinct within the contract. The registrar must still verify that one operator does not control conflicting roles through different wallets.
 
+## Demo family key
+
+The website can publish the key of one synthetic family so judges can see a real decryption without a wallet. That family's record is public by choice. No new on-chain access is granted, and every other family stays closed to that key. The key signs decryption requests only. [Details](WEB_APP.md#view-as-a-demo-family)
+
 ## Public decryption
 
 The funding yes/no is the sole approved public decryption. Only after `FHE.checkSignatures` verifies the result for the current funding handle may the clear result drive the round state or its funding event. It activates fully funded rounds and allows an underfunded agency to retry. Deposit amounts, offers, other values used to compute the result and family records retain their access restrictions. Document the purpose and intended audience for each new grant and test denials, including denial of the underlying values when publishing a result.

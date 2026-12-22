@@ -1,11 +1,12 @@
 import { readFile } from 'node:fs/promises';
 import { parseArgs } from 'node:util';
-import { Contract, JsonRpcProvider, formatEther, getAddress } from 'ethers';
-import { bscLogsRpc, bscRpc, localRpc, protocol } from './networks.ts';
+import { Contract, formatEther, getAddress } from 'ethers';
+import { BSC_CHAIN, LOCAL_CHAIN, bscLogsRpc, bscRpc, connect, localRpc, protocol } from './networks.ts';
 import { readLogRanges } from './log-ranges.ts';
 import { expectedProgramme, main, small } from './programmes.ts';
 import { getAegis, OperatorError, runtime } from './runtime.ts';
-import { checkTransferControls, gasComparison } from './verification.ts';
+import { describe } from './transactions.ts';
+import { attemptForbidden, checkTransferControls, gasVerdict } from './verification.ts';
 import { familyStart, roles, strangerIndex, walletAt } from './wallets.ts';
 
 const tokenAbi = ['event ConfidentialTransfer(address indexed from,address indexed to,bytes32 indexed amount)',
@@ -17,8 +18,8 @@ async function cli() {
   if (!['local', 'testnet'].includes(values.network!)) throw new OperatorError('Only local and testnet verification are supported');
   const local = values.network === 'local';
   const rpc = local ? localRpc() : bscRpc();
-  const provider = new JsonRpcProvider(rpc);
-  const logProvider = local ? provider : new JsonRpcProvider(bscLogsRpc(), undefined, { batchMaxCount: 1 });
+  const provider = connect(rpc, local ? LOCAL_CHAIN : BSC_CHAIN);
+  const logProvider = local ? provider : connect(bscLogsRpc(), BSC_CHAIN, { batchMaxCount: 1 });
   try {
     const chain = Number(BigInt(await provider.send('eth_chainId', [])));
     if (chain !== (local ? 31337 : 97)) throw new OperatorError('RPC returned the wrong chain');
@@ -46,6 +47,30 @@ async function cli() {
       ['function persistAllowed(bytes32 handle,address account) view returns (bool)'], provider);
     let failed = false;
     const durations: number[] = [];
+    const report = (name: string, ok: boolean, detail = '') => {
+      failed ||= !ok;
+      console.log(`${name}: ${ok ? 'PASS' : 'FAIL'}${detail && ` (${detail})`}`);
+    };
+    type Item = { handle: string; contract: string; bits?: 8 };
+    /** Decrypts as this wallet, through the same path a real user takes. */
+    const open = async (signer, items: Item[]): Promise<bigint[]> => {
+      const userAddress = await signer.getAddress();
+      if (localContext) {
+        return Promise.all(items.map(async ({ handle, contract: contractAddress, bits }) => BigInt(await (bits === 8
+          ? localContext.helpers.decryptUint8({ euint8: handle, contractAddress, userAddress })
+          : localContext.helpers.decryptUint64({ euint64: handle, contractAddress, userAddress })))));
+      }
+      const { liveSdk } = await import('./sdk.ts');
+      const sdk = liveSdk(rpc, signer);
+      try {
+        await sdk.permits.grantPermit([...new Set(items.map(item => item.contract))] as `0x${string}`[]);
+        const values = await sdk.decryption.decryptValues(items.map(({ handle, contract }) =>
+          ({ encryptedValue: handle as `0x${string}`, contractAddress: contract as `0x${string}` })));
+        return items.map(({ handle }) => BigInt(values[handle]));
+      } finally {
+        try { await sdk.permits.clear(); } finally { sdk.terminate(); }
+      }
+    };
     try {
       const familySigners = await Promise.all(demo.sizes.map((_, i) => signerAt(familyStart + i)));
       const denied = await Promise.all([roles.indexOf('AUDITOR'), 5, 6, 7, strangerIndex].map(signerAt));
@@ -62,61 +87,80 @@ async function cli() {
         const [size, limit, total, ...coverage] = await Promise.all([
           aegis.householdSizeOf(i), aegis.limitOf(i), aegis.receivedOf(i), ...demo.rates.map((_, a) => aegis.coverageOf(i, a)),
         ]);
-        const handles = [size, limit, total];
-        const privateHandles = [...handles, ...coverage, await balanceToken.confidentialBalanceOf(wallet),
-          ...events.filter(event => event.args.to === wallet).map(event => event.args.amount)];
+        const payments = events.filter(event => event.args.to === wallet).map(event => event.args.amount);
+        const privateHandles = [size, limit, total, ...coverage, await balanceToken.confidentialBalanceOf(wallet), ...payments];
         const started = performance.now();
         try {
-          let actual;
-          if (localContext) actual = await Promise.all([
-            localContext.helpers.decryptUint8({ euint8: size, contractAddress: address, userAddress: wallet }),
-            ...[limit, total].map(euint64 => localContext.helpers.decryptUint64({ euint64, contractAddress: address, userAddress: wallet })),
-          ]);
-          else {
-            const { liveSdk } = await import('./sdk.ts');
-            const sdk = liveSdk(rpc, signer);
-            try {
-              await sdk.permits.grantPermit([address]);
-              const values = await sdk.decryption.decryptValues(handles.map(encryptedValue => ({ encryptedValue, contractAddress: address })));
-              actual = handles.map(handle => values[handle]);
-            } finally {
-              try { await sdk.permits.clear(); } finally { sdk.terminate(); }
-            }
-          }
-          const equals = actual.every((value, j) => BigInt(value) === [BigInt(demo.sizes[i]), BigInt(demo.sizes[i]) * demo.limit, expected.families[i]][j]);
-          console.log(`Family ${i + 1}: ${equals ? 'PASS' : 'FAIL'}`);
-          failed ||= !equals;
+          const [openSize, openLimit, openTotal, ...receipts] = await open(signer, [{ handle: size, contract: address, bits: 8 },
+            { handle: limit, contract: address }, { handle: total, contract: address },
+            ...payments.map(handle => ({ handle, contract: asset }))]);
+          const matches = openSize === BigInt(demo.sizes[i]) && openLimit === BigInt(demo.sizes[i]) * demo.limit && openTotal === expected.families[i];
+          const adds = receipts.length === demo.rates.length && receipts.reduce((sum, value) => sum + value, 0n) === openTotal;
+          report(`Family ${i + 1}`, matches && adds, !matches ? 'record differs' : adds ? '' : 'token receipts do not add up to the total');
           durations.push(Math.round(performance.now() - started));
-        } catch {
-          failed = true; console.log(`Family ${i + 1}: FAIL (decryption or network error)`);
-        }
+        } catch { report(`Family ${i + 1}`, false, 'decryption or network error'); }
         try {
           for (const role of denied) {
-            const grants = await Promise.all(privateHandles.map(handle => acl.persistAllowed(handle, role.address)));
+            const reader = await role.getAddress();
+            const grants = await Promise.all(privateHandles.map(handle => acl.persistAllowed(handle, reader)));
             if (grants.some(Boolean)) { failed = true; console.log(`Family ${i + 1}: FAIL (unauthorised ACL grant)`); }
           }
         } catch { failed = true; console.log(`Family ${i + 1}: FAIL (ACL network error; denial unverified)`); }
+      }
+      const transfersTo = (wallet: string) => events.filter(event => event.args.to === wallet).map(event => event.args.amount);
+      const attempt = async (name: string, work: () => Promise<boolean>) => {
+        try { report(name, await work()); } catch { report(name, false, 'decryption or network error'); }
+      };
+      const auditor = await signerAt(roles.indexOf('AUDITOR'));
+      for (const agency of demo.rates.keys()) {
+        const signer = await signerAt(roles.indexOf(`AGENCY_${agency + 1}`));
+        await attempt(`Agency ${agency + 1} refund`, async () => {
+          const refunds = transfersTo(await signer.getAddress());
+          return refunds.length === 1 && (await open(signer, [{ handle: refunds[0], contract: asset }]))[0] === expected.agencies[agency].refund;
+        });
+        await attempt(`Auditor counts for agency ${agency + 1}`, async () => {
+          const { full, reduced } = await aegis.roundOf(agency);
+          const [openFull, openReduced] = await open(auditor, [{ handle: full, contract: address }, { handle: reduced, contract: address }]);
+          return openFull === BigInt(expected.agencies[agency].full) && openReduced === BigInt(expected.agencies[agency].reduced);
+        });
+      }
+      const treasury = await signerAt(roles.indexOf('TREASURY'));
+      await attempt('Treasury amount', async () => {
+        const sweeps = transfersTo(await treasury.getAddress());
+        return sweeps.length === 1 && (await open(treasury, [{ handle: sweeps[0], contract: asset }]))[0] === expected.treasury;
+      });
+      const firstPayment = transfersTo(await familySigners[0].getAddress())[0];
+      for (const [name, signer] of [['Agency 1 opening a family payment', await signerAt(roles.indexOf('AGENCY_1'))],
+        ["Family 2 opening family 1's payment", familySigners[1]]] as const) {
+        const outcome = firstPayment ? await attemptForbidden(() => open(signer, [{ handle: firstPayment, contract: asset }])) : 'unverified';
+        report(name, outcome === 'refused', outcome);
       }
       const logs = await readLogRanges(manifest.block, endBlock,
         (from, to) => logAegis.queryFilter(logAegis.filters.Processed(), from, to));
       const sizes = new Map<string, number>();
       for (const row of logs) sizes.set(row.transactionHash, (sizes.get(row.transactionHash) ?? 0) + 1);
-      if (sizes.size && [...sizes.values()].every(count => count === 1)) {
-        for (const agency of demo.rates.keys()) {
-          const gas = [[], []] as bigint[][];
-          for (const log of logs) {
-            const i = Number(log.args.household);
-            if (Number(log.args.agency) !== agency || i === 0 || i === demo.sizes.length - 1) continue;
-            const receipt = await provider.getTransactionReceipt(log.transactionHash);
-            gas[Number(demo.coverage[i][agency])].push(receipt!.gasUsed);
-          }
-          const result = gasComparison(gas[1], gas[0]);
-          console.log(`Round ${agency + 1} gas: ${JSON.stringify(result)}${local ? ' (local cleartext storage)' : ''}`);
-          if (!local && result.status !== 'overlaps') failed = true;
+      for (const agency of demo.rates.keys()) {
+        const rows = logs.filter(log => Number(log.args.agency) === agency);
+        const name = `Round ${agency + 1} gas`;
+        // The main programme pays its first round six families at a time, so that round has no per-family figures.
+        const mustMeasure = manifest.programme === 'small' || agency > 0;
+        if (rows.length !== demo.sizes.length || rows.some(row => sizes.get(row.transactionHash) !== 1)) {
+          console.log(`${name}: not measured. It needs one family per transaction.`);
+          if (!local && mustMeasure) failed = true;
+          continue;
         }
-      } else {
-        console.log('Gas privacy: not measured. The check requires a complete batch-size-one programme.');
-        if (!local && manifest.batchSize === 1) failed = true;
+        const gas = [[], []] as bigint[][];
+        for (const row of rows) {
+          const i = Number(row.args.household);
+          if (i === 0 || i === demo.sizes.length - 1) continue;
+          gas[Number(demo.coverage[i][agency])].push((await provider.getTransactionReceipt(row.transactionHash))!.gasUsed);
+        }
+        const { ok, comparison } = gasVerdict(manifest.programme, gas[1], gas[0]);
+        console.log(`${name}, covered families: ${gas[1].join(' ')}`);
+        console.log(`${name}, uncovered families: ${gas[0].join(' ')}`);
+        console.log(`${name}: ${JSON.stringify(comparison)}`);
+        if (local) console.log(`${name}: ${ok ? 'within' : 'outside'} the live threshold. Local storage is not encrypted, so this is information only.`);
+        else report(name, ok);
       }
       const hashes = new Set<string>([...manifest.transactions.map(tx => tx.hash), ...logs.map(log => log.transactionHash)]);
       let gas = 0n, fees = 0n, hcu = 0n;
@@ -145,6 +189,6 @@ async function cli() {
 }
 
 await cli().catch(error => {
-  console.error(error instanceof OperatorError ? error.message : 'FAIL (verification RPC, relayer or deployment record error)');
+  console.error(`FAIL: ${describe(error)}`);
   process.exitCode = 1;
 });

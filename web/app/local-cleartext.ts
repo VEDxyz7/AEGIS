@@ -1,6 +1,6 @@
 import { createFhevmCleartextClient } from '@fhevm/sdk/ethers/cleartext';
 import { hasFhevmRuntimeConfig, setFhevmRuntimeConfig } from '@fhevm/sdk/ethers';
-import { AbiCoder, type JsonRpcSigner } from 'ethers';
+import { AbiCoder, type JsonRpcSigner, type Wallet } from 'ethers';
 import { rpcProvider, type Address, type WalletSession } from './chain';
 
 const localChain = {
@@ -20,10 +20,10 @@ const localChain = {
   },
 } as const;
 
-export async function withLocalCleartext<T>(rpc: string, signer: JsonRpcSigner, account: string,
-  checkAccount: () => Promise<void>, work: (session: WalletSession) => Promise<T>) {
+export async function withLocalCleartext<T>(rpc: string, signer: JsonRpcSigner | Wallet, account: string,
+  checkAccount: () => Promise<void>, work: (session: Omit<WalletSession, 'send'>) => Promise<T>) {
   if (!['127.0.0.1', 'localhost', '[::1]'].includes(new URL(rpc).hostname)) throw new Error('network');
-  const provider = rpcProvider(rpc);
+  const provider = rpcProvider(rpc, 31337);
   try {
     if (BigInt(await provider.send('eth_chainId', [])) !== 31337n) throw new Error('network');
     if (!hasFhevmRuntimeConfig()) setFhevmRuntimeConfig({ logger: { debug() {}, warn() {}, error() {} } });

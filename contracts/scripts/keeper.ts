@@ -1,4 +1,5 @@
 import { setTimeout as wait } from 'node:timers/promises';
+import { OperatorError } from './runtime.ts';
 
 export const GAS_LIMIT = 16_777_216;
 export const DEFAULT_BATCH = 6;
@@ -10,9 +11,11 @@ function retryType(error: unknown): 'capacity' | 'temporary' | undefined {
   if (/timeout|TIMEOUT|NETWORK_ERROR|SERVER_ERROR|socket|ECONNRESET|rate limit|429|503|ETIMEDOUT|nonce|already known/i.test(message)) return 'temporary';
 }
 
-export async function runKeeper(aegis, agency: number | undefined, requested = DEFAULT_BATCH, onBatch = async (_receipt, _next) => {}) {
-  if (!Number.isSafeInteger(requested) || requested < 1) throw new Error('Batch size must be a positive integer');
-  let batchSize = requested;
+export async function runKeeper(aegis, agency: number | undefined, requested: number | number[] = DEFAULT_BATCH, onBatch = async (_receipt, _next) => {}) {
+  const requestedFor = (id: number) => Array.isArray(requested) ? requested[id] ?? requested.at(-1)! : requested;
+  if ([requested].flat().some(size => !Number.isSafeInteger(size) || size < 1)) throw new Error('Batch size must be a positive integer');
+  let batchSize = 0;
+  let batchAgency: number | undefined;
   let retries = 0;
   while (true) {
     let state;
@@ -22,7 +25,7 @@ export async function runKeeper(aegis, agency: number | undefined, requested = D
       if (agency !== undefined) {
         state = await aegis.roundOf(agency);
         if (state.status !== 2n) return state;
-        if (!ready || current !== BigInt(agency)) throw new Error('Waiting for the earlier confirmed round');
+        if (!ready || current !== BigInt(agency)) throw new OperatorError('Waiting for the earlier confirmed round');
         selected = agency;
       } else {
         if (!ready) return;
@@ -35,9 +38,13 @@ export async function runKeeper(aegis, agency: number | undefined, requested = D
       await wait(200 * retries);
       continue;
     }
+    if (batchAgency !== selected) {
+      batchAgency = selected;
+      batchSize = requestedFor(selected);
+    }
     let receipt;
     try {
-      receipt = await (await aegis.process(selected, state.next, batchSize, { gasLimit: GAS_LIMIT })).wait();
+      receipt = await (await aegis.process(selected, state.next, batchSize, { gasLimit: GAS_LIMIT })).wait(1, 180_000);
     } catch (error) {
       const type = retryType(error);
       const current = await aegis.roundOf(selected).catch(() => undefined);
@@ -55,5 +62,11 @@ export async function runKeeper(aegis, agency: number | undefined, requested = D
     }
     retries = 0;
     await onBatch(receipt, Number(state.next));
+    // A lagging node could still show the old cursor. Move on only after it shows this batch.
+    for (const end = Date.now() + 120_000; ; await wait(500)) {
+      const now = await aegis.roundOf(selected).catch(() => undefined);
+      if (now && (now.next !== state.next || now.status !== 2n)) break;
+      if (Date.now() > end) throw new OperatorError('Network timeout: the node has not caught up with the last batch. Resume to continue.');
+    }
   }
 }

@@ -3,6 +3,7 @@ import { dirname } from 'node:path';
 import { Transaction, type TransactionRequest } from 'ethers';
 import { GAS_LIMIT } from './keeper.ts';
 import { OperatorError } from './runtime.ts';
+import { describeWrite, errorKind, reflected } from './transactions.ts';
 
 type Intent = { nonce: number; gasPrice: string; hash: string };
 type Step = { stage: string; transaction: TransactionRequest };
@@ -24,7 +25,7 @@ function claim(path: string) {
   }
 }
 
-export async function resumeProvisioning(path: string, chainId: bigint, signer, provider, steps: Step[], record) {
+export async function resumeProvisioning(path: string, chainId: bigint, signer, provider, steps: Step[], record, role = 'The agency') {
   mkdirSync(dirname(path), { recursive: true });
   const lock = path + '.lock';
   claim(lock);
@@ -42,7 +43,9 @@ export async function resumeProvisioning(path: string, chainId: bigint, signer, 
       let receipt = intent ? await provider.getTransactionReceipt(intent.hash) : undefined;
       if (receipt?.status === 1) { record(stage, receipt); continue; }
       if (!intent || receipt?.status === 0) {
-        intent = { nonce: await provider.getTransactionCount(account, 'pending'),
+        // The journal knows this wallet's last nonce even if the node still lags behind it.
+        const used = Math.max(-1, ...Object.values(state).map(saved => saved.nonce));
+        intent = { nonce: Math.max(await provider.getTransactionCount(account, 'pending'), used + 1),
           gasPrice: BigInt(await provider.send('eth_gasPrice', [])).toString(), hash: '' };
       }
       const signed = await signer.signTransaction({ ...transaction, type: 0, chainId, nonce: intent.nonce,
@@ -55,11 +58,18 @@ export async function resumeProvisioning(path: string, chainId: bigint, signer, 
       }
       if (!await provider.getTransaction(hash)) {
         try { await provider.broadcastTransaction(signed); }
-        catch { throw new OperatorError(`Provisioning acceptance uncertain. Retry prepare to reconcile ${hash}.`); }
+        catch (error) {
+          // "Already known" means the node has this exact transaction, so keep waiting for it.
+          if (/already known/i.test(String((error as Error).message))) { /* fall through to the wait */ }
+          else if (['funds', 'nonce'].includes(errorKind(error))) throw await describeWrite(error, role, signer, hash);
+          else throw new OperatorError(`Provisioning acceptance uncertain. Retry prepare or full --resume to reconcile ${hash}.`);
+        }
       }
-      receipt = await provider.waitForTransaction(hash, 1, 120_000);
-      if (receipt?.status !== 1) throw new OperatorError(`Provisioning incomplete at ${hash}. Check the receipt and retry prepare.`);
+      try { receipt = await provider.waitForTransaction(hash, 1, 120_000); }
+      catch (error) { throw await describeWrite(error, role, signer, hash); }
+      if (receipt?.status !== 1) throw new OperatorError(`Provisioning incomplete at ${hash}. Check the receipt and retry prepare or full --resume.`);
       record(stage, receipt);
+      await reflected(provider, receipt.blockNumber ?? 0);
     }
   } finally { unlinkSync(lock); }
 }

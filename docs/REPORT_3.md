@@ -37,6 +37,17 @@ Keep the default at six. Eight passed locally and leaves 950,960 HCU. The public
 | Solidity | AEGIS sweeps a pooled transfer after updating public state and depends on the token’s behaviour for completion. | The approved change adds `ReentrancyGuard` to all token-writing entry points. The sweep does not credit a household. Its return handle is not stored, so a public sweep event alone is insufficient evidence of a treasury receipt. The local rehearsal checked the treasury balance. Keep the frozen contract and verify the transfer on the live run. |
 | Solidity | Every payment creates the same public call and event shape. Gas equality on BSC remains unverified. | Encrypted selection, actual sent amounts, explicit ACLs and the one signed public funding disclosure are covered by the local suite. The live batch-one verifier checks observed gas by coverage and reports inconclusive comparisons. [Privacy model](PRIVACY.md) |
 
+## Independent testnet findings
+
+These facts were checked separately on 23 December 2026, before the first live programme.
+
+- SDK 3.10.0 encrypts for BSC testnet in Node and Chrome.
+- Zama's on-chain verifier accepted five public decryption proofs and rejected altered values.
+- A stranger's decryption was refused.
+- An authorised family decryption on testnet and live gas privacy are still unproven.
+- `https://bsc-testnet.bnbchain.org` works from a browser and refuses `eth_getLogs`. AEGIS uses it for state and transactions.
+- `https://bsc-testnet-rpc.publicnode.com` accepts `eth_getLogs` for up to 10,000 blocks per request, about 75 minutes of chain time. It still served logs from 28 days earlier. AEGIS uses it for logs.
+
 ## Open verification
 
 - Verify input proof, signed yes/no confirmation and authorised family decryption using SDK 3.10.0 on chain 97. Stop after the small run if any of these fail.

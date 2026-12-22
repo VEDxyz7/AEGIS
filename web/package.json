@@ -3,9 +3,10 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "next dev --webpack",
-    "build": "next build --webpack",
-    "test": "playwright test"
+    "sync": "node scripts/sync-simulation.mjs",
+    "dev": "npm run -s sync && next dev --webpack",
+    "build": "npm run -s sync && next build --webpack && node scripts/check-build.mjs",
+    "test": "npm run -s sync && playwright test"
   },
   "dependencies": {
     "@fhevm/sdk": "0.14.10",

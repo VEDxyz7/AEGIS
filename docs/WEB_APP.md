@@ -1,6 +1,6 @@
 # Web app specification
 
-Four screens use the same programme selector and network label. The public view opens without a wallet. The other screens use the connected wallet for authorisation. Check the selected programme, chain ID and contract address before enabling actions. Label demo pages **Synthetic households**, **Test money · 1 test token = 1 UAH**, and **Demo timing · shortened recovery and sweep delays**, with the configured minutes beside the relevant timestamps. Show local rehearsals as local and use **BSC testnet** only for chain 97.
+The site opens on **Home**, which explains the problem, one worked example, the simulation’s lead case and who can see what. **Activity**, **Registrar**, **Agency** and **Family** share a programme selector and network label. Home and Activity need no wallet. The other screens use the connected wallet for authorisation. Check the selected programme, chain ID and contract address before enabling actions. Label demo pages **Synthetic households**, **Test money · 1 test token = 1 UAH**, and **Demo timing · shortened recovery and sweep delays**, with the configured minutes beside the relevant timestamps. Show local rehearsals as local and use **BSC testnet** only for chain 97.
 
 ## Registrar
 
@@ -107,19 +107,67 @@ npm --prefix web run build
 
 For manual use, start the [local operator rehearsal](TESTNET_RUNBOOK.md#rehearse-on-the-local-cleartext-host), then set the values from its two public deployment records in `web/.env.local`. Use the fields in [the configuration template](../web/.env.example). Set the chain to 31337, the RPC to the loopback node and each programme’s address and saved deployment block. Run `npm --prefix web run dev` and connect the correct local development wallet. Start with a freshly deployed unlocked programme to exercise enrolment and funding.
 
-## Configure BSC testnet
+## How the site reads the chain
 
-Use chain 97 and the two deployment journal addresses and start blocks. Configure `NEXT_PUBLIC_LOG_RPC_URL` separately from the transaction and state RPC. PublicNode is the default log endpoint. Static event files are loaded first, validated against the programme’s chain, address and start block, and extended with log queries spanning at most 10,000 blocks. The operator’s [export commands](TESTNET_RUNBOOK.md#operator-checklist) write the files to `web/public/events/`. Restart or rebuild the site after changing public settings.
+- Activity shows the saved file from `web/public/events/` before any network call.
+- When that file includes the final sweep, the site never scans logs for that programme. It reads its public details once and does not refresh.
+- Otherwise one request per 10,000 blocks covers every event type. The site remembers the last block, then refreshes every 10 seconds with one log request. It pauses while the tab is hidden.
+- Family payments and agency refunds are read from the receipts of known transactions.
 
-Private actions require a connected wallet. The app requests one contract scope for an agency aggregate or refund, and only AEGIS plus the token when reading family receipts. The pinned SDK and local permit format accept a minimum signed expiry of one day. The app keeps permit material in memory and closes the SDK after each action. Revealed values clear after five minutes and immediately when the wallet, chain, programme or view changes. The browser flow has been rehearsed on the local host. Chain 97 wallet prompts, relayer proof compatibility and decryption remain to be verified by the operator.
+| 400,000 blocks after the saved file | Before (calculated) | After (measured in Chrome) |
+| --- | ---: | ---: |
+| Log requests, finished programme | 200 every 2.5 seconds | 0 |
+| Log requests, open programme | 200 every 2.5 seconds | 41 once, then 1 every 10 seconds |
+
+A finished programme needed 15 requests in total. Development mode can repeat a few of these.
+
+## View as a demo family
+
+This optional feature lets anyone open one synthetic family’s record without a wallet. It uses the family with one person, whose payments are 10,800 and then 1,500 in the small programme. The key is public by design, so treat that wallet as public and never send it money.
+
+- The key can only sign decryption requests. The code refuses transactions, messages and any other signature.
+- A hosted build stops if the key does not belong to a family in `web/public/events/small.json`, so an operator key cannot be published by mistake.
+- “Try to open another family’s payment” sends a real request. Only an access refusal counts as refused. A slow or failed connection is reported as unfinished.
+
+With no key set, the feature does not appear.
+
+## Host on Vercel
+
+Do this after both live programmes are checked and their files are exported and pushed to GitHub.
+
+1. Sign in at [vercel.com](https://vercel.com) with GitHub. Choose **Add New**, then **Project**, and import the AEGIS repository.
+2. Set **Root Directory** to `web`. Vercel then detects Next.js. Leave the build, output and install settings as they are.
+3. Under **Settings → General**, set **Node.js Version** to 24.x.
+4. To offer the demo family, run `npm run -s wallets -- demo-key` in `contracts/` on your computer. It prints a public test key. Add it in Vercel as the environment variable `NEXT_PUBLIC_DEMO_FAMILY_KEY`. Copy no other key.
+5. Choose **Deploy**. When it finishes, open the site and check Activity, the demo family and the refused request.
+
+| Setting | Needed? | Meaning |
+| --- | --- | --- |
+| `NEXT_PUBLIC_DEMO_FAMILY_KEY` | Optional | Turns on the demo family. |
+| `NEXT_PUBLIC_CHAIN_ID` | No | Hosted builds use 97, BSC testnet. |
+| `NEXT_PUBLIC_RPC_URL` | No | Address for reading state. Defaults to `https://bsc-testnet.bnbchain.org`. |
+| `NEXT_PUBLIC_LOG_RPC_URL` | No | Address for reading events. Defaults to PublicNode. |
+| `NEXT_PUBLIC_MAIN_ADDRESS`, `NEXT_PUBLIC_SMALL_ADDRESS` | No | Contract addresses. Read from the saved event files. |
+| `NEXT_PUBLIC_MAIN_BLOCK`, `NEXT_PUBLIC_SMALL_BLOCK` | No | Deployment blocks. Read from the saved event files. |
+| `NEXT_PUBLIC_EVENTS_BASE` | No | Folder of the saved event files. Defaults to `/events`. |
+
+Every `NEXT_PUBLIC_` value is visible to visitors. Never put an operator key or phrase in Vercel. After changing a setting or an event file, deploy again.
+
+`web/` builds without the rest of the project. The simulation figures are copied into `web/app/simulation.json`, and refreshed from `simulation/results.json` when that file is present. Each hosted build then checks itself for development wallets, local-only code and operator settings, and fails if it finds any.
+
+The site sends the two headers that let Chrome encrypt on several threads. Independent testing measured 9 to 12 seconds with them and 14 to 18 without, on a two-core computer.
+
+Private actions request access to named contracts only, for one day, which is the shortest the SDK allows. The access is discarded after each action. Revealed values clear after five minutes, or at once when the wallet, network, programme or tab changes. Wallet prompts and authorised decryption on chain 97 are not tested yet.
 
 ## Review screenshots
 
 | Screen | Desktop | Mobile |
 | --- | --- | --- |
-| Public | [1440 px](screenshots/public-desktop.png) | [390 px](screenshots/public-mobile.png) |
+| Home | [1440 px](screenshots/home-desktop.png) | [390 px](screenshots/home-mobile.png) |
+| Activity | [1440 px](screenshots/public-desktop.png) | [390 px](screenshots/public-mobile.png) |
 | Registrar | [1440 px](screenshots/registrar-desktop.png) | [390 px](screenshots/registrar-mobile.png) |
 | Agency | [1440 px](screenshots/agency-desktop.png) | [390 px](screenshots/agency-mobile.png) |
 | Family | [1440 px](screenshots/family-desktop.png) | [390 px](screenshots/family-mobile.png) |
+| Demo family after decryption | [1440 px](screenshots/demo-family-desktop.png) | [390 px](screenshots/demo-family-mobile.png) |
 
-The screenshots show the local rehearsal. Private amounts were kept visible only during the wallet test and were hidden before capture.
+The screenshots show the local rehearsal. The demo family’s amounts are synthetic. Other private amounts were hidden before capture.
