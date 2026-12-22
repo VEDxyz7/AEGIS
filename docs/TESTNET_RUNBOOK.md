@@ -50,11 +50,11 @@ These examples are local. For a later approved testnet run, each writing command
 
 | Step | Command from `contracts/` | Check |
 | --- | --- | --- |
-| Deploy | `npm run aegis -- deploy --programme main --close-in 3600 --sweep-delay 120` | Save the printed programme address as `AEGIS_ADDRESS` in the shell. Verify chain, token, roles and timestamps before enrolment. |
+| Deploy | `npm run aegis -- deploy --programme main --close-in 3600 --sweep-delay 120 --cancel-delay 120` | Save the printed programme address as `AEGIS_ADDRESS` in the shell. Verify chain, token, roles and timestamps before enrolment. |
 | Enrol and lock | `npm run aegis -- enrol --programme main --address "$AEGIS_ADDRESS"` | Verify roster count and `locked`. The command resumes from the on-chain prefix and rejects different addresses. |
 | Provision one agency | `npm run aegis -- prepare --programme main --address "$AEGIS_ADDRESS" --agency 0` | Check transaction receipts. This step changes the token balance and is separate from retrying funding. |
 | Fund one agency | `npm run aegis -- fund --programme main --address "$AEGIS_ADDRESS" --agency 0` | A verified funding yes enters `Active`. Rerun `fund` to complete an in-flight proof. |
-| Process | `npm run aegis -- keeper --programme main --address "$AEGIS_ADDRESS" --agency 0 --batch-size 6` | Confirm the public cursor reaches roster size and the round enters `Done`. |
+| Process | `npm run aegis -- keeper --programme main --address "$AEGIS_ADDRESS" --batch-size 6` | The keeper drains confirmed work in confirmation order. Use `--agency 0` to target the queue head only. Confirm the cursor reaches roster size and the round enters `Done`. |
 | Other agencies | Repeat `prepare`, `fund` and `keeper` for agencies `1`, then `2`. | Sequential processing preserves the seeded refund scenario. |
 | Settle | After closing, run `npm run aegis -- settle --programme main --address "$AEGIS_ADDRESS" --agency 0` and repeat for `1` and `2`. | Confirm `Settled`. Check authorised refunds privately. |
 | Sweep | After the sweep delay, run `npm run aegis -- sweep --programme main --address "$AEGIS_ADDRESS"`. | Confirm `swept`. The small programme demonstrates a positive held balance reaching the treasury. |
@@ -64,5 +64,6 @@ Use `--programme small` throughout for the four-family case. The main seed cover
 ## Recovery
 
 - For an interrupted keeper, rerun the same command. It reads the current round and cursor, and the contract rejects a stale cursor. Temporary errors retry up to three times and capacity failures halve the batch. Check round and processed events if a provider times out after submitting a transaction. Use batch size six initially.
-- For an uncertain provisioning transaction, read its receipt and the authorised agency balance before rerunning `prepare`. For a funding failure, check the public proof status and the authorised agency balance and operator expiry. Retry before closing. A round waiting for a proof or for batches blocks settlement.
+- For an uncertain provisioning transaction, read its receipt and the authorised agency balance before rerunning `prepare`. For a funding failure, check proof status and the authorised agency balance and operator expiry. Retry funding before closing. At `closesAt + cancelDelay`, anyone can run `npm run aegis -- cancel --programme main --address "$AEGIS_ADDRESS" --agency 0` for a round still awaiting proof. A valid proof can still win the race until cancellation succeeds. Confirm the `Cancelled` status and recheck settlement. The returned amount is visible only through the agency’s authorised token receipt.
+- Agree and coordinate the intended funding order with the other agencies. The chain enforces confirmation order, and late funding or proof delivery can change that order.
 - If settlement or sweeping reverts, verify closing time, the sweep delay and whether a funded round still needs work. Inspect public round status before retrying. Keep decrypted amounts and environment contents out of logs and shared incident notes.

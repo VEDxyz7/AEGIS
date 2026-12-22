@@ -128,6 +128,8 @@ export async function fullProgramme(ctx, demo: Demo, options, hooks = {}) {
   for (const agency of demo.rates.keys()) {
     await prepare(ctx, aegis, agency, record);
     await fund(ctx, aegis, demo, agency, record);
+  }
+  for (const agency of demo.rates.keys()) {
     await hooks.beforeKeeper?.(aegis, agency, record);
     await runKeeper(aegis, agency, options.batchSize ?? DEFAULT_BATCH, async receipt => record('process', receipt));
   }

@@ -21,6 +21,7 @@ describe('Local testnet rehearsal', function () {
     let failOnce = true;
     const sizes = [];
     const fake = {
+      async processingRound() { return [cursor !== 6n, 0n]; },
       async roundOf() { return { next: cursor, status: cursor === 6n ? 3n : 2n }; },
       async process(_agency, expected, size) {
         assert.equal(expected, cursor);
@@ -74,6 +75,9 @@ describe('Local testnet rehearsal', function () {
                 await exited;
               }
               assert.equal((await contract.roundOf(0)).next, 6n);
+              assert.deepEqual([...(await contract.processingRound())], [true, 0n]);
+              assert.equal((await contract.roundOf(1)).status, 2n);
+              await assert.rejects(runKeeper(contract, 1), /earlier confirmed/);
               const seen = (await contract.queryFilter(contract.filters.Processed())).filter(log => log.args.agency === 0n);
               assert.equal(seen.length, 6);
               record('process', await ctx.provider.getTransactionReceipt(seen[0].transactionHash));
@@ -90,6 +94,8 @@ describe('Local testnet rehearsal', function () {
           assert.equal(await read(ctx.treasury), expected.treasury);
           assert.equal(await aegis.swept(), true);
           const processed = await aegis.queryFilter(aegis.filters.Processed());
+          assert.deepEqual(processed.map(log => Number(log.args.agency)),
+            demo.rates.flatMap((_, id) => demo.sizes.map(() => id)));
           for (const agency of demo.rates.keys()) {
             const logs = processed.filter(log => log.args.agency === BigInt(agency));
             assert.deepEqual(logs.map(log => Number(log.args.household)), demo.sizes.map((_, i) => i));

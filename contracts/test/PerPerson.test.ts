@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
-import { UNIT, advance, balance, decrypt64, decryptSize, encryptEnrolment, ethers, fhevm, fund, gas, helpers,
-  logsOf, process, round, seeded, setup } from './helpers/aegis.js';
+import { UNIT, advance, balance, decrypt64, decryptSize, encryptEnrolment, ethers, fhevm, fund, gas, getFundingProof,
+  helpers, logsOf, process, round, seeded, setup, submitFunding } from './helpers/aegis.js';
 
 const cap = 12_300n * UNIT;
 const first = 10_800n * UNIT;
@@ -47,7 +47,7 @@ describe('AEGIS per person', function () {
     assert.equal(await balance(c, c.agencies[1]), before);
   });
 
-  it('runs twenty seeded three-agency schedules against an integer model', async () => {
+  it('matches the integer model for twenty seeded confirmation orders', async () => {
     for (let seed = 101; seed <= 120; seed++) {
       const random = seeded(seed);
       const n = 8;
@@ -58,10 +58,18 @@ describe('AEGIS per person', function () {
       const got = sizes.map(() => 0n);
       const cursor = [0, 0, 0];
       const paid = [0n, 0n, 0n];
-      for (const i of [0, 1, 2]) await fund(c, i, rates[i]);
-      while (cursor.some(next => next < n)) {
-        const active = [0, 1, 2].filter(i => cursor[i] < n);
-        const agency = active[Math.floor(random() * active.length)];
+      const order = [0, 1, 2];
+      for (let i = order.length - 1; i > 0; i--) {
+        const j = Math.floor(random() * (i + 1));
+        [order[i], order[j]] = [order[j], order[i]];
+      }
+      for (const i of [0, 1, 2]) await submitFunding(c, i, rates[i]);
+      for (const agency of order) {
+        const { clearValue, checkSignaturesArgs } = await getFundingProof(c, agency);
+        assert.equal(clearValue, true);
+        await (await c.aegis.confirmFunding(agency, clearValue, checkSignaturesArgs.decryptionProof, gas)).wait();
+      }
+      for (const agency of order) while (cursor[agency] < n) {
         const count = 1 + Math.floor(random() * 4);
         const receipt = await process(c, agency, count);
         const transfers = logsOf(c.token, c.tk, receipt, 'ConfidentialTransfer');
@@ -89,6 +97,21 @@ describe('AEGIS per person', function () {
         assert.equal(await decrypt64(info.left, c.at, c.auditor), rate * BigInt(count) - paid[i]);
       }
     }
+  });
+
+  it('rejects out-of-order processing while an unconfirmed round leaves confirmed rounds free', async () => {
+    const c = await setup([[true, true, true], [true, true, true]]);
+    await submitFunding(c, 0, cap);
+    await fund(c, 2, first);
+    await fund(c, 1, cap);
+    await assert.rejects(c.aegis.process(1, 0, 1, gas));
+    await process(c, 2, 1);
+    await assert.rejects(c.aegis.process(1, 0, 1, gas));
+    assert.equal((await c.aegis.roundOf(1)).next, 0n);
+    await round(c, 2);
+    await round(c, 1);
+    assert.equal((await c.aegis.roundOf(0)).status, 1n);
+    assert.equal(await balance(c, c.families[0]), cap);
   });
 
   it('denies family size, limit, total, receipts and coverage to unauthorised roles', async () => {

@@ -120,14 +120,15 @@ describe("AEGIS", () => {
     assert.equal(await bal(c, c.fam[0]), 350);
   });
 
-  it("interleaves competing rounds over random families and matches a plain model", async () => {
+  it("processes confirmed rounds over random families and matches a plain model", async () => {
     for (let t = 0; t < 4; t++) {
       const n = 16, cov = Array.from({ length: n }, () => [Math.random() < 0.6, Math.random() < 0.6]);
       const ra = 1 + Math.floor(Math.random() * 600), rb = 1 + Math.floor(Math.random() * 600);
       const c = await setup(cov, { minGroup: 2 });
-      await fund(c, c.A, 0, ra); await fund(c, c.B, 1, rb);
+      const order = t % 2 ? [1, 0] : [0, 1];
+      for (const a of order) await fund(c, [c.A, c.B][a], a, [ra, rb][a]);
       const got = Array(n).fill(0), next = [0, 0], left = [Math.min(ra, CAP) * cov.filter((x) => x[0]).length, Math.min(rb, CAP) * cov.filter((x) => x[1]).length];
-      while (next[0] < n || next[1] < n) { let a = Math.random() < 0.5 ? 0 : 1; if (next[a] >= n) a = 1 - a;
+      for (const a of order) while (next[a] < n) {
         const k = 1 + Math.floor(Math.random() * 5); await (await c.aegis.process(a, next[a], k, gas)).wait();
         for (let i = 0; i < k && next[a] < n; i++, next[a]++) { const p = cov[next[a]][a] ? Math.min(Math.min([ra, rb][a], CAP), CAP - got[next[a]]) : 0; got[next[a]] += p; left[a] -= p; } }
       for (let i = 0; i < n; i++) { const b = await bal(c, c.fam[i]); assert.equal(b, got[i]); assert(b <= CAP); }

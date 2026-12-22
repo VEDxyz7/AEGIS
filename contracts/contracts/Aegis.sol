@@ -50,6 +50,8 @@ contract Aegis is ZamaMultiChainConfig {
     mapping(uint256 household => euint64) internal received;
     bool public locked;
     bool public swept;
+    uint256[] public confirmedRounds;
+    uint256 public nextRoundIndex;
 
     event Enrolled(uint256 household, address wallet);
     event Locked(uint256 households);
@@ -172,6 +174,7 @@ contract Aegis is ZamaMultiChainConfig {
         FHE.allowThis(r.full);
         FHE.allowThis(r.reduced);
         r.status = Status.Active;
+        confirmedRounds.push(a);
         emit RoundStarted(a);
     }
 
@@ -194,6 +197,7 @@ contract Aegis is ZamaMultiChainConfig {
     function process(uint256 a, uint32 expectedNext, uint256 count) external {
         Round storage r = rounds[a];
         if (r.status != Status.Active || r.next != expectedNext) revert WrongStage();
+        if (confirmedRounds[nextRoundIndex] != a) revert WrongStage();
         if (count == 0) revert BadInput();
         uint256 h = r.next;
         uint256 end = households.length;
@@ -229,6 +233,7 @@ contract Aegis is ZamaMultiChainConfig {
         FHE.allowThis(reduced);
         if (h == households.length) {
             r.status = Status.Done;
+            ++nextRoundIndex;
             FHE.allow(left, auditor);
             FHE.allow(full, auditor);
             FHE.allow(reduced, auditor);
@@ -274,6 +279,10 @@ contract Aegis is ZamaMultiChainConfig {
     function receivedOf(uint256 h) external view returns (euint64) { return received[h]; }
     function coverageOf(uint256 h, uint256 a) external view returns (ebool) { return covers[h][a]; }
     function roundOf(uint256 a) external view returns (Round memory) { return rounds[a]; }
+    function processingRound() external view returns (bool ready, uint256 agency) {
+        ready = nextRoundIndex < confirmedRounds.length;
+        if (ready) agency = confirmedRounds[nextRoundIndex];
+    }
 
     function _agency(address who) internal view returns (uint256) {
         uint256 id = agencyId[who];

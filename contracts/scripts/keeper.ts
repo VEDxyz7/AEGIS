@@ -10,26 +10,37 @@ function retryType(error: unknown): 'capacity' | 'temporary' | undefined {
   if (/timeout|TIMEOUT|NETWORK_ERROR|SERVER_ERROR|socket|ECONNRESET|rate limit|429|503|ETIMEDOUT|nonce|already known/i.test(message)) return 'temporary';
 }
 
-export async function runKeeper(aegis, agency: number, requested = DEFAULT_BATCH, onBatch = async (_receipt, _next) => {}) {
+export async function runKeeper(aegis, agency: number | undefined, requested = DEFAULT_BATCH, onBatch = async (_receipt, _next) => {}) {
   if (!Number.isSafeInteger(requested) || requested < 1) throw new Error('Batch size must be a positive integer');
   let batchSize = requested;
   let retries = 0;
   while (true) {
     let state;
+    let selected: number;
     try {
-      state = await aegis.roundOf(agency);
+      const [ready, current] = await aegis.processingRound();
+      if (agency !== undefined) {
+        state = await aegis.roundOf(agency);
+        if (state.status !== 2n) return state;
+        if (!ready || current !== BigInt(agency)) throw new Error('Waiting for the earlier confirmed round');
+        selected = agency;
+      } else {
+        if (!ready) return;
+        selected = Number(current);
+        state = await aegis.roundOf(selected);
+        if (state.status !== 2n) continue;
+      }
     } catch (error) {
       if (retryType(error) !== 'temporary' || ++retries > 3) throw error;
       await wait(200 * retries);
       continue;
     }
-    if (state.status !== 2n) return state;
     let receipt;
     try {
-      receipt = await (await aegis.process(agency, state.next, batchSize, { gasLimit: GAS_LIMIT })).wait();
+      receipt = await (await aegis.process(selected, state.next, batchSize, { gasLimit: GAS_LIMIT })).wait();
     } catch (error) {
       const type = retryType(error);
-      const current = await aegis.roundOf(agency).catch(() => undefined);
+      const current = await aegis.roundOf(selected).catch(() => undefined);
       if (current && (current.next !== state.next || current.status !== 2n)) {
         retries = 0;
         continue;

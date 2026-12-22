@@ -50,7 +50,7 @@ async function cli() {
         case 'prepare': await prepare(ctx, aegis, agency, gas.record); break;
         case 'fund': await fund(ctx, aegis, demo, agency, gas.record); break;
         case 'cancel': gas.record('cancel', await (await aegis.cancelUnconfirmed(agency, { gasLimit: GAS_LIMIT })).wait()); break;
-        case 'keeper': await runKeeper(aegis, agency, options.batchSize, async receipt => {
+        case 'keeper': await runKeeper(aegis, values.agency === undefined ? undefined : agency, options.batchSize, async receipt => {
           gas.record('process', receipt);
           await wait(integer(values['batch-pause-ms'], 0, 0));
         }); break;

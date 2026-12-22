@@ -27,6 +27,7 @@ Run the seven review parts locally. Public deployment and web coding remain pend
 
 - Part 1 passed four simulation tests. At the original seed, all UAH 616,352 in second offers to the 40 partial families fits into the remaining room. The WFP amount is a budget for second offers. The larger 75% fraction applies to household caps. Partial families held 50.15% of overlap people against 50.63% of families. Kept the size-independent selection and reported 256 seeds for each scenario. The 50% / 25% median owed is UAH 619,271 with a UAH 597,113–641,923 interval. [Diagnostics and sensitivity](RESULTS.md)
 - Part 2 passed all 23 local contract tests. Anyone can cancel a round still awaiting proof after the immutable grace period. The contract returns the actual deposit via one confidential transfer, publishes only the agency ID in its cancellation event, and lets other rounds settle and sweep. The demo uses 120 seconds and the production configuration uses one day. Confirmation and cancellation race after the deadline until one succeeds.
+- Part 3 replaces interleaving with an on-chain confirmation queue. The 20 seeded orders matched the plain calculation. The out-of-order test failed before the change. Both rehearsals retained the designed settlement outcomes and the killed keeper resumed across three confirmed rounds. Agencies still agree their intended order off-chain.
 
 ## Phase 1 migration
 
