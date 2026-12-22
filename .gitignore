@@ -5,6 +5,7 @@ cache/
 coverage/
 dist/
 /contracts/types/
+/aegis-review.zip
 .env
 .env.*
 !.env.example

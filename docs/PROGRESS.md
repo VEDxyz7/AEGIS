@@ -31,6 +31,7 @@ Review the [follow-up report](REPORT_2.md) before approving work on the web app 
 - Part 4 scoped the patched `zod@4.6.7` override to `abitype`'s optional peer. CLI imports did not load the optional ABI schema. A direct schema smoke test and both suites passed. The production-only audit found zero. The development audit remains at 14 high and three moderate. [Dependency review](MIGRATION.md#zod-advisory)
 - Part 5 specifies four screens, in-session-only decryption, matched public progress markers and a three-minute demo. The web app remains unimplemented. [Web specification](WEB_APP.md)
 - Part 6 reran both suites and local rehearsals. Results were `24 passing (21s)` and four simulation tests passing. All 13 defensive mutants failed their targeted tests. Six-family batches used 14,286,780 HCU and 9,187,114 gas. The refreshed estimate is 0.03937 tBNB combined at the read-only quote of 0.1 gwei. [Final checks](REPORT_2.md)
+- Part 7 created the ignored review ZIP. The inventory includes working packages, both reference snapshots and the simulation baseline needed to run offline. [Contents and verification](REVIEW_BUNDLE.md)
 
 ## Phase 1 migration
 
