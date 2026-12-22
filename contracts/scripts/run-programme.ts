@@ -9,11 +9,14 @@ const gas = { gasLimit: GAS_LIMIT };
 const wrapperAbi = ['function wrap(address to, uint256 amount) returns (bytes32)'];
 const underlyingAbi = ['function mint(address to, uint256 amount)', 'function approve(address spender, uint256 amount) returns (bool)'];
 
-export function meter() {
+export function meter(onReceipt = (_stage, _receipt) => {}) {
   const gasByStage: Record<string, bigint> = {};
   return {
     gasByStage,
-    record(stage, receipt) { gasByStage[stage] = (gasByStage[stage] ?? 0n) + receipt.gasUsed; },
+    record(stage, receipt) {
+      gasByStage[stage] = (gasByStage[stage] ?? 0n) + receipt.gasUsed;
+      onReceipt(stage, receipt);
+    },
   };
 }
 
@@ -54,7 +57,15 @@ export async function enrol(ctx, aegis, demo: Demo, record) {
   if (!(await aegis.locked())) record('lock', await (await writer.lock(gas)).wait());
 }
 
+async function requireFundingTime(ctx, aegis) {
+  const now = BigInt((await ctx.provider.getBlock('latest')).timestamp);
+  if (await aegis.closesAt() - now < 300n) {
+    throw new OperatorError('Funding stopped: less than five minutes remain before closing. Start a new programme with enough time.');
+  }
+}
+
 export async function prepare(ctx, aegis, agency: number, record) {
+  await requireFundingTime(ctx, aegis);
   const signer = ctx.agencies[agency];
   const address = await signer.getAddress();
   // Wrapping is public. Provision the same amount independently of each actual deposit.
@@ -83,9 +94,11 @@ export async function fund(ctx, aegis, demo: Demo, agency: number, record) {
   const asset = new Contract(await aegis.token(), ['function setOperator(address,uint48)', 'function isOperator(address,address) view returns (bool)'], signer);
   let info = await aegis.roundOf(agency);
   if (info.status === 0n) {
+    await requireFundingTime(ctx, aegis);
     const until = await aegis.closesAt();
     if (!(await asset.isOperator(address, at))) record('setOperator', await (await asset.setOperator(at, until, gas)).wait());
     const { encryptedValues, inputProof } = await ctx.encrypt([{ type: 'euint64', value: demo.rates[agency] }], at, address);
+    await requireFundingTime(ctx, aegis);
     record('fund', await (await aegis.connect(signer).fund(encryptedValues[0], inputProof, gas)).wait());
     info = await aegis.roundOf(agency);
   }
@@ -120,7 +133,7 @@ async function reach(ctx, time: bigint) {
 }
 
 export async function fullProgramme(ctx, demo: Demo, options, hooks = {}) {
-  const gasUsed = meter();
+  const gasUsed = meter(hooks.onReceipt);
   const { record } = gasUsed;
   const aegis = await deploy(ctx, demo, options, record);
   await hooks.onDeployment?.(await aegis.getAddress());

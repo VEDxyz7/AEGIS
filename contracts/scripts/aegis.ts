@@ -1,7 +1,10 @@
 import { setTimeout as wait } from 'node:timers/promises';
 import { parseArgs } from 'node:util';
+import { JsonRpcProvider } from 'ethers';
+import { existsSync } from 'node:fs';
+import { publicRecord } from './deployment-record.ts';
 import { DEFAULT_BATCH, GAS_LIMIT, runKeeper } from './keeper.ts';
-import { checkNetwork } from './networks.ts';
+import { checkNetwork, localRpc } from './networks.ts';
 import { DENOMINATION, main, small } from './programmes.ts';
 import { deploy, enrol, fullProgramme, fund, meter, prepare, settle, sweep } from './run-programme.ts';
 import { OperatorError, getAegis, runtime } from './runtime.ts';
@@ -19,9 +22,17 @@ async function cli() {
     'batch-size': { type: 'string' }, 'close-in': { type: 'string' }, 'sweep-delay': { type: 'string' },
     'cancel-delay': { type: 'string' },
     'batch-pause-ms': { type: 'string' },
+    record: { type: 'string' },
   } });
   if (command === 'check-network') {
-    console.log(JSON.stringify(await checkNetwork(), null, 2));
+    if (values.network === 'local' && process.argv.includes('--network')) {
+      const provider = new JsonRpcProvider(localRpc());
+      try {
+        const id = BigInt(await provider.send('eth_chainId', []));
+        if (id !== 31337n) throw new OperatorError('Local RPC did not return chain 31337');
+        console.log(JSON.stringify({ chainId: Number(id), mode: 'local cleartext host' }));
+      } finally { provider.destroy(); }
+    } else console.log(JSON.stringify(await checkNetwork(), null, 2));
     return;
   }
   if (!['deploy', 'enrol', 'prepare', 'fund', 'cancel', 'keeper', 'settle', 'sweep', 'full'].includes(command)) {
@@ -33,13 +44,16 @@ async function cli() {
   const ctx = await runtime(values.network, values['confirm-testnet'], demo, onlyKeeper ? 'keeper' : 'full');
   try {
     console.log(`Demo timing. ${DENOMINATION}.`);
-    const options = { closeIn: integer(values['close-in'], 3600, 1), sweepDelay: integer(values['sweep-delay'], 120, 0),
+    const options = { closeIn: integer(values['close-in'], demo === small ? 2700 : 7200, 300), sweepDelay: integer(values['sweep-delay'], 120, 0),
       cancelDelay: integer(values['cancel-delay'], 120, 1), batchSize: integer(values['batch-size'], DEFAULT_BATCH, 1) };
-    const gas = meter();
+    const path = values.record ?? `deployments/${values.network}-${demo.name}.json`;
+    const journal = values.record || ['deploy', 'full'].includes(command) || existsSync(path)
+      ? publicRecord(path, ctx.local ? 31337 : 97, demo.name, options.batchSize, values.address) : undefined;
+    const gas = meter(journal);
     const showAddress = address => { console.log('Programme address', address); };
     let amounts = gas.gasByStage;
     if (command === 'deploy') showAddress(await (await deploy(ctx, demo, options, gas.record)).getAddress());
-    else if (command === 'full') amounts = (await fullProgramme(ctx, demo, options, { onDeployment: showAddress })).gasByStage;
+    else if (command === 'full') amounts = (await fullProgramme(ctx, demo, options, { onDeployment: showAddress, onReceipt: journal })).gasByStage;
     else {
       if (!values.address) throw new OperatorError('Specify the deployed contract with --address');
       const aegis = await getAegis(values.address, ctx.keeper);

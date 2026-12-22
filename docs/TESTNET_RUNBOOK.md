@@ -1,69 +1,88 @@
-# Testnet runbook
+# Operator checklist
 
-The rehearsals use Zama's local cleartext host. The BSC network check uses read-only JSON-RPC. This work did not deploy or send a public-network transaction. Future BSC writes require separate approval and `--confirm-testnet`; omit it during rehearsals. All amounts shown in the demo use **1 test token = 1 UAH**, with six decimal places. The short settlement delay is demo timing.
+Run these steps from `contracts/`. **Only the operator runs commands containing `--confirm-testnet`.** Both programmes use synthetic households and **1 test token = 1 UAH** with six decimals. The recovery and treasury-sweep delays are two minutes for the demo. The small programme closes 45 minutes after deployment and the main programme closes after two hours. The full command waits for closing and sweep. Keep its deployment JSON.
 
-## Wallets and funds
+1. **Install, build and create test wallets.**
 
-- Use a deployer, registrar, keeper, three agency wallets, auditor, treasury and one public wallet address per family. The deployer, registrar, keeper and agencies need transaction gas. Family, auditor and treasury wallets can receive aid or decrypt authorised records without being supplied as script signers.
-- Use the [BNB Chain faucet](https://www.bnbchain.org/en/testnet-faucet) for tBNB. The official USDCMock mint supports up to 1,000,000 tokens per call under the project configuration. `prepare` provisions each agency with 5,000,000 test tokens via five mints, approves the exact wrapper and shields the fixed amount. The fixed amount avoids disclosing the agency's encrypted funding need through public wrapping. Source addresses are in [MIGRATION](MIGRATION.md#bsc-testnet-settings). The public-network mint and wrapper writes have not been rehearsed on BSC.
-- [`.env.example`](../contracts/.env.example) names the environment variables. Local wallets are supplied by the development node. For a later approved run, provide the funded roles through the environment and set `AEGIS_FAMILY_ROSTER` to a JSON array of public addresses in fixture order. Keep local secret files ignored. Use the matching 50- or 4-address roster for each deployment.
+   ```sh
+   cd contracts
+   npm ci
+   npm run build
+   npm run wallets -- create --chain-id 97
+   ```
 
-## Local commands
+   Expect only the public deployer, registrar, keeper, agency, auditor, treasury and family addresses. The owner-only `.env` and `family-roster.json` must be new files. The small programme uses the first four of the 50 families. On an existing-file error, use the original files for this run or create a separate test workspace for a fresh set.
 
-From `contracts/`, install, build and check the live network metadata before any future approval decision.
+2. **Get test BNB for the deployer.** Open the [BNB Chain testnet faucet](https://www.bnbchain.org/en/testnet-faucet) and use the printed deployer address on chain 97. Plan for at least **0.06 tBNB** across the two programmes at the last observed 0.1 gwei; the sharing command computes the required balance from current gas price and a 30% margin. Confirm the faucet receipt before proceeding. If the faucet is rate-limited, wait for its next quota or request test BNB through BNB Chain’s documented channels.
+
+3. **Share test BNB with the writing wallets.**
+
+   ```sh
+   npm run wallets -- share --network testnet --confirm-testnet
+   ```
+
+   Expect public top-up receipts for the registrar, keeper and three agencies, or “All role balances already cover the estimate.” This is safe to retry after checking receipts because the command tops up only deficits. If the deployer has insufficient tBNB, the command shows the minimum for the observed price before making any transfers.
+
+4. **Check the network and wrapper.**
+
+   ```sh
+   npm run aegis -- check-network
+   npm run verify-live -- --controls
+   ```
+
+   Expect chain `97`, code at the configured hosts, six decimals in both tokens and the expected underlying. Check that `paused` is `false`. The wrapper publishes global pause controls. The selector check found none of the probed per-wallet control interfaces and cannot rule out custom or future restrictions. A token call that refuses a wallet can block its whole round. If the wrapper is paused or addresses differ, stop and investigate the configured token and chain before funding.
+
+5. **Run the four-family programme with one family per batch.**
+
+   ```sh
+   npm run aegis -- full --network testnet --programme small --batch-size 1 --confirm-testnet
+   ```
+
+   Expect `deployments/testnet-small.json`, three confirmed rounds, four activity markers per round, a held refund and a treasury transfer after the demo delay. `prepare` mints fixed test balances through USDCMock and wraps them for each agency. The recorded funding need stays encrypted. Keep the process running across close and sweep. If interrupted, use the recovery instructions below and preserve the record.
+
+6. **Verify the small programme before starting the main one.**
+
+   ```sh
+   npm run verify-live -- --file deployments/testnet-small.json
+   ```
+
+   Expect PASS for all four private owner checks and all family-value ACL denials. The batch-one comparison excludes first and last households in each round. If the gas groups separate, the verifier fails. Treat a network or decryption error as incomplete verification and retry once the connection recovers. This small-sample check can flag separation and cannot establish gas privacy for all schedules.
+
+7. **Run the 50-family programme with six families per batch.**
+
+   ```sh
+   npm run aegis -- full --network testnet --programme main --batch-size 6 --confirm-testnet
+   ```
+
+   Expect `deployments/testnet-main.json`, 50 markers per round, no first-agency refund and eligible second- and third-agency refunds. Do not restart `full` against the same record. Resume the individual steps from the on-chain state.
+
+8. **Verify the main programme.**
+
+   ```sh
+   npm run verify-live -- --file deployments/testnet-main.json
+   ```
+
+   Expect 50 owner comparisons and the family-value ACL denial checks. The gas separation test belongs to the batch-one run. Keep both verifier outputs for fee, relayer timing and privacy evidence. The report uses receipt fees for recorded programme transactions and labels unavailable HCU. Never capture decrypted values or wallet material.
+
+## Resume an interrupted programme
+
+Use the public JSON, its address and the same `--programme`. For testnet append `--network testnet --confirm-testnet` to each writing command yourself. Set `REC` to its JSON path, `ADDR` to the address in that file, and `PROGRAMME` to `small` or `main`. Include `--record "$REC" --address "$ADDR" --programme "$PROGRAMME"`. Recovery steps are `enrol`, `prepare --agency <0|1|2>`, `fund --agency <0|1|2>`, `keeper --batch-size <1|6>`, `settle --agency <0|1|2>`, and `sweep`.
+
+- Check token and wrapping receipts before retrying `prepare`, because it can mint again. Start new funding with at least five minutes left. A submission already awaiting proof can still be confirmed with `fund` after close.
+- The keeper resumes from the public queue and household cursor. Wait for closing before settling. A proof still missing after the configured delay can be resolved with `cancel --agency <0|1|2>`. Switch to settlement once no rounds are active or awaiting proof. Wait for the sweep deadline and check `swept`.
+- Confirmation order governs on-chain processing. Agencies must coordinate their intended order and confirmation timing off-chain.
+
+## Rehearse on the local cleartext host
+
+In one terminal run `npm run local-node`. In a second terminal from `contracts/`, run:
 
 ```sh
-npm ci
-npm run build
-npm run aegis -- check-network
+npm run wallets -- share --network local
+npm run aegis -- check-network --network local
+npm run aegis -- full --network local --programme small --batch-size 1
+npm run verify-live -- --network local --file deployments/local-small.json
+npm run aegis -- full --network local --programme main --batch-size 6
+npm run verify-live -- --network local --file deployments/local-main.json
 ```
 
-Start a loopback development node in one terminal. In a second terminal from `contracts/`, run either or both full local rehearsals. The orchestrator advances the local clock for closing and sweeping.
-
-```sh
-npm run local-node
-```
-
-```sh
-npm run aegis -- full --programme main --batch-size 6
-npm run aegis -- full --programme small --batch-size 6
-npm test -- --grep 'Local testnet rehearsal'
-```
-
-The targeted test validates every family and agency balance, the treasury, the public household cursor and the one-per-family processing events. It kills a keeper process after the first six households and starts a replacement against the same local chain.
-
-## Gas estimate
-
-The read-only BSC check returned 0.1 gwei. Contract gas below is measured locally at batch size six and includes enrolment. The estimate excludes local-only token deployment and minting and adds a planning allowance of 6,000,000 gas per programme for three agencies' public minting, approvals and wrapping. Actual live costs are untested.
-
-| Programme | Enrolment gas | Estimated total gas | tBNB at 0.1 gwei |
-| --- | ---: | ---: | ---: |
-| Main | 110,201,827 | 348,241,024 | 0.03482 |
-| Small | 8,633,693 | 45,485,025 | 0.00455 |
-| Both | 118,835,520 | 393,726,049 | 0.03937 |
-
-Budget about **0.048 tBNB** across the writing wallets with 20% headroom at the observed gas price, rounded up. Recompute using the gas price at the time of the approved run.
-
-## Step-by-step commands
-
-These examples are local. For a later approved testnet run, each writing command would use the approved network flags and the correct public roster and token configuration. On BSC, wait for the on-chain closing and sweep timestamps.
-
-| Step | Command from `contracts/` | Check |
-| --- | --- | --- |
-| Deploy | `npm run aegis -- deploy --programme main --close-in 3600 --sweep-delay 120 --cancel-delay 120` | Save the printed programme address as `AEGIS_ADDRESS` in the shell. Verify chain, token, roles and timestamps before enrolment. |
-| Enrol and lock | `npm run aegis -- enrol --programme main --address "$AEGIS_ADDRESS"` | Verify roster count and `locked`. The command resumes from the on-chain prefix and rejects different addresses. |
-| Provision one agency | `npm run aegis -- prepare --programme main --address "$AEGIS_ADDRESS" --agency 0` | Check transaction receipts. This step changes the token balance and is separate from retrying funding. |
-| Fund one agency | `npm run aegis -- fund --programme main --address "$AEGIS_ADDRESS" --agency 0` | A verified funding yes enters `Active`. Rerun `fund` to complete an in-flight proof. |
-| Process | `npm run aegis -- keeper --programme main --address "$AEGIS_ADDRESS" --batch-size 6` | The keeper drains confirmed work in confirmation order. Use `--agency 0` to target the queue head only. Confirm the cursor reaches roster size and the round enters `Done`. |
-| Other agencies | Repeat `prepare`, `fund` and `keeper` for agencies `1`, then `2`. | Sequential processing preserves the seeded refund scenario. |
-| Settle | After closing, run `npm run aegis -- settle --programme main --address "$AEGIS_ADDRESS" --agency 0` and repeat for `1` and `2`. | Confirm `Settled`. Check authorised refunds privately. |
-| Sweep | After the sweep delay, run `npm run aegis -- sweep --programme main --address "$AEGIS_ADDRESS"`. | Confirm `swept`. The small programme demonstrates a positive held balance reaching the treasury. |
-
-Use `--programme small` throughout for the four-family case. The main seed covers 24, 23 and 25 families across the three agencies. Its second and third refunds clear the five-family thresholds. In the small case, the threshold holds both affected refunds.
-
-## Recovery
-
-- For an interrupted keeper, rerun the same command. It reads the current round and cursor, and the contract rejects a stale cursor. Temporary errors retry up to three times and capacity failures halve the batch. Check round and processed events if a provider times out after submitting a transaction. Use batch size six initially.
-- For an uncertain provisioning transaction, read its receipt and the authorised agency balance before rerunning `prepare`. For a funding failure, check proof status and the authorised agency balance and operator expiry. Retry funding before closing. At `closesAt + cancelDelay`, anyone can run `npm run aegis -- cancel --programme main --address "$AEGIS_ADDRESS" --agency 0` for a round still awaiting proof. A valid proof can still win the race until cancellation succeeds. Confirm the `Cancelled` status and recheck settlement. The returned amount is visible only through the agency’s authorised token receipt.
-- Agree and coordinate the intended funding order with the other agencies. The chain enforces confirmation order, and late funding or proof delivery can change that order.
-- If settlement or sweeping reverts, verify closing time, the sweep delay and whether a funded round still needs work. Inspect public round status before retrying. Keep decrypted amounts and environment contents out of logs and shared incident notes.
+Local development wallets stand in for the generated operator wallets and the faucet. Use fresh record paths if repeating against a new local node. The local clock advances automatically and the mock’s plaintext storage can change gas with value, so local gas separation is informational. Testnet run gas and relayer timings remain unmeasured until operator verification.

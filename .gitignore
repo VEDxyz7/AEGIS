@@ -7,6 +7,7 @@ dist/
 /contracts/types/
 /aegis-review.zip
 /contracts/family-roster.json
+/contracts/deployments/
 .env
 .env.*
 !.env.example
