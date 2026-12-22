@@ -16,7 +16,7 @@ Use UAH 12,300 per person for three months only in the live demo and its validat
 
 - Use a documented seed, stable ordering and fictional organisations. Each offer record has a household ID, organisation, category, currency, amount, start and end. Keep assumed household sizes in the synthetic roster so the same records can be evaluated against per-person limits.
 - The 1:1,000 calibration uses 1,124 households, UAH 10,514,613 planned, 79 households with a planned second payment and UAH 1,228,912 of second payments. The second-payment amount comes from WFP's published overlap total. Above-limit money is then measured separately for each policy and scenario.
-- Use the same roster and ordering across policies. The earlier offer fills the limit for full overlap and pays the assumed fraction of the limit for partial overlap. Allocate the second payments and the residual first-offer budget proportionally to household caps and reconcile rounding in integer UAH.
+- Baseline overlap households have sizes 1–6 and total 184 or 185 people, derived from WFP’s second-payment budget at the full standard rate. Use full-rate offers except for assumed partial first payments. Refit the sizes of the other households to the remaining budget at the full rate. The previous proportional-offer model is a labelled sensitivity case.
 - Vary the partial share at 0%, 10%, 25% and 50% and the first-payment fraction at 25%, 50% and 75% of the cap. Both are assumptions. Partial membership is assigned before size is drawn. Report the median and 5th–95th percentile for each scenario across 256 seeds. [Synthetic results](RESULTS.md) documents the seed range and generated sizes.
 
 ## Policies and measures

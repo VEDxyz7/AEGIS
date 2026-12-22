@@ -1,5 +1,5 @@
 import { writeFileSync } from 'node:fs';
-import { compare, generate, limitPerPerson, organisations, partialDiagnostics, scenarios, targets } from './calibration.ts';
+import { compare, generate, limitPerPerson, organisations, partialDiagnostics, scenarios, targets, type Model } from './calibration.ts';
 
 const originalSeed = 220226;
 const sampleSize = 256;
@@ -13,17 +13,18 @@ function distribution(values: number[]) {
   };
   return { median: quantile(.5), p05: quantile(.05), p95: quantile(.95) };
 }
-const results = {
-  synthetic: true, firstSeed: originalSeed, sampleSize, currency: 'UAH', limitPerPerson, organisations, targets,
-  overlapSource: 'The overlap size is an input taken from WFP’s published total. Second offers are calibrated to it.',
-  assumptions: 'Partial share is the assumed percentage of overlap families whose first payment was partial. First share is their assumed first payment as a percentage of the limit.',
-  cases: scenarios.map(assumptions => {
+const lead = scenarios.find(s => s.partialShare === 25 && s.firstShare === 50)!;
+const ordered = [lead, ...scenarios.filter(s => s !== lead)];
+function cases(model: Model) {
+  return ordered.map(assumptions => {
     const sample = seeds.map(seed => {
-      const data = generate(seed, assumptions);
-      return { count: data.partialCount, diagnostic: partialDiagnostics(data), policies: compare(data) };
+      const data = generate(seed, assumptions, model);
+      return { count: data.partialCount, diagnostic: partialDiagnostics(data), policies: compare(data),
+        planned: [...data.first, ...data.second].reduce((sum, offer) => sum + offer.amount, 0) };
     });
     const first = sample[0];
-    return { ...assumptions, partialCount: first.count, originalSeed: first.diagnostic,
+    return { ...assumptions, partialCount: first.count, firstSeedDiagnostic: first.diagnostic,
+      planned: distribution(sample.map(x => x.planned)),
       peopleShare: distribution(sample.map(v => v.diagnostic.peopleShare)),
       secondPaymentShare: distribution(sample.map(v => v.diagnostic.secondPaymentShare)),
       policies: first.policies.map(({ policy }, i) => ({ policy,
@@ -31,51 +32,49 @@ const results = {
         stillOwed: distribution(sample.map(v => v.policies[i].stillOwed)),
         visibleRecords: distribution(sample.map(v => v.policies[i].visibleRecords)),
       })) };
-  }),
+  });
+}
+const results = {
+  synthetic: true, firstSeed: originalSeed, sampleSize, currency: 'UAH', limitPerPerson, organisations, targets,
+  baseline: cases('full-rate'), legacySensitivity: cases('legacy'),
 };
 writeFileSync(new URL('../results.json', import.meta.url), JSON.stringify(results, null, 2) + '\n');
-const fields = ['people_share', 'second_payment_share', 'above_limit_uah', 'still_owed_uah', 'visible_earlier_records'];
-const csv = [['synthetic', 'first_seed', 'seed_count', 'assumed_partial_share_pct', 'assumed_first_share_pct', 'partial_families', 'policy',
-  ...fields.flatMap(field => ['median', 'p05', 'p95'].map(stat => `${field}_${stat}`))].join(',')];
-const diagnosticRows = [];
-const sensitivityRows = [];
+const csv = ['synthetic,model,seed_count,assumed_partial_share_pct,assumed_first_share_pct,partial_families,policy,above_median_uah,above_p05_uah,above_p95_uah,owed_median_uah,owed_p05_uah,owed_p95_uah,visible_records'];
 const integer = (n: number) => Math.round(n).toLocaleString('en-US');
-const percent = (n: number) => `${(100 * n).toFixed(2)}%`;
-const display = (d: ReturnType<typeof distribution>, format: (n: number) => string) => d.p05 === d.p95
-  ? format(d.median) : `${format(d.median)} [${format(d.p05)}–${format(d.p95)}]`;
-for (const scenario of results.cases) {
-  for (const p of scenario.policies) csv.push([true, originalSeed, sampleSize, scenario.partialShare, scenario.firstShare,
-    scenario.partialCount, p.policy, ...[scenario.peopleShare, scenario.secondPaymentShare, p.aboveLimit, p.stillOwed, p.visibleRecords]
-      .flatMap(d => [d.median, d.p05, d.p95])].join(','));
-  const { originalSeed: a, partialCount: n, peopleShare, secondPaymentShare, policies } = scenario;
-  const label = `${scenario.partialShare}% | ${scenario.firstShare}%`;
-  diagnosticRows.push(`| ${label} | ${n} | ${a.partialPeople}/${a.people} (${percent(a.peopleShare)}) | ${integer(a.partialSecondPayments)} (${percent(a.secondPaymentShare)}) | ${integer(a.owed)} |`);
-  sensitivityRows.push(`| ${label} | ${n} | ${display(peopleShare, percent)} | ${display(secondPaymentShare, percent)} | ${display(policies[0].aboveLimit, integer)} | ${display(policies[1].stillOwed, integer)} |`);
-}
-writeFileSync(new URL('../results.csv', import.meta.url), csv.join('\n') + '\n');
+const display = (d: ReturnType<typeof distribution>) => d.p05 === d.p95 ? integer(d.median)
+  : `${integer(d.median)} [${integer(d.p05)}–${integer(d.p95)}]`;
+const rows = (mode: string, caseset: typeof results.baseline) => caseset.map(c => {
+  for (const p of c.policies) csv.push([true, mode, sampleSize, c.partialShare, c.firstShare, c.partialCount, p.policy,
+    p.aboveLimit.median, p.aboveLimit.p05, p.aboveLimit.p95, p.stillOwed.median, p.stillOwed.p05, p.stillOwed.p95,
+    p.visibleRecords.median].join(','));
+  return `| ${c.partialShare}% | ${c.firstShare}% | ${c.partialCount} | ${display(c.policies[0].aboveLimit)} | ${display(c.policies[1].stillOwed)} |`;
+}).join('\n');
+const header = `| Assumed partial share | Assumed first payment as % of cap | Partial families | No check above limit (UAH) | Shared records still owed (UAH) |
+| ---: | ---: | ---: | ---: | ---: |`;
 const report = `# Synthetic simulation results
 
-The 1:1,000 WFP Ukraine 2022 model uses 1,124 synthetic families and 18 fictional organisations, with UAH 10,514,613 planned and a UAH 6,660 per-person limit. The 79 overlapping families and UAH 1,228,912 in planned second payments are calibration inputs from WFP. WFP did not publish partial shares, household sizes or household payments. [Source and method](DATA.md)
+## Assumptions
 
-“No check” exposes no records but overspends. “Shared records” has zero overspend and exposes 79 earlier payment records in each case. AEGIS has zero above-limit aid and zero withheld eligible aid by construction, because it pays the smaller of the offer and the remaining gap. Contract tests check that payment rule against the simulator. Its zero visible records follow from the model’s no-sharing rule, with contract tests separately checking decryption denials. These zeros follow from the model and the tested rule. They are not empirical findings. [Contract parity](../contracts/test/SimulationParity.test.ts) · [Access tests](../contracts/test/PerPerson.test.ts)
+The baseline uses 1,124 synthetic households, 18 fictional organisations and the WFP 2022 rate of **UAH 6,660 per person** for all offers except assumed partial first offers. Overlap households number 79 and have sizes 1–6. Their combined size is 184 or 185 people (1,225,440 or 1,232,100 UAH of second offers), approximating the WFP ratio of 2.35 people per affected household at the full rate. For each seed, sizes start at one and remaining people are assigned by sampling available slots without replacement. Partial membership is independent of size. Other households also use sizes 1–6, fitted to the total planned aid budget at the full rate. Rounding to whole people keeps planned aid and second offers within 0.5% of both targets. WFP supplies the overlap scale and amount, with household sizes and the partial split assumed. [Source and method](DATA.md)
 
-## Original seed diagnostic
+## Baseline results
 
-For each covered family that receives a partial first payment, shared records withholds \`min(second offer, family limit − first payment)\`. Seed ${originalSeed} has 327 people among the 79 overlapping families, with total limits of UAH 2,177,820. In the 50% / 25% case, 40 partial families account for 164 people and UAH 616,352 of second offers. The second offers are about 56.4% of each family’s limit, while the remaining room is 75%. All UAH 616,352 could therefore be paid within the limit. Applying 75% to the WFP second-offer total incorrectly treats it as the sum of family limits. The partial families account for 50.15% of people and second offers, slightly below their 50.63% share of families. Partial status is assigned by position before household sizes are drawn, so it does not select by size.
+The lead **25% partial / 50% first paid** scenario leaves a median **UAH ${integer(results.baseline[0].policies[1].stillOwed.median)}** in eligible aid unpaid under shared records. A partial household has a second offer equal to its full cap, so the refused eligible amount is its cap times the unpaid fraction. The scenario medians near UAH 153,000 and UAH 465,000 vary slightly with rounding to 20 and 40 families and the fitted integer sizes. Results show the median [5th–95th percentile] over ${sampleSize} seeds (${seeds[0]}–${seeds.at(-1)}).
 
-| Partial households assumed | First payment as % of cap | Partial families | Share of overlap people | Share of second offers (UAH) | Shared records still owed (UAH) |
-| ---: | ---: | ---: | ---: | ---: | ---: |
-${diagnosticRows.join('\n')}
+${header}
+${rows('full-rate', results.baseline)}
 
-## Sensitivity across 256 seeds
+“No check” exposes zero earlier records and overspends. “Shared records” has zero overspend and exposes 79 earlier records. AEGIS’s zero above-limit and zero unpaid eligible aid follow from its payment rule and are checked by contract tests. Its zero record exposure follows from the model’s sharing rule, with on-chain decryption denial also tested. These zeros are not empirical findings. [Contract parity](../contracts/test/SimulationParity.test.ts)
 
-Seeds ${seeds[0]}–${seeds.at(-1)} use the same 12 scenarios with independent size draws within each synthetic roster. Counts round to the nearest household. Each varying cell shows **median [5th–95th percentile]**, with linearly interpolated percentiles. “No check” has zero still owed and zero visible records. The fixed metrics above apply to every seed. These intervals describe variation under the stated assumptions.
+## Legacy sensitivity only
 
-| Partial households assumed | First payment as % of cap | Partial families | Share of overlap people | Share of second offers | No check above limit (UAH) | Shared records still owed (UAH) |
-| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-${sensitivityRows.join('\n')}
+The previous model assigned overlap sizes 3–5, non-overlap sizes 1–5 and prorated offers (second offers were about 56% of cap in the original seed). This is a separate assumption. At seed 220226, the old 50% / 25% case refused UAH 616,352 of second offers that all fit in the gap.
+
+${header}
+${rows('legacy', results.legacySensitivity)}
 
 [JSON](../simulation/results.json) · [CSV](../simulation/results.csv)
 `;
+writeFileSync(new URL('../results.csv', import.meta.url), csv.join('\n') + '\n');
 writeFileSync(new URL('../../docs/RESULTS.md', import.meta.url), report);
 console.log(report);

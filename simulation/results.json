@@ -30,20 +30,1117 @@
     "overlapHouseholds": 79,
     "secondPayments": 1228912
   },
-  "overlapSource": "The overlap size is an input taken from WFP’s published total. Second offers are calibrated to it.",
-  "assumptions": "Partial share is the assumed percentage of overlap families whose first payment was partial. First share is their assumed first payment as a percentage of the limit.",
-  "cases": [
+  "baseline": [
+    {
+      "partialShare": 25,
+      "firstShare": 50,
+      "partialCount": 20,
+      "firstSeedDiagnostic": {
+        "people": 184,
+        "partialPeople": 48,
+        "partialSecondPayments": 319680,
+        "owed": 159840,
+        "peopleShare": 0.2608695652173913,
+        "secondPaymentShare": 0.2608695652173913
+      },
+      "planned": {
+        "median": 10516140,
+        "p05": 10512810,
+        "p95": 10516140
+      },
+      "peopleShare": {
+        "median": 0.25405405405405407,
+        "p05": 0.22282608695652173,
+        "p95": 0.2826086956521739
+      },
+      "secondPaymentShare": {
+        "median": 0.25405405405405407,
+        "p05": 0.22282608695652173,
+        "p95": 0.2826086956521739
+      },
+      "policies": [
+        {
+          "policy": "No check",
+          "aboveLimit": {
+            "median": 1072260,
+            "p05": 1052280,
+            "p95": 1092240
+          },
+          "stillOwed": {
+            "median": 0,
+            "p05": 0,
+            "p95": 0
+          },
+          "visibleRecords": {
+            "median": 0,
+            "p05": 0,
+            "p95": 0
+          }
+        },
+        {
+          "policy": "Shared records",
+          "aboveLimit": {
+            "median": 0,
+            "p05": 0,
+            "p95": 0
+          },
+          "stillOwed": {
+            "median": 156510,
+            "p05": 136530,
+            "p95": 173160
+          },
+          "visibleRecords": {
+            "median": 79,
+            "p05": 79,
+            "p95": 79
+          }
+        },
+        {
+          "policy": "AEGIS",
+          "aboveLimit": {
+            "median": 0,
+            "p05": 0,
+            "p95": 0
+          },
+          "stillOwed": {
+            "median": 0,
+            "p05": 0,
+            "p95": 0
+          },
+          "visibleRecords": {
+            "median": 0,
+            "p05": 0,
+            "p95": 0
+          }
+        }
+      ]
+    },
     {
       "partialShare": 0,
       "firstShare": 25,
       "partialCount": 0,
-      "originalSeed": {
+      "firstSeedDiagnostic": {
+        "people": 184,
+        "partialPeople": 0,
+        "partialSecondPayments": 0,
+        "owed": 0,
+        "peopleShare": 0,
+        "secondPaymentShare": 0
+      },
+      "planned": {
+        "median": 10516140,
+        "p05": 10516140,
+        "p95": 10516140
+      },
+      "peopleShare": {
+        "median": 0,
+        "p05": 0,
+        "p95": 0
+      },
+      "secondPaymentShare": {
+        "median": 0,
+        "p05": 0,
+        "p95": 0
+      },
+      "policies": [
+        {
+          "policy": "No check",
+          "aboveLimit": {
+            "median": 1228770,
+            "p05": 1225440,
+            "p95": 1232100
+          },
+          "stillOwed": {
+            "median": 0,
+            "p05": 0,
+            "p95": 0
+          },
+          "visibleRecords": {
+            "median": 0,
+            "p05": 0,
+            "p95": 0
+          }
+        },
+        {
+          "policy": "Shared records",
+          "aboveLimit": {
+            "median": 0,
+            "p05": 0,
+            "p95": 0
+          },
+          "stillOwed": {
+            "median": 0,
+            "p05": 0,
+            "p95": 0
+          },
+          "visibleRecords": {
+            "median": 79,
+            "p05": 79,
+            "p95": 79
+          }
+        },
+        {
+          "policy": "AEGIS",
+          "aboveLimit": {
+            "median": 0,
+            "p05": 0,
+            "p95": 0
+          },
+          "stillOwed": {
+            "median": 0,
+            "p05": 0,
+            "p95": 0
+          },
+          "visibleRecords": {
+            "median": 0,
+            "p05": 0,
+            "p95": 0
+          }
+        }
+      ]
+    },
+    {
+      "partialShare": 0,
+      "firstShare": 50,
+      "partialCount": 0,
+      "firstSeedDiagnostic": {
+        "people": 184,
+        "partialPeople": 0,
+        "partialSecondPayments": 0,
+        "owed": 0,
+        "peopleShare": 0,
+        "secondPaymentShare": 0
+      },
+      "planned": {
+        "median": 10516140,
+        "p05": 10516140,
+        "p95": 10516140
+      },
+      "peopleShare": {
+        "median": 0,
+        "p05": 0,
+        "p95": 0
+      },
+      "secondPaymentShare": {
+        "median": 0,
+        "p05": 0,
+        "p95": 0
+      },
+      "policies": [
+        {
+          "policy": "No check",
+          "aboveLimit": {
+            "median": 1228770,
+            "p05": 1225440,
+            "p95": 1232100
+          },
+          "stillOwed": {
+            "median": 0,
+            "p05": 0,
+            "p95": 0
+          },
+          "visibleRecords": {
+            "median": 0,
+            "p05": 0,
+            "p95": 0
+          }
+        },
+        {
+          "policy": "Shared records",
+          "aboveLimit": {
+            "median": 0,
+            "p05": 0,
+            "p95": 0
+          },
+          "stillOwed": {
+            "median": 0,
+            "p05": 0,
+            "p95": 0
+          },
+          "visibleRecords": {
+            "median": 79,
+            "p05": 79,
+            "p95": 79
+          }
+        },
+        {
+          "policy": "AEGIS",
+          "aboveLimit": {
+            "median": 0,
+            "p05": 0,
+            "p95": 0
+          },
+          "stillOwed": {
+            "median": 0,
+            "p05": 0,
+            "p95": 0
+          },
+          "visibleRecords": {
+            "median": 0,
+            "p05": 0,
+            "p95": 0
+          }
+        }
+      ]
+    },
+    {
+      "partialShare": 0,
+      "firstShare": 75,
+      "partialCount": 0,
+      "firstSeedDiagnostic": {
+        "people": 184,
+        "partialPeople": 0,
+        "partialSecondPayments": 0,
+        "owed": 0,
+        "peopleShare": 0,
+        "secondPaymentShare": 0
+      },
+      "planned": {
+        "median": 10516140,
+        "p05": 10516140,
+        "p95": 10516140
+      },
+      "peopleShare": {
+        "median": 0,
+        "p05": 0,
+        "p95": 0
+      },
+      "secondPaymentShare": {
+        "median": 0,
+        "p05": 0,
+        "p95": 0
+      },
+      "policies": [
+        {
+          "policy": "No check",
+          "aboveLimit": {
+            "median": 1228770,
+            "p05": 1225440,
+            "p95": 1232100
+          },
+          "stillOwed": {
+            "median": 0,
+            "p05": 0,
+            "p95": 0
+          },
+          "visibleRecords": {
+            "median": 0,
+            "p05": 0,
+            "p95": 0
+          }
+        },
+        {
+          "policy": "Shared records",
+          "aboveLimit": {
+            "median": 0,
+            "p05": 0,
+            "p95": 0
+          },
+          "stillOwed": {
+            "median": 0,
+            "p05": 0,
+            "p95": 0
+          },
+          "visibleRecords": {
+            "median": 79,
+            "p05": 79,
+            "p95": 79
+          }
+        },
+        {
+          "policy": "AEGIS",
+          "aboveLimit": {
+            "median": 0,
+            "p05": 0,
+            "p95": 0
+          },
+          "stillOwed": {
+            "median": 0,
+            "p05": 0,
+            "p95": 0
+          },
+          "visibleRecords": {
+            "median": 0,
+            "p05": 0,
+            "p95": 0
+          }
+        }
+      ]
+    },
+    {
+      "partialShare": 10,
+      "firstShare": 25,
+      "partialCount": 8,
+      "firstSeedDiagnostic": {
+        "people": 184,
+        "partialPeople": 23,
+        "partialSecondPayments": 153180,
+        "owed": 114885,
+        "peopleShare": 0.125,
+        "secondPaymentShare": 0.125
+      },
+      "planned": {
+        "median": 10514475,
+        "p05": 10512810,
+        "p95": 10517805
+      },
+      "peopleShare": {
+        "median": 0.09782608695652174,
+        "p05": 0.08108108108108109,
+        "p95": 0.12432432432432433
+      },
+      "secondPaymentShare": {
+        "median": 0.09782608695652174,
+        "p05": 0.08108108108108109,
+        "p95": 0.12432432432432433
+      },
+      "policies": [
+        {
+          "policy": "No check",
+          "aboveLimit": {
+            "median": 1137195,
+            "p05": 1115550,
+            "p95": 1157175
+          },
+          "stillOwed": {
+            "median": 0,
+            "p05": 0,
+            "p95": 0
+          },
+          "visibleRecords": {
+            "median": 0,
+            "p05": 0,
+            "p95": 0
+          }
+        },
+        {
+          "policy": "Shared records",
+          "aboveLimit": {
+            "median": 0,
+            "p05": 0,
+            "p95": 0
+          },
+          "stillOwed": {
+            "median": 89910,
+            "p05": 74925,
+            "p95": 114885
+          },
+          "visibleRecords": {
+            "median": 79,
+            "p05": 79,
+            "p95": 79
+          }
+        },
+        {
+          "policy": "AEGIS",
+          "aboveLimit": {
+            "median": 0,
+            "p05": 0,
+            "p95": 0
+          },
+          "stillOwed": {
+            "median": 0,
+            "p05": 0,
+            "p95": 0
+          },
+          "visibleRecords": {
+            "median": 0,
+            "p05": 0,
+            "p95": 0
+          }
+        }
+      ]
+    },
+    {
+      "partialShare": 10,
+      "firstShare": 50,
+      "partialCount": 8,
+      "firstSeedDiagnostic": {
+        "people": 184,
+        "partialPeople": 23,
+        "partialSecondPayments": 153180,
+        "owed": 76590,
+        "peopleShare": 0.125,
+        "secondPaymentShare": 0.125
+      },
+      "planned": {
+        "median": 10516140,
+        "p05": 10512810,
+        "p95": 10516140
+      },
+      "peopleShare": {
+        "median": 0.09782608695652174,
+        "p05": 0.08108108108108109,
+        "p95": 0.12432432432432433
+      },
+      "secondPaymentShare": {
+        "median": 0.09782608695652174,
+        "p05": 0.08108108108108109,
+        "p95": 0.12432432432432433
+      },
+      "policies": [
+        {
+          "policy": "No check",
+          "aboveLimit": {
+            "median": 1168830,
+            "p05": 1152180,
+            "p95": 1182150
+          },
+          "stillOwed": {
+            "median": 0,
+            "p05": 0,
+            "p95": 0
+          },
+          "visibleRecords": {
+            "median": 0,
+            "p05": 0,
+            "p95": 0
+          }
+        },
+        {
+          "policy": "Shared records",
+          "aboveLimit": {
+            "median": 0,
+            "p05": 0,
+            "p95": 0
+          },
+          "stillOwed": {
+            "median": 59940,
+            "p05": 49950,
+            "p95": 76590
+          },
+          "visibleRecords": {
+            "median": 79,
+            "p05": 79,
+            "p95": 79
+          }
+        },
+        {
+          "policy": "AEGIS",
+          "aboveLimit": {
+            "median": 0,
+            "p05": 0,
+            "p95": 0
+          },
+          "stillOwed": {
+            "median": 0,
+            "p05": 0,
+            "p95": 0
+          },
+          "visibleRecords": {
+            "median": 0,
+            "p05": 0,
+            "p95": 0
+          }
+        }
+      ]
+    },
+    {
+      "partialShare": 10,
+      "firstShare": 75,
+      "partialCount": 8,
+      "firstSeedDiagnostic": {
+        "people": 184,
+        "partialPeople": 23,
+        "partialSecondPayments": 153180,
+        "owed": 38295,
+        "peopleShare": 0.125,
+        "secondPaymentShare": 0.125
+      },
+      "planned": {
+        "median": 10516140,
+        "p05": 10512810,
+        "p95": 10517805
+      },
+      "peopleShare": {
+        "median": 0.09782608695652174,
+        "p05": 0.08108108108108109,
+        "p95": 0.12432432432432433
+      },
+      "secondPaymentShare": {
+        "median": 0.09782608695652174,
+        "p05": 0.08108108108108109,
+        "p95": 0.12432432432432433
+      },
+      "policies": [
+        {
+          "policy": "No check",
+          "aboveLimit": {
+            "median": 1198800,
+            "p05": 1190475,
+            "p95": 1207125
+          },
+          "stillOwed": {
+            "median": 0,
+            "p05": 0,
+            "p95": 0
+          },
+          "visibleRecords": {
+            "median": 0,
+            "p05": 0,
+            "p95": 0
+          }
+        },
+        {
+          "policy": "Shared records",
+          "aboveLimit": {
+            "median": 0,
+            "p05": 0,
+            "p95": 0
+          },
+          "stillOwed": {
+            "median": 29970,
+            "p05": 24975,
+            "p95": 38295
+          },
+          "visibleRecords": {
+            "median": 79,
+            "p05": 79,
+            "p95": 79
+          }
+        },
+        {
+          "policy": "AEGIS",
+          "aboveLimit": {
+            "median": 0,
+            "p05": 0,
+            "p95": 0
+          },
+          "stillOwed": {
+            "median": 0,
+            "p05": 0,
+            "p95": 0
+          },
+          "visibleRecords": {
+            "median": 0,
+            "p05": 0,
+            "p95": 0
+          }
+        }
+      ]
+    },
+    {
+      "partialShare": 25,
+      "firstShare": 25,
+      "partialCount": 20,
+      "firstSeedDiagnostic": {
+        "people": 184,
+        "partialPeople": 48,
+        "partialSecondPayments": 319680,
+        "owed": 239760,
+        "peopleShare": 0.2608695652173913,
+        "secondPaymentShare": 0.2608695652173913
+      },
+      "planned": {
+        "median": 10514475,
+        "p05": 10512810,
+        "p95": 10517805
+      },
+      "peopleShare": {
+        "median": 0.25405405405405407,
+        "p05": 0.22282608695652173,
+        "p95": 0.2826086956521739
+      },
+      "secondPaymentShare": {
+        "median": 0.25405405405405407,
+        "p05": 0.22282608695652173,
+        "p95": 0.2826086956521739
+      },
+      "policies": [
+        {
+          "policy": "No check",
+          "aboveLimit": {
+            "median": 995670,
+            "p05": 965700,
+            "p95": 1022310
+          },
+          "stillOwed": {
+            "median": 0,
+            "p05": 0,
+            "p95": 0
+          },
+          "visibleRecords": {
+            "median": 0,
+            "p05": 0,
+            "p95": 0
+          }
+        },
+        {
+          "policy": "Shared records",
+          "aboveLimit": {
+            "median": 0,
+            "p05": 0,
+            "p95": 0
+          },
+          "stillOwed": {
+            "median": 234765,
+            "p05": 204795,
+            "p95": 259740
+          },
+          "visibleRecords": {
+            "median": 79,
+            "p05": 79,
+            "p95": 79
+          }
+        },
+        {
+          "policy": "AEGIS",
+          "aboveLimit": {
+            "median": 0,
+            "p05": 0,
+            "p95": 0
+          },
+          "stillOwed": {
+            "median": 0,
+            "p05": 0,
+            "p95": 0
+          },
+          "visibleRecords": {
+            "median": 0,
+            "p05": 0,
+            "p95": 0
+          }
+        }
+      ]
+    },
+    {
+      "partialShare": 25,
+      "firstShare": 75,
+      "partialCount": 20,
+      "firstSeedDiagnostic": {
+        "people": 184,
+        "partialPeople": 48,
+        "partialSecondPayments": 319680,
+        "owed": 79920,
+        "peopleShare": 0.2608695652173913,
+        "secondPaymentShare": 0.2608695652173913
+      },
+      "planned": {
+        "median": 10514475,
+        "p05": 10512810,
+        "p95": 10517805
+      },
+      "peopleShare": {
+        "median": 0.25405405405405407,
+        "p05": 0.22282608695652173,
+        "p95": 0.2826086956521739
+      },
+      "secondPaymentShare": {
+        "median": 0.25405405405405407,
+        "p05": 0.22282608695652173,
+        "p95": 0.2826086956521739
+      },
+      "policies": [
+        {
+          "policy": "No check",
+          "aboveLimit": {
+            "median": 1150515,
+            "p05": 1140108.75,
+            "p95": 1162170
+          },
+          "stillOwed": {
+            "median": 0,
+            "p05": 0,
+            "p95": 0
+          },
+          "visibleRecords": {
+            "median": 0,
+            "p05": 0,
+            "p95": 0
+          }
+        },
+        {
+          "policy": "Shared records",
+          "aboveLimit": {
+            "median": 0,
+            "p05": 0,
+            "p95": 0
+          },
+          "stillOwed": {
+            "median": 78255,
+            "p05": 68265,
+            "p95": 86580
+          },
+          "visibleRecords": {
+            "median": 79,
+            "p05": 79,
+            "p95": 79
+          }
+        },
+        {
+          "policy": "AEGIS",
+          "aboveLimit": {
+            "median": 0,
+            "p05": 0,
+            "p95": 0
+          },
+          "stillOwed": {
+            "median": 0,
+            "p05": 0,
+            "p95": 0
+          },
+          "visibleRecords": {
+            "median": 0,
+            "p05": 0,
+            "p95": 0
+          }
+        }
+      ]
+    },
+    {
+      "partialShare": 50,
+      "firstShare": 25,
+      "partialCount": 40,
+      "firstSeedDiagnostic": {
+        "people": 184,
+        "partialPeople": 93,
+        "partialSecondPayments": 619380,
+        "owed": 464535,
+        "peopleShare": 0.5054347826086957,
+        "secondPaymentShare": 0.5054347826086957
+      },
+      "planned": {
+        "median": 10514475,
+        "p05": 10512810,
+        "p95": 10517805
+      },
+      "peopleShare": {
+        "median": 0.5094888366627497,
+        "p05": 0.4702702702702703,
+        "p95": 0.5434782608695652
+      },
+      "secondPaymentShare": {
+        "median": 0.5094888366627497,
+        "p05": 0.4702702702702703,
+        "p95": 0.5434782608695652
+      },
+      "policies": [
+        {
+          "policy": "No check",
+          "aboveLimit": {
+            "median": 759240,
+            "p05": 727188.75,
+            "p95": 796286.25
+          },
+          "stillOwed": {
+            "median": 0,
+            "p05": 0,
+            "p95": 0
+          },
+          "visibleRecords": {
+            "median": 0,
+            "p05": 0,
+            "p95": 0
+          }
+        },
+        {
+          "policy": "Shared records",
+          "aboveLimit": {
+            "median": 0,
+            "p05": 0,
+            "p95": 0
+          },
+          "stillOwed": {
+            "median": 469530,
+            "p05": 434565,
+            "p95": 499500
+          },
+          "visibleRecords": {
+            "median": 79,
+            "p05": 79,
+            "p95": 79
+          }
+        },
+        {
+          "policy": "AEGIS",
+          "aboveLimit": {
+            "median": 0,
+            "p05": 0,
+            "p95": 0
+          },
+          "stillOwed": {
+            "median": 0,
+            "p05": 0,
+            "p95": 0
+          },
+          "visibleRecords": {
+            "median": 0,
+            "p05": 0,
+            "p95": 0
+          }
+        }
+      ]
+    },
+    {
+      "partialShare": 50,
+      "firstShare": 50,
+      "partialCount": 40,
+      "firstSeedDiagnostic": {
+        "people": 184,
+        "partialPeople": 93,
+        "partialSecondPayments": 619380,
+        "owed": 309690,
+        "peopleShare": 0.5054347826086957,
+        "secondPaymentShare": 0.5054347826086957
+      },
+      "planned": {
+        "median": 10512810,
+        "p05": 10512810,
+        "p95": 10516140
+      },
+      "peopleShare": {
+        "median": 0.5094888366627497,
+        "p05": 0.4702702702702703,
+        "p95": 0.5434782608695652
+      },
+      "secondPaymentShare": {
+        "median": 0.5094888366627497,
+        "p05": 0.4702702702702703,
+        "p95": 0.5434782608695652
+      },
+      "policies": [
+        {
+          "policy": "No check",
+          "aboveLimit": {
+            "median": 915750,
+            "p05": 894937.5,
+            "p95": 939892.5
+          },
+          "stillOwed": {
+            "median": 0,
+            "p05": 0,
+            "p95": 0
+          },
+          "visibleRecords": {
+            "median": 0,
+            "p05": 0,
+            "p95": 0
+          }
+        },
+        {
+          "policy": "Shared records",
+          "aboveLimit": {
+            "median": 0,
+            "p05": 0,
+            "p95": 0
+          },
+          "stillOwed": {
+            "median": 313020,
+            "p05": 289710,
+            "p95": 333000
+          },
+          "visibleRecords": {
+            "median": 79,
+            "p05": 79,
+            "p95": 79
+          }
+        },
+        {
+          "policy": "AEGIS",
+          "aboveLimit": {
+            "median": 0,
+            "p05": 0,
+            "p95": 0
+          },
+          "stillOwed": {
+            "median": 0,
+            "p05": 0,
+            "p95": 0
+          },
+          "visibleRecords": {
+            "median": 0,
+            "p05": 0,
+            "p95": 0
+          }
+        }
+      ]
+    },
+    {
+      "partialShare": 50,
+      "firstShare": 75,
+      "partialCount": 40,
+      "firstSeedDiagnostic": {
+        "people": 184,
+        "partialPeople": 93,
+        "partialSecondPayments": 619380,
+        "owed": 154845,
+        "peopleShare": 0.5054347826086957,
+        "secondPaymentShare": 0.5054347826086957
+      },
+      "planned": {
+        "median": 10516140,
+        "p05": 10512810,
+        "p95": 10517805
+      },
+      "peopleShare": {
+        "median": 0.5094888366627497,
+        "p05": 0.4702702702702703,
+        "p95": 0.5434782608695652
+      },
+      "secondPaymentShare": {
+        "median": 0.5094888366627497,
+        "p05": 0.4702702702702703,
+        "p95": 0.5434782608695652
+      },
+      "policies": [
+        {
+          "policy": "No check",
+          "aboveLimit": {
+            "median": 1072260,
+            "p05": 1060605,
+            "p95": 1085580
+          },
+          "stillOwed": {
+            "median": 0,
+            "p05": 0,
+            "p95": 0
+          },
+          "visibleRecords": {
+            "median": 0,
+            "p05": 0,
+            "p95": 0
+          }
+        },
+        {
+          "policy": "Shared records",
+          "aboveLimit": {
+            "median": 0,
+            "p05": 0,
+            "p95": 0
+          },
+          "stillOwed": {
+            "median": 156510,
+            "p05": 144855,
+            "p95": 166500
+          },
+          "visibleRecords": {
+            "median": 79,
+            "p05": 79,
+            "p95": 79
+          }
+        },
+        {
+          "policy": "AEGIS",
+          "aboveLimit": {
+            "median": 0,
+            "p05": 0,
+            "p95": 0
+          },
+          "stillOwed": {
+            "median": 0,
+            "p05": 0,
+            "p95": 0
+          },
+          "visibleRecords": {
+            "median": 0,
+            "p05": 0,
+            "p95": 0
+          }
+        }
+      ]
+    }
+  ],
+  "legacySensitivity": [
+    {
+      "partialShare": 25,
+      "firstShare": 50,
+      "partialCount": 20,
+      "firstSeedDiagnostic": {
+        "people": 327,
+        "partialPeople": 86,
+        "partialSecondPayments": 323208,
+        "owed": 286380,
+        "peopleShare": 0.26299694189602446,
+        "secondPaymentShare": 0.2630033720884815
+      },
+      "planned": {
+        "median": 10514613,
+        "p05": 10514613,
+        "p95": 10514613
+      },
+      "peopleShare": {
+        "median": 0.2523368114535307,
+        "p05": 0.2374307718933887,
+        "p95": 0.2700640506231431
+      },
+      "secondPaymentShare": {
+        "median": 0.25234597758016847,
+        "p05": 0.2374358375538688,
+        "p95": 0.2700734470816462
+      },
+      "policies": [
+        {
+          "policy": "No check",
+          "aboveLimit": {
+            "median": 962512,
+            "p05": 939202,
+            "p95": 982492
+          },
+          "stillOwed": {
+            "median": 0,
+            "p05": 0,
+            "p95": 0
+          },
+          "visibleRecords": {
+            "median": 0,
+            "p05": 0,
+            "p95": 0
+          }
+        },
+        {
+          "policy": "Shared records",
+          "aboveLimit": {
+            "median": 0,
+            "p05": 0,
+            "p95": 0
+          },
+          "stillOwed": {
+            "median": 266400,
+            "p05": 246420,
+            "p95": 289710
+          },
+          "visibleRecords": {
+            "median": 79,
+            "p05": 79,
+            "p95": 79
+          }
+        },
+        {
+          "policy": "AEGIS",
+          "aboveLimit": {
+            "median": 0,
+            "p05": 0,
+            "p95": 0
+          },
+          "stillOwed": {
+            "median": 0,
+            "p05": 0,
+            "p95": 0
+          },
+          "visibleRecords": {
+            "median": 0,
+            "p05": 0,
+            "p95": 0
+          }
+        }
+      ]
+    },
+    {
+      "partialShare": 0,
+      "firstShare": 25,
+      "partialCount": 0,
+      "firstSeedDiagnostic": {
         "people": 327,
         "partialPeople": 0,
         "partialSecondPayments": 0,
         "owed": 0,
         "peopleShare": 0,
         "secondPaymentShare": 0
+      },
+      "planned": {
+        "median": 10514613,
+        "p05": 10514613,
+        "p95": 10514613
       },
       "peopleShare": {
         "median": 0,
@@ -116,13 +1213,18 @@
       "partialShare": 0,
       "firstShare": 50,
       "partialCount": 0,
-      "originalSeed": {
+      "firstSeedDiagnostic": {
         "people": 327,
         "partialPeople": 0,
         "partialSecondPayments": 0,
         "owed": 0,
         "peopleShare": 0,
         "secondPaymentShare": 0
+      },
+      "planned": {
+        "median": 10514613,
+        "p05": 10514613,
+        "p95": 10514613
       },
       "peopleShare": {
         "median": 0,
@@ -195,13 +1297,18 @@
       "partialShare": 0,
       "firstShare": 75,
       "partialCount": 0,
-      "originalSeed": {
+      "firstSeedDiagnostic": {
         "people": 327,
         "partialPeople": 0,
         "partialSecondPayments": 0,
         "owed": 0,
         "peopleShare": 0,
         "secondPaymentShare": 0
+      },
+      "planned": {
+        "median": 10514613,
+        "p05": 10514613,
+        "p95": 10514613
       },
       "peopleShare": {
         "median": 0,
@@ -274,13 +1381,18 @@
       "partialShare": 10,
       "firstShare": 25,
       "partialCount": 8,
-      "originalSeed": {
+      "firstSeedDiagnostic": {
         "people": 327,
         "partialPeople": 34,
         "partialSecondPayments": 127780,
         "owed": 127780,
         "peopleShare": 0.10397553516819572,
         "secondPaymentShare": 0.10397815303292669
+      },
+      "planned": {
+        "median": 10514613,
+        "p05": 10514613,
+        "p95": 10514613
       },
       "peopleShare": {
         "median": 0.10094637223974763,
@@ -353,13 +1465,18 @@
       "partialShare": 10,
       "firstShare": 50,
       "partialCount": 8,
-      "originalSeed": {
+      "firstSeedDiagnostic": {
         "people": 327,
         "partialPeople": 34,
         "partialSecondPayments": 127780,
         "owed": 113220,
         "peopleShare": 0.10397553516819572,
         "secondPaymentShare": 0.10397815303292669
+      },
+      "planned": {
+        "median": 10514613,
+        "p05": 10514613,
+        "p95": 10514613
       },
       "peopleShare": {
         "median": 0.10094637223974763,
@@ -432,13 +1549,18 @@
       "partialShare": 10,
       "firstShare": 75,
       "partialCount": 8,
-      "originalSeed": {
+      "firstSeedDiagnostic": {
         "people": 327,
         "partialPeople": 34,
         "partialSecondPayments": 127780,
         "owed": 56610,
         "peopleShare": 0.10397553516819572,
         "secondPaymentShare": 0.10397815303292669
+      },
+      "planned": {
+        "median": 10514613,
+        "p05": 10514613,
+        "p95": 10514613
       },
       "peopleShare": {
         "median": 0.10094637223974763,
@@ -511,13 +1633,18 @@
       "partialShare": 25,
       "firstShare": 25,
       "partialCount": 20,
-      "originalSeed": {
+      "firstSeedDiagnostic": {
         "people": 327,
         "partialPeople": 86,
         "partialSecondPayments": 323208,
         "owed": 323208,
         "peopleShare": 0.26299694189602446,
         "secondPaymentShare": 0.2630033720884815
+      },
+      "planned": {
+        "median": 10514613,
+        "p05": 10514613,
+        "p95": 10514613
       },
       "peopleShare": {
         "median": 0.2523368114535307,
@@ -588,94 +1715,20 @@
     },
     {
       "partialShare": 25,
-      "firstShare": 50,
-      "partialCount": 20,
-      "originalSeed": {
-        "people": 327,
-        "partialPeople": 86,
-        "partialSecondPayments": 323208,
-        "owed": 286380,
-        "peopleShare": 0.26299694189602446,
-        "secondPaymentShare": 0.2630033720884815
-      },
-      "peopleShare": {
-        "median": 0.2523368114535307,
-        "p05": 0.2374307718933887,
-        "p95": 0.2700640506231431
-      },
-      "secondPaymentShare": {
-        "median": 0.25234597758016847,
-        "p05": 0.2374358375538688,
-        "p95": 0.2700734470816462
-      },
-      "policies": [
-        {
-          "policy": "No check",
-          "aboveLimit": {
-            "median": 962512,
-            "p05": 939202,
-            "p95": 982492
-          },
-          "stillOwed": {
-            "median": 0,
-            "p05": 0,
-            "p95": 0
-          },
-          "visibleRecords": {
-            "median": 0,
-            "p05": 0,
-            "p95": 0
-          }
-        },
-        {
-          "policy": "Shared records",
-          "aboveLimit": {
-            "median": 0,
-            "p05": 0,
-            "p95": 0
-          },
-          "stillOwed": {
-            "median": 266400,
-            "p05": 246420,
-            "p95": 289710
-          },
-          "visibleRecords": {
-            "median": 79,
-            "p05": 79,
-            "p95": 79
-          }
-        },
-        {
-          "policy": "AEGIS",
-          "aboveLimit": {
-            "median": 0,
-            "p05": 0,
-            "p95": 0
-          },
-          "stillOwed": {
-            "median": 0,
-            "p05": 0,
-            "p95": 0
-          },
-          "visibleRecords": {
-            "median": 0,
-            "p05": 0,
-            "p95": 0
-          }
-        }
-      ]
-    },
-    {
-      "partialShare": 25,
       "firstShare": 75,
       "partialCount": 20,
-      "originalSeed": {
+      "firstSeedDiagnostic": {
         "people": 327,
         "partialPeople": 86,
         "partialSecondPayments": 323208,
         "owed": 143190,
         "peopleShare": 0.26299694189602446,
         "secondPaymentShare": 0.2630033720884815
+      },
+      "planned": {
+        "median": 10514613,
+        "p05": 10514613,
+        "p95": 10514613
       },
       "peopleShare": {
         "median": 0.2523368114535307,
@@ -748,13 +1801,18 @@
       "partialShare": 50,
       "firstShare": 25,
       "partialCount": 40,
-      "originalSeed": {
+      "firstSeedDiagnostic": {
         "people": 327,
         "partialPeople": 164,
         "partialSecondPayments": 616352,
         "owed": 616352,
         "peopleShare": 0.5015290519877675,
         "secondPaymentShare": 0.5015428281276446
+      },
+      "planned": {
+        "median": 10514613,
+        "p05": 10514613,
+        "p95": 10514613
       },
       "peopleShare": {
         "median": 0.503905472636816,
@@ -827,13 +1885,18 @@
       "partialShare": 50,
       "firstShare": 50,
       "partialCount": 40,
-      "originalSeed": {
+      "firstSeedDiagnostic": {
         "people": 327,
         "partialPeople": 164,
         "partialSecondPayments": 616352,
         "owed": 546120,
         "peopleShare": 0.5015290519877675,
         "secondPaymentShare": 0.5015428281276446
+      },
+      "planned": {
+        "median": 10514613,
+        "p05": 10514613,
+        "p95": 10514613
       },
       "peopleShare": {
         "median": 0.503905472636816,
@@ -906,13 +1969,18 @@
       "partialShare": 50,
       "firstShare": 75,
       "partialCount": 40,
-      "originalSeed": {
+      "firstSeedDiagnostic": {
         "people": 327,
         "partialPeople": 164,
         "partialSecondPayments": 616352,
         "owed": 273060,
         "peopleShare": 0.5015290519877675,
         "secondPaymentShare": 0.5015428281276446
+      },
+      "planned": {
+        "median": 10514613,
+        "p05": 10514613,
+        "p95": 10514613
       },
       "peopleShare": {
         "median": 0.503905472636816,

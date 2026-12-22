@@ -21,7 +21,11 @@ Installed versions from `npm ls --depth=0` were `@fhevm/solidity@0.11.1`, `@fhev
 
 ## Next step
 
-Review the [follow-up report](REPORT_2.md) before approving work on the web app or any public-network transaction.
+Complete the operator tools and local web app. The operator runs every `--confirm-testnet` command.
+
+## Launch preparation
+
+- Part 1 recalibrated the full-rate baseline. Across 256 seeds, median shared-records underpayment was UAH 156,510 in the 25% / 50% case and UAH 469,530 in the 50% / 25% case. The previous model is retained as a sensitivity case. Four offline tests passed. [Results](RESULTS.md)
 
 ## Review progress
 

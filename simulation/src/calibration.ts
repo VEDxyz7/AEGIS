@@ -20,6 +20,7 @@ export const scenarios = [0, 10, 25, 50].flatMap(partialShare =>
   [25, 50, 75].map(firstShare => ({ partialShare, firstShare })));
 
 export type Assumptions = { partialShare: number; firstShare: number };
+export type Model = 'full-rate' | 'legacy';
 type Household = { id: string; size: number };
 type Offer = { householdId: string; organization: string; category: string; currency: 'UAH';
   amount: number; start: string; end: string };
@@ -40,21 +41,39 @@ function allocate(total: number, capacities: number[]): number[] {
   return amounts;
 }
 
-export function generate(seed: number, { partialShare, firstShare }: Assumptions) {
+function fitSizes(count: number, people: number, random: () => number) {
+  if (people < count || people > 6 * count) throw new Error('Household size capacity exceeded');
+  const sizes = Array<number>(count).fill(1);
+  const slots = Array.from({ length: count * 5 }, (_, i) => i % count);
+  for (let i = 0; i < people - count; i++) {
+    const j = i + Math.floor(random() * (slots.length - i));
+    [slots[i], slots[j]] = [slots[j], slots[i]];
+    sizes[slots[i]]++;
+  }
+  return sizes;
+}
+
+export function generate(seed: number, { partialShare, firstShare }: Assumptions, model: Model = 'full-rate') {
   const random = seeded(seed);
-  // The cohort positions are fixed before drawing sizes. Partial membership never uses size or offer value.
-  const households: Household[] = Array.from({ length: targets.households }, (_, i) => ({
-    id: `synthetic-${i + 1}`, size: i < targets.overlapHouseholds ? 3 + Math.floor(random() * 3) : 1 + Math.floor(random() * 5),
-  }));
-  const eligible = households.slice(0, targets.overlapHouseholds);
-  const partialCount = Math.round(eligible.length * partialShare / 100);
-  const firstOverlaps = eligible.map(({ size }, i) =>
+  const overlapCount = targets.overlapHouseholds;
+  const singleCount = targets.households - overlapCount;
+  // Membership uses position only. The draws do not use partial status.
+  const legacy = model === 'legacy';
+  const overlapSizes = legacy ? Array.from({ length: overlapCount }, () => 3 + Math.floor(random() * 3))
+    : fitSizes(overlapCount, 184 + (seed & 1), random);
+  const partialCount = Math.round(overlapCount * partialShare / 100);
+  const firstOverlaps = overlapSizes.map((size, i) =>
     size * limitPerPerson * (i < partialCount ? firstShare : 100) / 100);
   const overlapTotal = firstOverlaps.reduce((sum, v) => sum + v, 0);
-  const singles = households.slice(eligible.length);
-  const firstSingles = allocate(targets.planned - targets.secondPayments - overlapTotal,
-    singles.map(({ size }) => size * limitPerPerson));
-  const secondAmounts = allocate(targets.secondPayments, eligible.map(({ size }) => size * limitPerPerson));
+  const caps = overlapSizes.map(size => size * limitPerPerson);
+  const secondAmounts = legacy ? allocate(targets.secondPayments, caps) : caps;
+  const remaining = targets.planned - secondAmounts.reduce((sum, value) => sum + value, 0) - overlapTotal;
+  const singleSizes = legacy ? Array.from({ length: singleCount }, () => 1 + Math.floor(random() * 5))
+    : fitSizes(singleCount, Math.round(remaining / limitPerPerson), random);
+  const households: Household[] = [...overlapSizes, ...singleSizes].map((size, i) => ({ id: `synthetic-${i + 1}`, size }));
+  const eligible = households.slice(0, overlapCount);
+  const firstSingles = legacy ? allocate(remaining, singleSizes.map(size => size * limitPerPerson))
+    : singleSizes.map(size => size * limitPerPerson);
   const firstOrgs = households.map(() => Math.floor(random() * organisations.length));
   const makeOffer = ({ id }: Household, organization: string, amount: number): Offer => ({
     householdId: id, organization, category: 'cash assistance', currency: 'UAH', amount,
@@ -64,24 +83,26 @@ export function generate(seed: number, { partialShare, firstShare }: Assumptions
     makeOffer(households[i], organisations[firstOrgs[i]], amount));
   const second = secondAmounts.map((amount, i) => makeOffer(eligible[i],
     organisations[(firstOrgs[i] + 1 + Math.floor(random() * (organisations.length - 1))) % organisations.length], amount));
-  return { synthetic: true, seed, partialShare, firstShare, partialCount, households, first, second };
+  return { synthetic: true, model, seed, partialShare, firstShare, partialCount, households, first, second };
 }
 
 export function partialDiagnostics(data: ReturnType<typeof generate>) {
   let people = 0;
   let partialPeople = 0;
   let partialSecondPayments = 0;
+  let secondPayments = 0;
   let owed = 0;
   for (const [i, offer] of data.second.entries()) {
     const size = data.households[i].size;
     people += size;
+    secondPayments += offer.amount;
     if (i >= data.partialCount) continue;
     partialPeople += size;
     partialSecondPayments += offer.amount;
     owed += Math.min(offer.amount, size * limitPerPerson - data.first[i].amount);
   }
   return { people, partialPeople, partialSecondPayments, owed,
-    peopleShare: partialPeople / people, secondPaymentShare: partialSecondPayments / targets.secondPayments };
+    peopleShare: partialPeople / people, secondPaymentShare: partialSecondPayments / secondPayments };
 }
 
 export function compare(data: ReturnType<typeof generate>) {

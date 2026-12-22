@@ -10,11 +10,12 @@ test('all assumptions reproduce the WFP calibration inputs with 18 fictional org
     assert.equal(data.households.length, targets.households);
     assert.equal(data.second.length, targets.overlapHouseholds);
     assert.equal(new Set(data.second.map(o => o.householdId)).size, targets.overlapHouseholds);
-    assert.equal(data.second.reduce((sum, o) => sum + o.amount, 0), targets.secondPayments);
-    assert.equal([...data.first, ...data.second].reduce((sum, o) => sum + o.amount, 0), targets.planned);
+    assert.ok(Math.abs(data.second.reduce((sum, o) => sum + o.amount, 0) / targets.secondPayments - 1) < .005);
+    assert.ok(Math.abs([...data.first, ...data.second].reduce((sum, o) => sum + o.amount, 0) / targets.planned - 1) < .005);
     assert.equal(new Set(data.first.map(o => o.organization)).size, organisations.length);
     for (const [i, second] of data.second.entries()) {
       assert.notEqual(second.organization, data.first[i].organization);
+      assert.equal(second.amount, data.households[i].size * limitPerPerson);
       const pct = i < data.partialCount ? assumption.firstShare : 100;
       assert.equal(data.first[i].amount, data.households[i].size * limitPerPerson * pct / 100);
     }
@@ -51,8 +52,12 @@ test('partial-cohort weighting and owed amounts hold across 256 seeds per scenar
       const data = generate(seed, assumption);
       const d = partialDiagnostics(data);
       const [noCheck, shared, aegis] = compare(data);
+      const planned = [...data.first, ...data.second].reduce((sum, item) => sum + item.amount, 0);
+      assert.ok(Math.abs(planned / targets.planned - 1) < .005);
+      assert.ok(Math.abs(d.people * limitPerPerson / targets.secondPayments - 1) < .005);
       assert.equal(shared.stillOwed, d.owed);
-      assert.equal(d.owed + noCheck.aboveLimit, targets.secondPayments);
+      assert.ok([184, 185].includes(d.people));
+      assert.equal(d.owed + noCheck.aboveLimit, d.people * limitPerPerson);
       assert.equal(shared.visibleRecords, targets.overlapHouseholds);
       assert.equal(noCheck.visibleRecords, 0);
       assert.deepEqual(aegis, { policy: 'AEGIS', aboveLimit: 0, stillOwed: 0, visibleRecords: 0 });
@@ -63,7 +68,7 @@ test('partial-cohort weighting and owed amounts hold across 256 seeds per scenar
     assert.ok(Math.abs(peopleShare / 256 - count / targets.overlapHouseholds) < .003);
     assert.ok(Math.abs(secondPaymentShare / 256 - count / targets.overlapHouseholds) < .003);
   }
-  const original = partialDiagnostics(generate(220226, { partialShare: 50, firstShare: 25 }));
+  const original = partialDiagnostics(generate(220226, { partialShare: 50, firstShare: 25 }, 'legacy'));
   assert.equal(original.owed, 616_352);
   assert.equal(original.owed, original.partialSecondPayments);
 });
