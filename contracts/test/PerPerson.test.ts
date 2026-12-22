@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { UNIT, advance, balance, decrypt64, decryptSize, ethers, fhevm, fund, gas, helpers,
+import { UNIT, advance, balance, decrypt64, decryptSize, encryptEnrolment, ethers, fhevm, fund, gas, helpers,
   logsOf, process, round, seeded, setup } from './helpers/aegis.js';
 
 const cap = 12_300n * UNIT;
@@ -93,6 +93,11 @@ describe('AEGIS per person', function () {
 
   it('denies family size, limit, total, receipts and coverage to unauthorised roles', async () => {
     const c = await setup([[true, true, true], [true, false, true]], { sizes: [4, 2] });
+    const initial = await c.aegis.receivedOf(0);
+    assert.equal(await decrypt64(initial, c.at, c.families[0]), 0n);
+    for (const who of [...c.agencies, c.families[1], c.registrar, c.auditor, c.outsider, c.treasury]) {
+      await assert.rejects(decrypt64(initial, c.at, who));
+    }
     await fund(c, 0, first);
     const [receipt] = await round(c, 0);
     const transfer = logsOf(c.token, c.tk, receipt, 'ConfidentialTransfer')[0];
@@ -122,6 +127,24 @@ describe('AEGIS per person', function () {
     await assert.rejects(helpers.decryptPublicUint64({ euint64: limit }));
     await assert.rejects(helpers.decryptPublicUint64({ euint64: total }));
     await assert.rejects(helpers.decryptPublicUint64({ euint64: transfer.args.amount }));
+  });
+
+  it('rejects role collisions in deployment and household enrolment', async () => {
+    const c = await setup([[true, true, true]], { withRoster: false });
+    const agency = c.agencies.map(a => a.address);
+    const cfg = [c.tk, c.registrar.address, c.auditor.address, c.treasury.address, cap, 2,
+      c.closesAt, agency, c.sweepDelay];
+    for (const [index, address] of [[1, ethers.ZeroAddress], [0, c.outsider.address], [2, agency[0]],
+      [3, c.auditor.address], [3, agency[1]]]) {
+      const wrong = cfg.slice();
+      wrong[index] = address;
+      await assert.rejects(ethers.deployContract('Aegis', wrong, gas));
+    }
+    for (const address of [...agency, c.registrar.address, c.auditor.address, c.treasury.address, c.tk, c.at]) {
+      const e = await encryptEnrolment(1, [true, true, true], c.at, c.registrar.address);
+      await assert.rejects(c.aegis.connect(c.registrar).enrol(address, e.encryptedValues[0],
+        e.encryptedValues.slice(1), e.inputProof, gas));
+    }
   });
 
   it('keeps calls and events uniform and rejects a stale batch while the round is active', async () => {

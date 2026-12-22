@@ -2,6 +2,8 @@
 
 Complete milestones in order. Use the [quality bar](../AGENTS.md#quality-bar) as the release gate and record actual results in [PROGRESS](PROGRESS.md).
 
+The five local implementation and readiness phases are tracked in [REPORT_1](REPORT_1.md). The BSC deployment, live web app and submission remain separate deliverables. The current [runbook](TESTNET_RUNBOOK.md) covers the local rehearsals and the authorised read-only network check.
+
 | Milestone | Acceptance |
 | --- | --- |
 | (a) Run baseline tests | Copy the reference with the [baseline command](../AGENTS.md#commands), then install the locked dependencies and run the nine tests in that copy. Record Node/npm versions, actual output, pass count and HCU lines. Label the result local mock. |

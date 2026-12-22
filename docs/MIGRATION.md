@@ -1,5 +1,7 @@
 # Migration
 
+## Version pins
+
 The working contracts package uses the [migration reference manifest](../migration-reference/package.json) on Node 24 and keeps its exact pins and override. Hardhat 3.25.0, the FHEVM v3 plugin 0.14.2, FHEVM SDK 0.14.10 and FHEVM Solidity 0.14.9 ran the [nine original tests](PROGRESS.md#phase-1-migration). OpenZeppelin Confidential Contracts 0.5.3 declares FHEVM Solidity 0.11.1 as its peer. The manifest's override uses 0.14.9 with the unmodified OpenZeppelin package. This combination has local test coverage and no official OpenZeppelin support declaration.
 
 The local tests use the plugin runtime. App and keeper live clients use stable `@zama-fhe/sdk@3.10.0`. Its underlying SDK does not ship a BSC testnet preset, so live client configuration must use the sourced chain values below. Client behaviour on testnet remains unverified.

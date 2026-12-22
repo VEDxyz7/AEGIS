@@ -26,7 +26,7 @@ When no refund is released, display this as a normal settlement status. Keep the
 
 ## Demo scope
 
-- Run two programmes on BSC testnet. The main programme goes from enrolment through settlement with 50 families and three fictional agencies. A very small programme demonstrates a held refund reaching the treasury. Label the shortened sweep delay as demo timing in the app. See the [demo acceptance checks](PLAN.md#plan).
+- Run two programmes on BSC testnet. The main programme goes from enrolment through settlement with 50 families and three fictional agencies. A four-family programme demonstrates a held refund reaching the treasury. Label the shortened sweep delay as demo timing and amounts as **1 test token = 1 UAH** in the app. See the [demo acceptance checks](PLAN.md#plan).
 - Run the [WFP-calibrated simulation](DATA.md) off-chain to compare the consequences of three policies.
 - Present AEGIS as ready for a regional pilot, with the [known limits](PRIVACY.md#known-limits) stated. Every family goes through every round, so work grows with families × agencies.
 - Keep the first release to this scope. National-scale deployment, off-platform payment reconciliation and wallet recovery tooling are out of scope. Keep the four screens usable within the [quality bar](../AGENTS.md#quality-bar).

@@ -66,13 +66,19 @@ contract Aegis is ZamaMultiChainConfig {
     constructor(IERC7984 token_, address registrar_, address auditor_, address treasury_,
         uint64 cap_, uint64 minGroup_, uint64 closesAt_, address[] memory agencies_, uint64 sweepDelay_) {
         if (cap_ == 0 || minGroup_ < 2 || closesAt_ <= block.timestamp || agencies_.length < 2) revert BadInput();
+        if (address(token_).code.length == 0 || registrar_ == auditor_ || registrar_ == treasury_ || auditor_ == treasury_) {
+            revert BadInput();
+        }
+        if (_unusableAccount(registrar_, token_) || _unusableAccount(auditor_, token_) || _unusableAccount(treasury_, token_)) {
+            revert BadInput();
+        }
         // Even the sum of every agency's maximum deposit must fit in an encrypted uint64.
         if (cap_ > type(uint64).max / MAX_HOUSEHOLDS / MAX_SIZE / agencies_.length) revert BadInput();
         (token, registrar, auditor, treasury) = (token_, registrar_, auditor_, treasury_);
         (cap, minGroup, closesAt) = (cap_, minGroup_, closesAt_);
         sweepDelay = sweepDelay_;
         for (uint256 a; a < agencies_.length; a++) {
-            if (agencies_[a] == address(0) || agencyId[agencies_[a]] != 0) revert BadInput();
+            if (_restrictedWallet(agencies_[a])) revert BadInput();
             agencies.push(agencies_[a]);
             agencyId[agencies_[a]] = a + 1;
         }
@@ -84,7 +90,7 @@ contract Aegis is ZamaMultiChainConfig {
     function enrol(address wallet, externalEuint8 householdSize, externalEbool[] calldata coverage, bytes calldata proof) external {
         if (msg.sender != registrar) revert NotAllowed();
         if (locked) revert WrongStage();
-        if (wallet == address(0) || enrolled[wallet] || coverage.length != agencies.length) revert BadInput();
+        if (_restrictedWallet(wallet) || enrolled[wallet] || coverage.length != agencies.length) revert BadInput();
         uint256 h = households.length;
         if (h == MAX_HOUSEHOLDS) revert BadInput();
         households.push(wallet);
@@ -102,6 +108,7 @@ contract Aegis is ZamaMultiChainConfig {
         euint64 zero = FHE.asEuint64(0);
         received[h] = FHE.asEuint64(0);
         FHE.allowThis(received[h]);
+        FHE.allow(received[h], wallet);
         for (uint256 a; a < coverage.length; a++) {
             ebool c = FHE.and(FHE.fromExternal(coverage[a], proof), nonempty);
             euint64 coveredPeople = FHE.select(c, size64, zero);
@@ -255,6 +262,15 @@ contract Aegis is ZamaMultiChainConfig {
         uint256 id = agencyId[who];
         if (id == 0) revert NotAllowed();
         return id - 1;
+    }
+
+    function _unusableAccount(address wallet, IERC7984 asset) private view returns (bool) {
+        return wallet == address(0) || wallet == address(this) || wallet == address(asset);
+    }
+
+    function _restrictedWallet(address wallet) private view returns (bool) {
+        return _unusableAccount(wallet, token) || wallet == registrar || wallet == auditor || wallet == treasury
+            || agencyId[wallet] != 0;
     }
 
     function _allProcessed() internal view returns (bool) {

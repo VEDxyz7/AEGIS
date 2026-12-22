@@ -38,11 +38,11 @@ The read-only BSC check returned 0.1 gwei. Contract gas below is measured locall
 
 | Programme | Enrolment gas | Estimated total gas | tBNB at 0.1 gwei |
 | --- | ---: | ---: | ---: |
-| Main | 108,670,527 | 346,105,393 | 0.03461 |
-| Small | 8,511,249 | 44,833,792 | 0.00448 |
-| Both | 117,181,776 | 390,939,185 | 0.03909 |
+| Main | 110,202,855 | 347,719,192 | 0.03477 |
+| Small | 8,633,793 | 45,037,891 | 0.00450 |
+| Both | 118,836,648 | 392,757,083 | 0.03928 |
 
-Budget about **0.047 tBNB** across the writing wallets with 20% headroom at the observed gas price. Recompute using the gas price at the time of the approved run.
+Budget about **0.048 tBNB** across the writing wallets with 20% headroom at the observed gas price, rounded up. Recompute using the gas price at the time of the approved run.
 
 ## Step-by-step commands
 

@@ -3,7 +3,7 @@
 ## Status on 22 December 2026
 
 - Milestone (a) passed in Zama's local mock. The prototype is unaudited and has never run on BSC testnet.
-- The contracts, synthetic simulation and two local rehearsals pass. The read-only BSC check passed. A web app and a BSC deployment remain pending.
+- All five implementation and readiness phases passed. The local contracts, synthetic simulation, two local rehearsals and read-only BSC check are verified. A web app and a BSC deployment remain pending.
 
 ## Milestone (a) results
 
@@ -21,7 +21,7 @@ Installed versions from `npm ls --depth=0` were `@fhevm/solidity@0.11.1`, `@fhev
 
 ## Next step
 
-Phase 5 checks the test suite against isolated contract mutations, reviews defensive risks and records the audit and final report.
+Review [REPORT_1](REPORT_1.md) and the open design risks before authorising a future live smoke test. The web app is outside this work.
 
 ## Phase 1 migration
 
@@ -56,6 +56,10 @@ Both programmes settled and swept on a loopback node. Verified all family, agenc
 
 `npm run aegis -- check-network` returned chain ID `97`, gas price `100000000` wei (`0.1` gwei), both token decimals `6`, and the wrapper underlying `0xF468c93b4F9c5Fc72698d0674B7C5c61ceD124DC`. Bytecode lengths were ACL `170`, executor `170`, input verifier `170`, KMS verifier `170`, protocol config `170`, HCU limit `170`, registry `176`, cUSDCMock `212` and USDCMock `4482` bytes. No public-network transaction was sent.
 
+## Phase 5 review
+
+Both new regression tests failed before the fixes. The contract now rejects conflicting role addresses and grants a family access to its own initial zero total. All ten isolated mutations caused test failures in a temporary copy. The final contracts suite finished with `20 passing (19s)`, and the simulator passed three tests. The full contracts audit reported 14 high and three moderate affected packages. One high advisory remained in `npm audit --omit=dev` via Zod. The simulator audit reported zero. See the [security findings](REPORT_1.md#security-findings) for dependency exposure, threat assumptions and open design risks.
+
 ## Decision log
 
 | Date | Decision and reason |
@@ -80,6 +84,7 @@ Both programmes settled and swept on a loopback node. Verified all family, agenc
 | 22 December 2026 | Use a public roster ceiling and cap bound to protect encrypted arithmetic. Include the expected public cursor in `process` so stale batches fail without reapplying payments. [Arithmetic and cursor](ARCHITECTURE.md#per-person-change) |
 | 22 December 2026 | Calibrate synthetic second offers to the WFP overlap figure and measure actual above-limit spending separately. Allocate budgets proportionally and count each earlier record once when a different organisation can see it. |
 | 22 December 2026 | Use main demo seed 7251 and a fixed four-family sweep fixture. Provision uniform agency test balances so visible wrapping does not disclose the funding amount. The read-only BSC price and the local receipt totals inform the runbook's estimate. |
+| 22 December 2026 | Reject conflicting on-chain role addresses, let families decrypt their initial zero total and preserve the pinned versions after `npm audit`. Keep design-level recovery and inference limits open. |
 
 ## Reference discrepancies
 
@@ -98,4 +103,4 @@ Both programmes settled and swept on a loopback node. Verified all family, agenc
 
 ## Open questions
 
-The five prior design questions are closed by the decisions above.
+The five prior design questions are closed. [Review questions](REPORT_1.md#review-questions) cover risks found during the current review.

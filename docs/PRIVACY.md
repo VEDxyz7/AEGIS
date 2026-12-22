@@ -8,12 +8,14 @@
 | --- | --- |
 | Registrar | Knows the identity, household size and coverage from off-chain enrolment. Enrols and locks. Receives no protocol access to payment plaintext. |
 | Agency | Knows its own offer, funding and refund. May decrypt its own total covered people to plan its deposit. Covered family counts and individual sizes, payments, totals and coverage remain confidential. |
-| Family | Decrypts its own household size to verify its programme limit, and its own token receipts and cumulative AEGIS total to check payments. |
+| Family | Decrypts its own household size to verify its programme limit, and its own token receipts and cumulative AEGIS total to check payments. It can read its encrypted zero total from enrolment so the family view has an authorised starting balance. |
 | Auditor | Decrypts aggregate unspent balance and counts paid in full or reduced for each completed round. Has no family plaintext or privileged authority over transfers. |
 | Keeper and public | See wallets, round ordering, cursors, timing, ciphertext handles and the approved funding yes/no. The keeper can use the same public progress functions as any caller. |
 | Treasury | Receives and can decrypt its pooled confidential transfer. |
 
 Agencies, the auditor and the public cannot decrypt any household size. The authorised family sees only its own.
+
+Member, agency, registrar, auditor and treasury addresses are distinct within the contract. The registrar must still verify that one operator does not control conflicting roles through different wallets.
 
 ## Public decryption
 
@@ -25,17 +27,17 @@ The first agency to pay normally has zero reduced families and zero unused fundi
 
 ## Threats and checks
 
-Treat agencies, other families and chain observers as potential snoops. Expect invalid and repeated calls from any public caller. Trust the independent registrar for identity checks and coverage assignment, and the configured token and Zama for transfer and proof behaviour. The [reference tests](../reference/test/Aegis.test.js) exercise the cases below in the local mock only.
+Treat agencies, other families and chain observers as potential snoops. Expect invalid and repeated calls from public callers. Trust the independent registrar for identity checks and coverage assignment, and the configured token and Zama for transfer and proof behaviour. See the [audit results](REPORT_1.md#security-findings) for open design risks.
 
-| Threat | Reference check and follow-through |
+| Threat | Local check and follow-through |
 | --- | --- |
-| Agency or other wallet opens a family's receipt, balance, total or coverage | The access test exercises denial for several roles and confirms a family can open its own receipt and total. Test own-size access, deny other families, agencies, the auditor and the public, and test agency access to its covered people and denial for covered family counts and other agencies' totals. |
-| Observer infers coverage from calls, wallet lists or event shape | The observer test compares event shape within a batch, allowing batch setup logs. Check covered, uncovered and reduced cases across batches and all rounds, then compare testnet traces through the official token. |
-| Forged funding proof, short funding or replay | The mock rejects a forged result, tests a one-unit shortfall with no debit and a successful retry, and rejects repeated processing and a second funded round. Check proof replay against current round handles and official-token all-or-zero behaviour on testnet. |
-| Agency picks targets or pads coverage to isolate someone | The mock rejects unauthorised or late enrolment. Check duplicate wallet rejection and attempts to enrol or change selection through agency flows. Funding uses one offer for the round. |
-| Competing rounds exceed a family limit | The reference interleaves two rounds against a plain model. Use [shared fixtures](DATA.md#contract-parity) with three agencies, household sizes and actual token transfer amounts. |
-| Small or lopsided refund leaks a payment, or settlement repeats | The mock checks both refund outcomes, rejects repeated settlement and sweep, and checks the pooled treasury receipt. Verify three-agency thresholds and document inference risk in the demo. |
-| Browser shares decrypted data across sessions | Check wrong-account decryption and account switch, disconnect and reload. Inspect storage and telemetry for plaintext. |
+| Agency or other wallet opens a family's receipt, balance, total or coverage | Denial checks cover size, limit, totals, receipts, coverage, agency aggregates and unauthorised round information. Families can read their own data. Deployment and enrolment reject overlapping addresses for privileged roles and family wallets. |
+| Observer infers coverage from calls, wallet lists or event shape | Event comparisons cover wallet activity within a batch. A one-family trace test compares call and event sequences across different coverage and payment cases. Live official-token traces still need verification. |
+| Forged funding proof, short funding or replay | The local mock rejects a forged result, tests a one-unit shortfall with no debit and a successful retry, and rejects stale batches and a second funded round. Official-token behaviour still needs live verification. |
+| Agency picks targets or pads coverage to isolate someone | The tests reject unauthorised or late enrolment. Funding applies one capped rate to the round. |
+| Competing rounds exceed a family limit | Twenty seeded schedules check interleaved three-agency transfers against a plain integer model. The 50-family fixture compares each [simulated payment](DATA.md#contract-parity) with the actual local token receipt. |
+| Small or lopsided refund leaks a payment, or settlement repeats | Local checks cover both refund outcomes, zero-size exclusion, indistinguishable neutral settlement, repeated calls and the pooled treasury transfer. |
+| Browser shares decrypted data across sessions | The web app is pending. Verify account switching, disconnect and reload, and inspect storage and telemetry for plaintext during web implementation. |
 
 ## Known limits
 
@@ -43,4 +45,5 @@ Treat agencies, other families and chain observers as potential snoops. Expect i
 - Two wallets for one family get two limits. The registrar must catch duplicate identities off-chain. The contract checks wallets.
 - The registrar knows who covers whom and must be independent. Someone with outside knowledge of a family and the agency criteria can still infer coverage.
 - An aggregate refund can reveal one payment to an agency that already knows all the others. Thresholds reduce this risk. Small programmes will often have refunds held.
+- An agency can combine its covered-person count with prior household-size or coverage knowledge. The count and a released refund also reveal aggregate spending. Demo wallets, fixture sizes and coverage are synthetic and reproducible for verification.
 - Converting to public tokens reveals the amount.
