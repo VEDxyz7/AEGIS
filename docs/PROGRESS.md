@@ -21,7 +21,7 @@ Installed versions from `npm ls --depth=0` were `@fhevm/solidity@0.11.1`, `@fhev
 
 ## Next step
 
-Finish resume-safe token preparation and chunked public event export. Then resolve the local browser fixture and exercise scoped permits and all four screens. The operator runs every `--confirm-testnet` command.
+Run `npm --prefix web test` after wiring the snapshot/log provider and short scoped permits. Fix the local browser fixture first, then complete desktop/mobile evidence and rebuild the review ZIP. The operator runs every `--confirm-testnet` command.
 
 ## Launch preparation
 
@@ -30,6 +30,7 @@ Finish resume-safe token preparation and chunked public event export. Then resol
 - Part 3 added the read-only live verifier. It reports equality and authoritative false ACL grants separately from request failures, and compares middle-family gas from batch-one receipts. The BSC wrapper exposed global pause controls and `paused()` returned false. The selector scan found none of the probed per-wallet restriction methods. A refused transfer can still block processing, and live decryption and privacy measurements await operator-run transactions.
 - Part 4 rehearsed the complete local CLI sequence. All 54 owner checks and family-value ACL checks passed. The batch-one local gas gap was 139,300, 119,411 and 119,409 gas over the three rounds. Local processing HCU was 28,573,304 small and 357,166,300 main. The small and main public-style journals recorded 45,624,370 and 346,110,380 local gas, respectively. The production writer commands remain operator-only. [Checklist](TESTNET_RUNBOOK.md)
 - 23 December, contract follow-up. Read all three official Zama skills and kept existing pins. The callback regression failed with `WrongStage` before the approved guard and then passed on all five entry points. `npm test` finished with 27 passing. Benchmark gas at 1/6/7/8 families was 1,740,413 / 9,189,509 / 10,679,330 / 12,169,152. HCU remained 2,381,130 / 14,286,780 / 16,667,910 / 19,049,040.
+- 23 December, operator follow-up. A durable nonce and hash per testnet provisioning step lets a restart reconcile already accepted transactions. Tests simulate a lost acknowledgement followed by two retries. The log endpoint has its own setting and reads inclusive chunks of up to 10,000 blocks. The exporter writes public-only records for the web app. Contract and operator tests finished with 29 passing, including both local rehearsals.
 
 ## Review progress
 

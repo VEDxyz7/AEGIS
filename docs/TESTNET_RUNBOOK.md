@@ -44,6 +44,7 @@ Run these steps from `contracts/`. **Only the operator runs commands containing 
 
    ```sh
    npm run verify-live -- --file deployments/testnet-small.json
+   npm run aegis -- export-events --record deployments/testnet-small.json
    ```
 
    Expect PASS for all four private owner checks and all family-value ACL denials. The batch-one comparison excludes first and last households in each round. If the gas groups separate, the verifier fails. Treat a network or decryption error as incomplete verification and retry once the connection recovers. This small-sample check can flag separation and cannot establish gas privacy for all schedules.
@@ -60,15 +61,16 @@ Run these steps from `contracts/`. **Only the operator runs commands containing 
 
    ```sh
    npm run verify-live -- --file deployments/testnet-main.json
+   npm run aegis -- export-events --record deployments/testnet-main.json
    ```
 
-   Expect 50 owner comparisons and the family-value ACL denial checks. The gas separation test belongs to the batch-one run. Keep both verifier outputs for fee, relayer timing and privacy evidence. The report uses receipt fees for recorded programme transactions and labels unavailable HCU. Never capture decrypted values or wallet material.
+   Expect 50 owner comparisons and the family-value ACL denial checks. The gas separation test belongs to the batch-one run. Keep both verifier outputs for fee, relayer timing and privacy evidence. The report uses receipt fees for recorded programme transactions and labels unavailable HCU. Exports go to `web/public/events/small.json` and `main.json`. The verifier and exporter use `AEGIS_BSC_LOG_RPC_URL`, defaulting to PublicNode, and read at most 10,000 blocks per request from the saved deployment block. Never capture decrypted values or wallet material.
 
 ## Resume an interrupted programme
 
 Use the public JSON, its address and the same `--programme`. For testnet append `--network testnet --confirm-testnet` to each writing command yourself. Set `REC` to its JSON path, `ADDR` to the address in that file, and `PROGRAMME` to `small` or `main`. Include `--record "$REC" --address "$ADDR" --programme "$PROGRAMME"`. Recovery steps are `enrol`, `prepare --agency <0|1|2>`, `fund --agency <0|1|2>`, `keeper --batch-size <1|6>`, `settle --agency <0|1|2>`, and `sweep`.
 
-- Check token and wrapping receipts before retrying `prepare`, because it can mint again. Start new funding with at least five minutes left. A submission already awaiting proof can still be confirmed with `fund` after close.
+- Keep the `deployments/prepare-*.json` journal. Retry the same `prepare` against the same programme and agency. Completed steps are skipped, and an interrupted step reuses its nonce and transaction hash. A conflicting nonce stops the command so the operator can check the receipt. Start new funding with at least five minutes left. A submission already awaiting proof can still be confirmed with `fund` after close.
 - The keeper resumes from the public queue and household cursor. Wait for closing before settling. A proof still missing after the configured delay can be resolved with `cancel --agency <0|1|2>`. Switch to settlement once no rounds are active or awaiting proof. Wait for the sweep deadline and check `swept`.
 - Confirmation order governs on-chain processing. Agencies must coordinate their intended order and confirmation timing off-chain.
 

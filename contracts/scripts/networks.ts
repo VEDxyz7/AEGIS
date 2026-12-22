@@ -18,6 +18,7 @@ export const protocol = {
 } as const;
 
 export const bscRpc = () => process.env.AEGIS_BSC_RPC_URL || DEFAULT_RPC;
+export const bscLogsRpc = () => process.env.AEGIS_BSC_LOG_RPC_URL || 'https://bsc-testnet-rpc.publicnode.com';
 export const localRpc = () => process.env.AEGIS_LOCAL_RPC_URL || 'http://127.0.0.1:8545';
 
 export async function checkNetwork(provider = new JsonRpcProvider(bscRpc())) {

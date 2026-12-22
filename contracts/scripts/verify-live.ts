@@ -1,7 +1,8 @@
 import { readFile } from 'node:fs/promises';
 import { parseArgs } from 'node:util';
 import { Contract, JsonRpcProvider, formatEther, getAddress } from 'ethers';
-import { bscRpc, localRpc, protocol } from './networks.ts';
+import { bscLogsRpc, bscRpc, localRpc, protocol } from './networks.ts';
+import { readLogRanges } from './log-ranges.ts';
 import { expectedProgramme, main, small } from './programmes.ts';
 import { getAegis, OperatorError, runtime } from './runtime.ts';
 import { checkTransferControls, gasComparison } from './verification.ts';
@@ -17,6 +18,7 @@ async function cli() {
   const local = values.network === 'local';
   const rpc = local ? localRpc() : bscRpc();
   const provider = new JsonRpcProvider(rpc);
+  const logProvider = local ? provider : new JsonRpcProvider(bscLogsRpc(), undefined, { batchMaxCount: 1 });
   try {
     const chain = Number(BigInt(await provider.send('eth_chainId', [])));
     if (chain !== (local ? 31337 : 97)) throw new OperatorError('RPC returned the wrong chain');
@@ -31,6 +33,9 @@ async function cli() {
     const demo = manifest.programme === 'small' ? small : main;
     const expected = expectedProgramme(demo);
     const aegis = await getAegis(manifest.address, provider);
+    const logAegis = await getAegis(manifest.address, logProvider);
+    if (Number(BigInt(await logProvider.send('eth_chainId', []))) !== chain) throw new OperatorError('Log RPC returned the wrong chain');
+    const endBlock = await logProvider.getBlockNumber();
     const address = await aegis.getAddress();
     const asset = await aegis.token();
     const localContext = local ? await runtime('local', false, demo) : undefined;
@@ -47,8 +52,10 @@ async function cli() {
       if (await aegis.householdCount() !== BigInt(demo.sizes.length) || !(await aegis.swept())) {
         throw new OperatorError('Programme is incomplete or its roster count differs');
       }
-      const token = new Contract(asset, tokenAbi, provider);
-      const events = await token.queryFilter(token.filters.ConfidentialTransfer(address), manifest.block);
+      const token = new Contract(asset, tokenAbi, logProvider);
+      const balanceToken = token.connect(provider);
+      const events = await readLogRanges(manifest.block, endBlock,
+        (from, to) => token.queryFilter(token.filters.ConfidentialTransfer(address), from, to));
       for (const [i, signer] of familySigners.entries()) {
         const wallet = await signer.getAddress();
         if (getAddress(await aegis.households(i)) !== getAddress(wallet)) throw new OperatorError('Roster differs from the derived test wallets');
@@ -56,7 +63,7 @@ async function cli() {
           aegis.householdSizeOf(i), aegis.limitOf(i), aegis.receivedOf(i), ...demo.rates.map((_, a) => aegis.coverageOf(i, a)),
         ]);
         const handles = [size, limit, total];
-        const privateHandles = [...handles, ...coverage, await token.confidentialBalanceOf(wallet),
+        const privateHandles = [...handles, ...coverage, await balanceToken.confidentialBalanceOf(wallet),
           ...events.filter(event => event.args.to === wallet).map(event => event.args.amount)];
         const started = performance.now();
         try {
@@ -88,7 +95,8 @@ async function cli() {
           }
         } catch { failed = true; console.log(`Family ${i + 1}: FAIL (ACL network error; denial unverified)`); }
       }
-      const logs = await aegis.queryFilter(aegis.filters.Processed(), manifest.block);
+      const logs = await readLogRanges(manifest.block, endBlock,
+        (from, to) => logAegis.queryFilter(logAegis.filters.Processed(), from, to));
       const sizes = new Map<string, number>();
       for (const row of logs) sizes.set(row.transactionHash, (sizes.get(row.transactionHash) ?? 0) + 1);
       if (sizes.size && [...sizes.values()].every(count => count === 1)) {
@@ -131,7 +139,7 @@ async function cli() {
       await localContext?.close();
       localContext?.provider.destroy();
     }
-  } finally { provider.destroy(); }
+  } finally { provider.destroy(); if (!local) logProvider.destroy(); }
 }
 
 await cli().catch(error => {

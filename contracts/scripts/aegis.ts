@@ -3,6 +3,7 @@ import { parseArgs } from 'node:util';
 import { JsonRpcProvider } from 'ethers';
 import { existsSync } from 'node:fs';
 import { publicRecord } from './deployment-record.ts';
+import { exportEvents } from './export-events.ts';
 import { DEFAULT_BATCH, GAS_LIMIT, runKeeper } from './keeper.ts';
 import { checkNetwork, localRpc } from './networks.ts';
 import { DENOMINATION, main, small } from './programmes.ts';
@@ -22,8 +23,13 @@ async function cli() {
     'batch-size': { type: 'string' }, 'close-in': { type: 'string' }, 'sweep-delay': { type: 'string' },
     'cancel-delay': { type: 'string' },
     'batch-pause-ms': { type: 'string' },
-    record: { type: 'string' },
+    record: { type: 'string' }, out: { type: 'string' },
   } });
+  if (command === 'export-events') {
+    if (!values.record) throw new OperatorError('Specify the deployment with --record');
+    console.log(JSON.stringify(await exportEvents(values.record, values.out)));
+    return;
+  }
   if (command === 'check-network') {
     if (values.network === 'local' && process.argv.includes('--network')) {
       const provider = new JsonRpcProvider(localRpc());
@@ -36,7 +42,7 @@ async function cli() {
     return;
   }
   if (!['deploy', 'enrol', 'prepare', 'fund', 'cancel', 'keeper', 'settle', 'sweep', 'full'].includes(command)) {
-    throw new OperatorError('Commands: check-network, deploy, enrol, prepare, fund, cancel, keeper, settle, sweep, full');
+    throw new OperatorError('Commands: check-network, export-events, deploy, enrol, prepare, fund, cancel, keeper, settle, sweep, full');
   }
   const demo = values.programme === 'small' ? small : main;
   if (!['main', 'small'].includes(values.programme)) throw new OperatorError('Unknown demo programme');

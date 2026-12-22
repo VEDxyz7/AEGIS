@@ -1,13 +1,15 @@
 import { setTimeout as wait } from 'node:timers/promises';
-import { Contract } from 'ethers';
+import { Contract, ZeroAddress } from 'ethers';
 import { DEFAULT_BATCH, GAS_LIMIT, runKeeper } from './keeper.ts';
 import { AGENCY_TEST_BALANCE, UNIT, type Demo } from './programmes.ts';
 import { protocol } from './networks.ts';
 import { OperatorError, artifact, getFactory } from './runtime.ts';
+import { resumeProvisioning } from './provisioning.ts';
 
 const gas = { gasLimit: GAS_LIMIT };
 const wrapperAbi = ['function wrap(address to, uint256 amount) returns (bytes32)'];
 const underlyingAbi = ['function mint(address to, uint256 amount)', 'function approve(address spender, uint256 amount) returns (bool)'];
+const latestTime = async ctx => BigInt((await ctx.provider.send('eth_getBlockByNumber', ['latest', false])).timestamp);
 
 export function meter(onReceipt = (_stage, _receipt) => {}) {
   const gasByStage: Record<string, bigint> = {};
@@ -27,7 +29,7 @@ export async function deploy(ctx, demo: Demo, { closeIn, sweepDelay, cancelDelay
     record('localMockDeployment', await token.deploymentTransaction().wait());
     asset = await token.getAddress();
   }
-  const now = (await ctx.provider.getBlock('latest')).timestamp;
+  const now = Number(await latestTime(ctx));
   const agencies = await Promise.all(ctx.agencies.map(signer => signer.getAddress()));
   const aegis = await (await getFactory('Aegis', ctx.deployer)).deploy(asset,
     await ctx.registrar.getAddress(), ctx.auditorAddress, ctx.treasuryAddress,
@@ -58,14 +60,13 @@ export async function enrol(ctx, aegis, demo: Demo, record) {
 }
 
 async function requireFundingTime(ctx, aegis) {
-  const now = BigInt((await ctx.provider.getBlock('latest')).timestamp);
+  const now = await latestTime(ctx);
   if (await aegis.closesAt() - now < 300n) {
     throw new OperatorError('Funding stopped: less than five minutes remain before closing. Start a new programme with enough time.');
   }
 }
 
 export async function prepare(ctx, aegis, agency: number, record) {
-  await requireFundingTime(ctx, aegis);
   const signer = ctx.agencies[agency];
   const address = await signer.getAddress();
   // Wrapping is public. Provision the same amount independently of each actual deposit.
@@ -73,6 +74,12 @@ export async function prepare(ctx, aegis, agency: number, record) {
   const asset = await aegis.token();
   if (ctx.local) {
     const mock = new Contract(asset, (await artifact('MockCUSD')).abi, ctx.deployer);
+    const previous = await mock.queryFilter(mock.filters.ConfidentialTransfer(ZeroAddress, address));
+    if (previous.length) {
+      record('localMint', await ctx.provider.getTransactionReceipt(previous[0].transactionHash));
+      return;
+    }
+    await requireFundingTime(ctx, aegis);
     record('localMint', await (await mock.mint(address, amount, gas)).wait());
     return;
   }
@@ -80,11 +87,15 @@ export async function prepare(ctx, aegis, agency: number, record) {
   const underlying = new Contract(protocol.USDCMock, underlyingAbi, signer);
   const token = new Contract(asset, wrapperAbi, signer);
   const mintLimit = 1_000_000n * UNIT;
+  const steps = [];
   for (let left = amount; left > 0n; left -= mintLimit) {
-    record('mint', await (await underlying.mint(address, left < mintLimit ? left : mintLimit, gas)).wait());
+    steps.push({ stage: 'mint', transaction: await underlying.mint.populateTransaction(address, left < mintLimit ? left : mintLimit) });
   }
-  record('approve', await (await underlying.approve(asset, amount, gas)).wait());
-  record('wrap', await (await token.wrap(address, amount, gas)).wait());
+  steps.push({ stage: 'approve', transaction: await underlying.approve.populateTransaction(asset, amount) },
+    { stage: 'wrap', transaction: await token.wrap.populateTransaction(address, amount) });
+  const programme = (await aegis.getAddress()).toLowerCase();
+  await requireFundingTime(ctx, aegis);
+  await resumeProvisioning(`deployments/prepare-${programme}-${agency}.json`, 97n, signer, ctx.provider, steps, record);
 }
 
 export async function fund(ctx, aegis, demo: Demo, agency: number, record) {
@@ -120,7 +131,7 @@ export async function sweep(aegis, record) {
 }
 
 async function reach(ctx, time: bigint) {
-  let now = BigInt((await ctx.provider.getBlock('latest')).timestamp);
+  let now = await latestTime(ctx);
   if (ctx.local && now < time) {
     await ctx.provider.send('evm_setNextBlockTimestamp', [Number(time)]);
     await ctx.provider.send('evm_mine', []);
@@ -128,7 +139,7 @@ async function reach(ctx, time: bigint) {
   }
   while (now < time) {
     await wait(3000);
-    now = BigInt((await ctx.provider.getBlock('latest')).timestamp);
+    now = await latestTime(ctx);
   }
 }
 
