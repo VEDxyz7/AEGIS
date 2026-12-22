@@ -6,6 +6,7 @@ AEGIS lets aid agencies share one confidential limit per family. A later payment
 | --- | --- |
 | Any task | This file and [PROGRESS](docs/PROGRESS.md) |
 | Product, UX, judging or public claims | [PRODUCT](docs/PRODUCT.md) |
+| Web screens, demo copy or session privacy | [WEB_APP](docs/WEB_APP.md) |
 | Contracts, keeper, network or integration | [ARCHITECTURE](docs/ARCHITECTURE.md) |
 | FHEVM upgrade or BSC testnet setup | [MIGRATION](docs/MIGRATION.md) |
 | Decryption, access control or security tests | [PRIVACY](docs/PRIVACY.md) |

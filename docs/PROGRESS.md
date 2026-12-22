@@ -29,6 +29,7 @@ Run the seven review parts locally. Public deployment and web coding remain pend
 - Part 2 passed all 23 local contract tests. Anyone can cancel a round still awaiting proof after the immutable grace period. The contract returns the actual deposit via one confidential transfer, publishes only the agency ID in its cancellation event, and lets other rounds settle and sweep. The demo uses 120 seconds and the production configuration uses one day. Confirmation and cancellation race after the deadline until one succeeds.
 - Part 3 replaces interleaving with an on-chain confirmation queue. The 20 seeded orders matched the plain calculation. The out-of-order test failed before the change. Both rehearsals retained the designed settlement outcomes and the killed keeper resumed across three confirmed rounds. Agencies still agree their intended order off-chain.
 - Part 4 scoped the patched `zod@4.6.7` override to `abitype`'s optional peer. CLI imports did not load the optional ABI schema. A direct schema smoke test and both suites passed. The production-only audit found zero. The development audit remains at 14 high and three moderate. [Dependency review](MIGRATION.md#zod-advisory)
+- Part 5 specifies four screens, in-session-only decryption, matched public progress markers and a three-minute demo. The web app remains unimplemented. [Web specification](WEB_APP.md)
 
 ## Phase 1 migration
 
