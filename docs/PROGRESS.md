@@ -27,6 +27,7 @@ Complete the operator tools and local web app. The operator runs every `--confir
 
 - Part 1 recalibrated the full-rate baseline. Across 256 seeds, median shared-records underpayment was UAH 156,510 in the 25% / 50% case and UAH 469,530 in the 50% / 25% case. The previous model is retained as a sensitivity case. Four offline tests passed. [Results](RESULTS.md)
 - Part 2 added the operator-only mnemonic generator and guarded gas sharing. The generator test uses a known development mnemonic in a temporary directory and checks exclusive creation and `0600` permissions. No new testnet mnemonic was generated during development. An extra derived address supplies the stranger role for denial checks. Gas sharing tops up only deficits against the estimate plus 30%.
+- Part 3 added the read-only live verifier. It reports equality and authoritative false ACL grants separately from request failures, and compares middle-family gas from batch-one receipts. The BSC wrapper exposed global pause controls and `paused()` returned false. The selector scan found none of the probed per-wallet restriction methods. A refused transfer can still block processing, and live decryption and privacy measurements await operator-run transactions.
 
 ## Review progress
 

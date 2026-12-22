@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { AbiCoder, Contract, ContractFactory, JsonRpcProvider, Wallet, getAddress } from 'ethers';
 import type { Demo } from './programmes.ts';
-import { BSC_CHAIN, LOCAL_CHAIN, RELAYER, bscRpc, localRpc, protocol } from './networks.ts';
+import { BSC_CHAIN, LOCAL_CHAIN, bscRpc, localRpc } from './networks.ts';
 
 export class OperatorError extends Error {}
 
@@ -38,7 +38,7 @@ export async function runtime(target: string, confirm: boolean, demo: Demo, kind
       fundingProof: async handle => {
         const { clearValue, checkSignaturesArgs } = await connection.fhevm.helpers.decryptPublicBoolWithSignatures({ ebool: handle });
         return { clearValue, proof: checkSignaturesArgs.decryptionProof };
-      }, helpers: connection.fhevm.helpers, close: () => connection.close() };
+      }, helpers: connection.fhevm.helpers, computeHcu: hash => connection.fhevm.computeTransactionHCU(hash), close: () => connection.close() };
   }
 
   const env = (name: string) => {
@@ -49,17 +49,8 @@ export async function runtime(target: string, confirm: boolean, demo: Demo, kind
   const wallet = (name: string) => new Wallet(env(name), provider);
   const keeper = wallet('AEGIS_KEEPER_KEY');
   if (kind === 'keeper') return { local, keeper, provider };
-  const { ZamaSDK } = await import('@zama-fhe/sdk');
-  const { createConfig } = await import('@zama-fhe/sdk/ethers');
-  const { node } = await import('@zama-fhe/sdk/node');
-  const { sepolia } = await import('@zama-fhe/sdk/chains');
-  const chain = { id: 97, gatewayChainId: 10901, relayerUrl: RELAYER, network: rpc,
-    aclContractAddress: protocol.acl, kmsContractAddress: protocol.kmsVerifier,
-    inputVerifierContractAddress: protocol.inputVerifier, registryAddress: protocol.registry,
-    verifyingContractAddressDecryption: '0x5d8bd78e2ea6bbe41f26dfe9fdaeaa349e077478',
-    verifyingContractAddressInputVerification: '0x483b9de06e4e4c7d35ccf5837a1668487406d955',
-    keyVerification: { chain: sepolia } } as const;
-  const sdk = new ZamaSDK(createConfig({ chains: [chain], relayers: { 97: node() }, signer: keeper, telemetry: 'off' }));
+  const { liveSdk } = await import('./sdk.ts');
+  const sdk = liveSdk(rpc, keeper);
   const roster = JSON.parse(await readFile(env('AEGIS_FAMILY_ROSTER'), 'utf8')).map(getAddress);
   if (roster.length !== 50 || new Set(roster).size !== roster.length) {
     throw new OperatorError('Roster requires 50 distinct public wallets. The small programme uses the first four.');

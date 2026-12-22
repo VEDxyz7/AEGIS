@@ -26,7 +26,8 @@
     "build": "hardhat build",
     "aegis": "node --env-file-if-exists=.env scripts/aegis.ts",
     "local-node": "node scripts/local-node.ts",
-    "wallets": "node --env-file-if-exists=.env scripts/wallet-cli.ts"
+    "wallets": "node --env-file-if-exists=.env scripts/wallet-cli.ts",
+    "verify-live": "node --env-file-if-exists=.env scripts/verify-live.ts"
   },
   "dependencies": {
     "@zama-fhe/sdk": "3.10.0"
