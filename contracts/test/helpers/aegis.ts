@@ -27,11 +27,12 @@ export function encryptEnrolment(size, flags, contractAddress, userAddress) {
 export async function setup(coverage, options = {}) {
   const count = coverage[0].length;
   const { limit = 12_300n * UNIT, sizes = coverage.map(() => 1), group = 2,
-    sweepDelay = 60, cancelDelay = 86_400, closeIn = 3600, withRoster = true, money = 100_000_000n * UNIT } = options;
+    sweepDelay = 60, cancelDelay = 86_400, closeIn = 3600, withRoster = true, money = 100_000_000n * UNIT,
+    tokenName = 'MockCUSD' } = options;
   const [registrar, auditor, treasury, outsider, ...signers] = await ethers.getSigners();
   const agencies = signers.slice(0, count);
   const families = signers.slice(count, count + coverage.length);
-  const token = await ethers.deployContract('MockCUSD', [], gas);
+  const token = await ethers.deployContract(tokenName, [], gas);
   const tk = await token.getAddress();
   const closesAt = (await ethers.provider.getBlock('latest')).timestamp + closeIn;
   const aegis = await ethers.deployContract('Aegis', [tk, registrar.address, auditor.address,

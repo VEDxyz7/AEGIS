@@ -4,6 +4,7 @@ pragma solidity ^0.8.27;
 import {FHE, ebool, euint8, euint64, externalEbool, externalEuint8, externalEuint64} from "@fhevm/solidity/lib/FHE.sol";
 import {ZamaMultiChainConfig} from "@fhevm/solidity/config/ZamaConfig.sol";
 import {IERC7984} from "@openzeppelin/confidential-contracts/interfaces/IERC7984.sol";
+import {ReentrancyGuard} from "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
 
 /// @title AEGIS: one hidden limit per household, several funders
 /// @notice Prototype, unaudited. One deployment = one programme (one expense, one period).
@@ -12,7 +13,7 @@ import {IERC7984} from "@openzeppelin/confidential-contracts/interfaces/IERC7984
 /// @dev Privacy rule: every enrolled household goes through every round with the same calls.
 ///      Households an agency does not cover receive an encrypted zero, so wallets and timing
 ///      do not show who was paid. Network configuration is selected by chain ID.
-contract Aegis is ZamaMultiChainConfig {
+contract Aegis is ZamaMultiChainConfig, ReentrancyGuard {
     enum Status { None, AwaitingProof, Active, Done, Settled, Cancelled }
 
     struct Round {
@@ -139,7 +140,7 @@ contract Aegis is ZamaMultiChainConfig {
     // --- 2. Fund: the contract collects exactly rate x covered people, or nothing ---
 
     /// @dev The agency first makes this contract a token operator. One funded round per programme.
-    function fund(externalEuint64 offer, bytes calldata proof) external {
+    function fund(externalEuint64 offer, bytes calldata proof) external nonReentrant {
         uint256 a = _agency(msg.sender);
         Round storage r = rounds[a];
         if (!locked || block.timestamp >= closesAt || r.status != Status.None) revert WrongStage();
@@ -179,7 +180,7 @@ contract Aegis is ZamaMultiChainConfig {
     }
 
     /// @notice Recover an unresolved deposit after the public grace period, regardless of its amount.
-    function cancelUnconfirmed(uint256 a) external {
+    function cancelUnconfirmed(uint256 a) external nonReentrant {
         Round storage r = rounds[a];
         if (r.status != Status.AwaitingProof || block.timestamp < uint256(closesAt) + cancelDelay) revert WrongStage();
         r.status = Status.Cancelled;
@@ -194,7 +195,7 @@ contract Aegis is ZamaMultiChainConfig {
 
     // --- 3. Pay: same steps for every household, covered or not ---
 
-    function process(uint256 a, uint32 expectedNext, uint256 count) external {
+    function process(uint256 a, uint32 expectedNext, uint256 count) external nonReentrant {
         Round storage r = rounds[a];
         if (r.status != Status.Active || r.next != expectedNext) revert WrongStage();
         if (confirmedRounds[nextRoundIndex] != a) revert WrongStage();
@@ -244,7 +245,7 @@ contract Aegis is ZamaMultiChainConfig {
 
     /// @notice Refunds only if at least minGroup households were paid in full and at least minGroup
     ///         were reduced. Otherwise the transfer is an encrypted zero and the auditor reports instead.
-    function settle(uint256 a) external {
+    function settle(uint256 a) external nonReentrant {
         Round storage r = rounds[a];
         if (block.timestamp < closesAt || r.status != Status.Done || !_allProcessed()) revert WrongStage();
         ebool safe = FHE.and(FHE.ge(r.full, minGroup), FHE.ge(r.reduced, minGroup));
@@ -257,7 +258,7 @@ contract Aegis is ZamaMultiChainConfig {
     }
 
     /// @notice Money held back at settlement goes to the shared relief treasury in one pooled transfer.
-    function sweep() external {
+    function sweep() external nonReentrant {
         if (block.timestamp < uint256(closesAt) + sweepDelay || swept) revert WrongStage();
         euint64 pool = FHE.asEuint64(0);
         for (uint256 a; a < agencies.length; a++) {
