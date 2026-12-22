@@ -1,6 +1,6 @@
 import { setTimeout as wait } from 'node:timers/promises';
 import { parseArgs } from 'node:util';
-import { DEFAULT_BATCH, runKeeper } from './keeper.ts';
+import { DEFAULT_BATCH, GAS_LIMIT, runKeeper } from './keeper.ts';
 import { checkNetwork } from './networks.ts';
 import { DENOMINATION, main, small } from './programmes.ts';
 import { deploy, enrol, fullProgramme, fund, meter, prepare, settle, sweep } from './run-programme.ts';
@@ -17,23 +17,24 @@ async function cli() {
     network: { type: 'string', default: 'local' }, programme: { type: 'string', default: 'main' },
     'confirm-testnet': { type: 'boolean', default: false }, address: { type: 'string' }, agency: { type: 'string' },
     'batch-size': { type: 'string' }, 'close-in': { type: 'string' }, 'sweep-delay': { type: 'string' },
+    'cancel-delay': { type: 'string' },
     'batch-pause-ms': { type: 'string' },
   } });
   if (command === 'check-network') {
     console.log(JSON.stringify(await checkNetwork(), null, 2));
     return;
   }
-  if (!['deploy', 'enrol', 'prepare', 'fund', 'keeper', 'settle', 'sweep', 'full'].includes(command)) {
-    throw new OperatorError('Commands: check-network, deploy, enrol, prepare, fund, keeper, settle, sweep, full');
+  if (!['deploy', 'enrol', 'prepare', 'fund', 'cancel', 'keeper', 'settle', 'sweep', 'full'].includes(command)) {
+    throw new OperatorError('Commands: check-network, deploy, enrol, prepare, fund, cancel, keeper, settle, sweep, full');
   }
   const demo = values.programme === 'small' ? small : main;
   if (!['main', 'small'].includes(values.programme)) throw new OperatorError('Unknown demo programme');
-  const onlyKeeper = ['keeper', 'sweep', 'settle'].includes(command);
+  const onlyKeeper = ['keeper', 'sweep', 'settle', 'cancel'].includes(command);
   const ctx = await runtime(values.network, values['confirm-testnet'], demo, onlyKeeper ? 'keeper' : 'full');
   try {
     console.log(`Demo timing. ${DENOMINATION}.`);
     const options = { closeIn: integer(values['close-in'], 3600, 1), sweepDelay: integer(values['sweep-delay'], 120, 0),
-      batchSize: integer(values['batch-size'], DEFAULT_BATCH, 1) };
+      cancelDelay: integer(values['cancel-delay'], 120, 1), batchSize: integer(values['batch-size'], DEFAULT_BATCH, 1) };
     const gas = meter();
     const showAddress = address => { console.log('Programme address', address); };
     let amounts = gas.gasByStage;
@@ -48,6 +49,7 @@ async function cli() {
         case 'enrol': await enrol(ctx, aegis, demo, gas.record); break;
         case 'prepare': await prepare(ctx, aegis, agency, gas.record); break;
         case 'fund': await fund(ctx, aegis, demo, agency, gas.record); break;
+        case 'cancel': gas.record('cancel', await (await aegis.cancelUnconfirmed(agency, { gasLimit: GAS_LIMIT })).wait()); break;
         case 'keeper': await runKeeper(aegis, agency, options.batchSize, async receipt => {
           gas.record('process', receipt);
           await wait(integer(values['batch-pause-ms'], 0, 0));

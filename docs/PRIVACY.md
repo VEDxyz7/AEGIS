@@ -21,6 +21,8 @@ Member, agency, registrar, auditor and treasury addresses are distinct within th
 
 The funding yes/no is the sole approved public decryption. Only after `FHE.checkSignatures` verifies the result for the current funding handle may the clear result drive the round state or its funding event. It activates fully funded rounds and allows an underfunded agency to retry. Deposit amounts, offers, other values used to compute the result and family records retain their access restrictions. Document the purpose and intended audience for each new grant and test denials, including denial of the underlying values when publishing a result.
 
+Cancellation uses the same confidential token transfer for an actual deposit and for zero. Its event contains only the agency index. The agency can read its own returned deposit through the token, with the usual denial rules for family data.
+
 ## Refund status
 
 The first agency to pay normally has zero reduced families and zero unused funding, so no refund is released. A positive unused balance can also be held for privacy. Use the same neutral [agency message](PRODUCT.md#refund-status) for both outcomes. The agency and public views must avoid distinguishing the cause through text, error state or status. The auditor can confirm the aggregate outcome privately.

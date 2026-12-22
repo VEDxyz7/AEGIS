@@ -27,7 +27,7 @@ export function encryptEnrolment(size, flags, contractAddress, userAddress) {
 export async function setup(coverage, options = {}) {
   const count = coverage[0].length;
   const { limit = 12_300n * UNIT, sizes = coverage.map(() => 1), group = 2,
-    sweepDelay = 60, closeIn = 3600, withRoster = true, money = 100_000_000n * UNIT } = options;
+    sweepDelay = 60, cancelDelay = 86_400, closeIn = 3600, withRoster = true, money = 100_000_000n * UNIT } = options;
   const [registrar, auditor, treasury, outsider, ...signers] = await ethers.getSigners();
   const agencies = signers.slice(0, count);
   const families = signers.slice(count, count + coverage.length);
@@ -35,7 +35,7 @@ export async function setup(coverage, options = {}) {
   const tk = await token.getAddress();
   const closesAt = (await ethers.provider.getBlock('latest')).timestamp + closeIn;
   const aegis = await ethers.deployContract('Aegis', [tk, registrar.address, auditor.address,
-    treasury.address, limit, group, closesAt, agencies.map(a => a.address), sweepDelay], gas);
+    treasury.address, limit, group, closesAt, agencies.map(a => a.address), sweepDelay, cancelDelay], gas);
   const at = await aegis.getAddress();
   if (withRoster) {
     for (const [i, family] of families.entries()) {
@@ -50,15 +50,23 @@ export async function setup(coverage, options = {}) {
     }
   }
   return { aegis, token, registrar, auditor, treasury, outsider, agencies, families,
-    at, tk, limit, sizes, closesAt, sweepDelay };
+    at, tk, limit, sizes, closesAt, sweepDelay, cancelDelay };
 }
 
-export async function fund(c, id, value) {
+export async function submitFunding(c, id, value) {
   const agency = c.agencies[id];
   const e = await encryptOffer(value, c.at, agency.address);
   await (await c.aegis.connect(agency).fund(e.externalEuint64, e.inputProof, gas)).wait();
+}
+
+export async function getFundingProof(c, id) {
   const { funded } = await c.aegis.roundOf(id);
-  const { clearValue, checkSignaturesArgs } = await helpers.decryptPublicBoolWithSignatures({ ebool: funded });
+  return helpers.decryptPublicBoolWithSignatures({ ebool: funded });
+}
+
+export async function fund(c, id, value) {
+  await submitFunding(c, id, value);
+  const { clearValue, checkSignaturesArgs } = await getFundingProof(c, id);
   await (await c.aegis.confirmFunding(id, clearValue, checkSignaturesArgs.decryptionProof, gas)).wait();
   assert.equal(clearValue, true);
 }

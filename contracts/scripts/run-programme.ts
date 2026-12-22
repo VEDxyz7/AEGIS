@@ -17,7 +17,7 @@ export function meter() {
   };
 }
 
-export async function deploy(ctx, demo: Demo, { closeIn, sweepDelay }, record) {
+export async function deploy(ctx, demo: Demo, { closeIn, sweepDelay, cancelDelay = 120 }, record) {
   let asset: string = protocol.cUSDCMock;
   if (ctx.local) {
     const token = await (await getFactory('MockCUSD', ctx.deployer)).deploy(gas);
@@ -28,7 +28,7 @@ export async function deploy(ctx, demo: Demo, { closeIn, sweepDelay }, record) {
   const agencies = await Promise.all(ctx.agencies.map(signer => signer.getAddress()));
   const aegis = await (await getFactory('Aegis', ctx.deployer)).deploy(asset,
     await ctx.registrar.getAddress(), ctx.auditorAddress, ctx.treasuryAddress,
-    demo.limit, demo.minGroup, now + closeIn, agencies, sweepDelay, gas);
+    demo.limit, demo.minGroup, now + closeIn, agencies, sweepDelay, cancelDelay, gas);
   record('deploy', await aegis.deploymentTransaction().wait());
   return aegis.connect(ctx.keeper);
 }
@@ -99,7 +99,7 @@ export async function fund(ctx, aegis, demo: Demo, agency: number, record) {
 export async function settle(aegis, agency: number, record) {
   const info = await aegis.roundOf(agency);
   if (info.status === 3n) record('settle', await (await aegis.settle(agency, gas)).wait());
-  else if (![0n, 4n].includes(info.status)) throw new OperatorError('Processing is incomplete');
+  else if (![0n, 4n, 5n].includes(info.status)) throw new OperatorError('Processing is incomplete');
 }
 
 export async function sweep(aegis, record) {

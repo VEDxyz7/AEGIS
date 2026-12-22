@@ -133,7 +133,7 @@ describe('AEGIS per person', function () {
     const c = await setup([[true, true, true]], { withRoster: false });
     const agency = c.agencies.map(a => a.address);
     const cfg = [c.tk, c.registrar.address, c.auditor.address, c.treasury.address, cap, 2,
-      c.closesAt, agency, c.sweepDelay];
+      c.closesAt, agency, c.sweepDelay, c.cancelDelay];
     for (const [index, address] of [[1, ethers.ZeroAddress], [0, c.outsider.address], [2, agency[0]],
       [3, c.auditor.address], [3, agency[1]]]) {
       const wrong = cfg.slice();

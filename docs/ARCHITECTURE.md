@@ -10,6 +10,7 @@ The constructor fixes the token, distinct programme roles, per-person cap, `minG
 | --- | --- |
 | Roster | Registrar calls `enrol(wallet, size, coverage, proof)` before `lock()`. Enrolment sets the encrypted household limit and zero initial total. Lock grants each agency access to its own encrypted covered-people aggregate. |
 | Funding | An agency sets AEGIS as token operator and calls `fund(offer, proof)`. It requests the capped rate × covered people, records the token's returned amount and enters `AwaitingProof`. A verified yes enters `Active`. A verified no returns to `None` for retry within the funding window. All-or-zero funding depends on the token. |
+| Recovery | From `closesAt + cancelDelay`, anyone can call `cancelUnconfirmed(agency)` on an awaiting round. It enters `Cancelled` before the token call and returns the recorded deposit. A cancelled round rejects proofs and is excluded from sweep. |
 | Processing | Anyone can call `process(agency, expectedNext, count)` in `Active`. Each household gets one token transfer per round. The reported transfer updates the encrypted household total, round balance and counters. The last batch enters `Done` and grants aggregate access to the auditor. Rounds can interleave. |
 | Settlement | Anyone can call `settle(agency)` after closing once no round is active or awaiting proof. A `Done` round selects its refund in ciphertext using the two household thresholds and enters `Settled`. `sweep()` sends a pooled transfer to the treasury once the delay has elapsed and all started rounds are settled. |
 | Reads | `householdCount`, `householdSizeOf`, `limitOf`, `receivedOf`, `coverageOf` and `roundOf` expose public state and ciphertext handles. Zama permissions control decryption. |
@@ -24,7 +25,7 @@ The public roster ceiling is 100,000 households. The constructor requires `cap <
 
 ## Sweep delay
 
-Make the sweep delay a publicly readable immutable constructor setting. Use 30 days by default in production deployment configuration and minutes in the demo. Sweep only once the delay after closing has elapsed and all started rounds are settled.
+The sweep and unconfirmed-funding delays are public immutable constructor settings. The production configuration uses 30 days for sweep and one day for cancellation. The demo uses two minutes for each. Sweep requires each started round to be settled or cancelled.
 
 ## Versions and network checks
 

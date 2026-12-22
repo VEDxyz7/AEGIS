@@ -13,7 +13,7 @@ import {IERC7984} from "@openzeppelin/confidential-contracts/interfaces/IERC7984
 ///      Households an agency does not cover receive an encrypted zero, so wallets and timing
 ///      do not show who was paid. Network configuration is selected by chain ID.
 contract Aegis is ZamaMultiChainConfig {
-    enum Status { None, AwaitingProof, Active, Done, Settled }
+    enum Status { None, AwaitingProof, Active, Done, Settled, Cancelled }
 
     struct Round {
         Status status;
@@ -34,6 +34,7 @@ contract Aegis is ZamaMultiChainConfig {
     uint64 public immutable minGroup;
     uint64 public immutable closesAt;
     uint64 public immutable sweepDelay;
+    uint64 public immutable cancelDelay;
     uint8 public constant MAX_SIZE = 10;
     uint32 public constant MAX_HOUSEHOLDS = 100_000;
 
@@ -55,6 +56,7 @@ contract Aegis is ZamaMultiChainConfig {
     event FundingSubmitted(uint256 agency);
     event RoundStarted(uint256 agency);
     event FundingRejected(uint256 agency);
+    event RoundCancelled(uint256 agency);
     event Processed(uint256 agency, uint256 household);
     event Settled(uint256 agency);
     event Swept();
@@ -64,7 +66,7 @@ contract Aegis is ZamaMultiChainConfig {
     error BadInput();
 
     constructor(IERC7984 token_, address registrar_, address auditor_, address treasury_,
-        uint64 cap_, uint64 minGroup_, uint64 closesAt_, address[] memory agencies_, uint64 sweepDelay_) {
+        uint64 cap_, uint64 minGroup_, uint64 closesAt_, address[] memory agencies_, uint64 sweepDelay_, uint64 cancelDelay_) {
         if (cap_ == 0 || minGroup_ < 2 || closesAt_ <= block.timestamp || agencies_.length < 2) revert BadInput();
         if (address(token_).code.length == 0 || registrar_ == auditor_ || registrar_ == treasury_ || auditor_ == treasury_) {
             revert BadInput();
@@ -77,6 +79,7 @@ contract Aegis is ZamaMultiChainConfig {
         (token, registrar, auditor, treasury) = (token_, registrar_, auditor_, treasury_);
         (cap, minGroup, closesAt) = (cap_, minGroup_, closesAt_);
         sweepDelay = sweepDelay_;
+        cancelDelay = cancelDelay_;
         for (uint256 a; a < agencies_.length; a++) {
             if (_restrictedWallet(agencies_[a])) revert BadInput();
             agencies.push(agencies_[a]);
@@ -172,6 +175,20 @@ contract Aegis is ZamaMultiChainConfig {
         emit RoundStarted(a);
     }
 
+    /// @notice Recover an unresolved deposit after the public grace period, regardless of its amount.
+    function cancelUnconfirmed(uint256 a) external {
+        Round storage r = rounds[a];
+        if (r.status != Status.AwaitingProof || block.timestamp < uint256(closesAt) + cancelDelay) revert WrongStage();
+        r.status = Status.Cancelled;
+        euint64 collected = r.left;
+        r.left = euint64.wrap(bytes32(0));
+        FHE.allowTransient(collected, address(token));
+        euint64 sent = token.confidentialTransfer(agencies[a], collected);
+        r.left = FHE.sub(collected, sent);
+        FHE.allowThis(r.left);
+        emit RoundCancelled(a);
+    }
+
     // --- 3. Pay: same steps for every household, covered or not ---
 
     function process(uint256 a, uint32 expectedNext, uint256 count) external {
@@ -239,7 +256,7 @@ contract Aegis is ZamaMultiChainConfig {
         if (block.timestamp < uint256(closesAt) + sweepDelay || swept) revert WrongStage();
         euint64 pool = FHE.asEuint64(0);
         for (uint256 a; a < agencies.length; a++) {
-            if (rounds[a].status == Status.None) continue;
+            if (rounds[a].status == Status.None || rounds[a].status == Status.Cancelled) continue;
             if (rounds[a].status != Status.Settled) revert WrongStage();
             pool = FHE.add(pool, rounds[a].left);
         }

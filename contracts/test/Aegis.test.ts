@@ -25,7 +25,7 @@ async function setup(coverage, { minGroup = 3, money = [1e6, 1e6] } = {}) {
   const token = await (await ethers.getContractFactory("MockCUSD")).deploy(gas);
   const now = (await ethers.provider.getBlock("latest")).timestamp;
   const aegis = await (await ethers.getContractFactory("Aegis")).deploy(await token.getAddress(), registrar.address, auditor.address,
-    treasury.address, CAP, minGroup, now + 30 * DAY, [A.address, B.address], 30 * DAY, gas);
+    treasury.address, CAP, minGroup, now + 30 * DAY, [A.address, B.address], 30 * DAY, DAY, gas);
   const at = await aegis.getAddress(), tk = await token.getAddress();
   for (let i = 0; i < coverage.length; i++) {
     const e = await encryptCoverage(coverage[i], at, registrar.address);
