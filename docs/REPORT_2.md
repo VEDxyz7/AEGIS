@@ -1,6 +1,6 @@
 # AEGIS follow-up review
 
-22 December 2026. This review used the local Zama cleartext host and read-only BSC RPC. The web app remains a specification.
+22 December 2026. This review used the local Zama cleartext host and read-only BSC RPC. This is the historical pre-web review. See [REPORT_3](REPORT_3.md) for current verification and the [recalibrated simulation](RESULTS.md) for current results.
 
 ## Simulation
 

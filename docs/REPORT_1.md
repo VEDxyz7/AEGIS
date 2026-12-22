@@ -102,16 +102,16 @@ Applied each fault on its own in a temporary working copy. Each modified contrac
 | --- | --- | --- |
 | High | Fixed | Overlapping programme or family addresses could combine conflicting decryption roles. Deployment and enrolment now reject those collisions. Independent control across different addresses still depends on the registrar. |
 | Low | Fixed | Families could not decrypt their initial zero total before processing. The owner now gets that grant at enrolment and the test verifies the other roles are denied. |
-| Medium | Open | Any unconfirmed funding proof or unfinished active round blocks settlement and sweeping. Anyone can submit a valid proof or process a batch. A relayer outage has no contract recovery timeout. |
-| Medium | Open | Permissionless ordering allows concurrent agencies' spending allocation and refund eligibility to depend on when their batches land. The shared cap remains enforced. The demo uses sequential rounds. |
+| Medium | Mitigated | An awaiting proof can be cancelled after its grace period. An unfinished active round still blocks settlement and sweep. Anyone can submit a valid proof or process a batch. |
+| Medium | Mitigated | Processing obeys the funding confirmation queue. Agencies still need to agree when to fund and confirm, since a late confirmation can change spending allocation and refund eligibility. |
 | Medium | Reentrancy fixed. Token behaviour open. | The 23 December follow-up added OpenZeppelin `ReentrancyGuard` to all five token-writing entry points and checked each with a callback probe. AEGIS still relies on exact-or-zero funding and correct sent amounts. The official token's behaviour under pause or upgrade remains a live-run consideration. [OpenZeppelin token API](https://docs.openzeppelin.com/confidential-contracts/api/token) |
 | Medium | Open | Covered people, funding outcomes and refunds can combine with independent knowledge of eligibility, household sizes or other payments. An agency knows its rate and coverage aggregate and can infer total spending after a released refund. Identical per-family activity and the two cohort thresholds reduce inference. Public wallets, timing and status remain visible. |
-| High advisory | Open, runtime dependency | `npm audit --omit=dev` reports `zod@3.25.76` through Viem's `abitype` dependency. The Zama SDK's own Zod resolves to `4.6.7`. Reachability of the affected validator through the CLI is unverified. The CLI has no public request handler. Review it before reusing the dependency in a service or web app. [Zod advisory](https://github.com/advisories/GHSA-mrhx-c7xc-m3w5) |
+| High advisory | Fixed for runtime | The scoped Viem `abitype` override uses the patched `zod@4.6.7`. The production-only audit reports zero findings. [Dependency review](MIGRATION.md#zod-advisory) |
 | High and moderate advisories | Open, development graph | The full audit reported 14 high and three moderate affected packages. Sixteen counts dropped from the production-only audit, mostly in the Hardhat toolchain and glob processing. These counts include packages affected transitively. Keep builds and tests on trusted inputs. The simulation audit found zero. No forced upgrades were applied. [Glob advisory](https://github.com/advisories/GHSA-qxr8-q827-836c) · [Minimatch advisory](https://github.com/advisories/GHSA-g3hv-75wg-m249) |
 
 ## BSC run estimate
 
-The read-only RPC check returned chain 97, code at all configured host and token addresses, six decimals for both tokens, the expected wrapper underlying and 0.1 gwei. Including enrolment and a 6M-gas provisioning allowance per programme, the budget is approximately **0.03477 tBNB main**, **0.00450 tBNB small** and **0.03928 tBNB combined**. Budget about **0.048 tBNB** with headroom at that price. [Measurements and assumptions](TESTNET_RUNBOOK.md#gas-estimate)
+Current wrapper checks, both rehearsal measurements and the estimate are in the [operator runbook](TESTNET_RUNBOOK.md#gas-estimate).
 
 ## Implementation decisions
 

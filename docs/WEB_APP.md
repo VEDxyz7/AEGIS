@@ -91,4 +91,35 @@ Keep decrypted fields, enrolment forms and permit material in memory for the cur
 | 2:05–2:40 | Show a completed agency settlement and the neutral message for the first agency. Switch to the four-family programme and show the public treasury sweep marker with the shortened demo timer label. |
 | 2:40–3:00 | Show the three policies and 256-seed sensitivity. Explain that the WFP overlap total was an input and that the payment-rule checks ran locally. |
 
-Use confirmed snapshots or edit across waiting periods, with the true network and status shown throughout. The workflow is a specification for later implementation.
+Use confirmed snapshots or edit across waiting periods, with the true network and status shown throughout. Run the walkthrough against the staged programme deployments and show the active network throughout.
+
+## Run locally
+
+Use Node 24. Install and build the contract package first, then install the web dependencies. Playwright uses installed Chrome and starts a loopback Hardhat node and Next.js. The browser uses development wallets with real local contract calls and Zama’s cleartext test client. The mock processes plaintext internally. Use synthetic inputs.
+
+```sh
+npm --prefix contracts ci
+npm --prefix contracts run build
+npm --prefix web ci
+npm --prefix web test
+npm --prefix web run build
+```
+
+For manual use, start the [local operator rehearsal](TESTNET_RUNBOOK.md#rehearse-on-the-local-cleartext-host), then set the values from its two public deployment records in `web/.env.local`. Use the fields in [the configuration template](../web/.env.example). Set the chain to 31337, the RPC to the loopback node and each programme’s address and saved deployment block. Run `npm --prefix web run dev` and connect the correct local development wallet. Start with a freshly deployed unlocked programme to exercise enrolment and funding.
+
+## Configure BSC testnet
+
+Use chain 97 and the two deployment journal addresses and start blocks. Configure `NEXT_PUBLIC_LOG_RPC_URL` separately from the transaction and state RPC. PublicNode is the default log endpoint. Static event files are loaded first, validated against the programme’s chain, address and start block, and extended with log queries spanning at most 10,000 blocks. The operator’s [export commands](TESTNET_RUNBOOK.md#operator-checklist) write the files to `web/public/events/`. Restart or rebuild the site after changing public settings.
+
+Private actions require a connected wallet. The app requests one contract scope for an agency aggregate or refund, and only AEGIS plus the token when reading family receipts. The pinned SDK and local permit format accept a minimum signed expiry of one day. The app keeps permit material in memory and closes the SDK after each action. Revealed values clear after five minutes and immediately when the wallet, chain, programme or view changes. The browser flow has been rehearsed on the local host. Chain 97 wallet prompts, relayer proof compatibility and decryption remain to be verified by the operator.
+
+## Review screenshots
+
+| Screen | Desktop | Mobile |
+| --- | --- | --- |
+| Public | [1440 px](screenshots/public-desktop.png) | [390 px](screenshots/public-mobile.png) |
+| Registrar | [1440 px](screenshots/registrar-desktop.png) | [390 px](screenshots/registrar-mobile.png) |
+| Agency | [1440 px](screenshots/agency-desktop.png) | [390 px](screenshots/agency-mobile.png) |
+| Family | [1440 px](screenshots/family-desktop.png) | [390 px](screenshots/family-mobile.png) |
+
+The screenshots show the local rehearsal. Private amounts were kept visible only during the wallet test and were hidden before capture.

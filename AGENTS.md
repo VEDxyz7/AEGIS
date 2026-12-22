@@ -48,7 +48,7 @@ AEGIS lets aid agencies share one confidential limit per family. A later payment
 | Working contract tests | `cd contracts && npm test` |
 | Offline simulation tests and outputs | `cd simulation && npm test && npm run simulate` |
 | Local programme and read-only BSC check | [TESTNET_RUNBOOK](docs/TESTNET_RUNBOOK.md) |
-| Web dev and build | TBD |
+| Web dev, build and browser tests | `cd web && npm run dev`, `npm run build` or `npm test`. See [web setup](docs/WEB_APP.md#run-locally). |
 
 ## Definition of done
 

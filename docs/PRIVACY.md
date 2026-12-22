@@ -39,7 +39,7 @@ Treat agencies, other families and chain observers as potential snoops. Expect i
 | Agency picks targets or pads coverage to isolate someone | The tests reject unauthorised or late enrolment. Funding applies one capped rate to the round. |
 | Competing rounds exceed a family limit | Twenty seeded confirmation orders check three-agency transfers against a plain integer model. Out-of-order batches are rejected and an awaiting proof leaves confirmed rounds free to process. The 50-family fixture compares each [simulated payment](DATA.md#contract-parity) with the actual local token receipt. |
 | Small or lopsided refund leaks a payment, or settlement repeats | Local checks cover both refund outcomes, zero-size exclusion, indistinguishable neutral settlement, repeated calls and the pooled treasury transfer. |
-| Browser shares decrypted data across sessions | The web app is pending. Verify account switching, disconnect and reload, and inspect storage and telemetry for plaintext during web implementation. |
+| Browser shares decrypted data across sessions | The local browser suite checks signed contract scopes, account switching, reload, storage, URL and console output. The app uses in-memory permits and discards them after each action. The BSC wallet and relayer path still needs verification. [Session privacy](WEB_APP.md#session-privacy) |
 
 ## Known limits
 

@@ -1,6 +1,6 @@
 # Architecture
 
-One deployment represents one programme, expense and period. The working components are the [AEGIS contract](../contracts/contracts/Aegis.sol), an ERC-7984 token, Zama encryption and decryption, the [keeper](../contracts/scripts/keeper.ts) and an [offline simulator](../simulation/). The [web screens](PRODUCT.md#users-and-workflow) are planned. Local tests use the unrestricted mint in `MockCUSD`. The working contracts use `ZamaMultiChainConfig`.
+One deployment represents one programme, expense and period. The working components are the [AEGIS contract](../contracts/contracts/Aegis.sol), an ERC-7984 token, Zama encryption and decryption, the [keeper](../contracts/scripts/keeper.ts) and an [offline simulator](../simulation/). The [four-screen web app](WEB_APP.md) reads programme state and uses the connected wallet for role actions. Local tests use the unrestricted mint in `MockCUSD`. The working contracts use `ZamaMultiChainConfig`.
 
 ## Contract lifecycle
 
@@ -34,4 +34,4 @@ The sweep and unconfirmed-funding delays are public immutable constructor settin
 
 ## Packages
 
-`contracts/` owns the Hardhat, CLI and keeper dependencies. `simulation/` runs offline as a separate package. A future web package will have independent dependencies. Both immutable [reference](../reference/) and [migration reference](../migration-reference/) remain available for baseline evidence.
+`contracts/` owns the Hardhat, CLI and keeper dependencies. `simulation/` runs offline as a separate package. `web/` owns its Next.js, browser SDK and development test dependencies. Both immutable [reference](../reference/) and [migration reference](../migration-reference/) remain available for baseline evidence.

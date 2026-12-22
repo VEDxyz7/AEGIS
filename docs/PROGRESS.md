@@ -1,9 +1,9 @@
 # Progress
 
-## Status on 22 December 2026
+## Status on 23 December 2026
 
-- Milestone (a) passed in Zama's local mock. The prototype is unaudited and has never run on BSC testnet.
-- All five implementation and readiness phases passed. The local contracts, synthetic simulation, two local rehearsals and read-only BSC check are verified. A web app and a BSC deployment remain pending.
+- Milestone (a) passed in Zama's local mock. The working contract has passed independent review as reported by the project lead. It has never run on BSC testnet.
+- The contracts, synthetic simulation, two local rehearsals, read-only BSC check and local web workflows are verified. The BSC deployment, public relayer verification and the end-to-end testnet web run remain pending.
 
 ## Milestone (a) results
 
@@ -21,7 +21,7 @@ Installed versions from `npm ls --depth=0` were `@fhevm/solidity@0.11.1`, `@fhev
 
 ## Next step
 
-Run `npm --prefix web test` after wiring the snapshot/log provider and short scoped permits. Fix the local browser fixture first, then complete desktop/mobile evidence and rebuild the review ZIP. The operator runs every `--confirm-testnet` command.
+Rebuild and verify `aegis-review.zip` from the tracked source and screenshot list. Then the operator begins [runbook step 1](TESTNET_RUNBOOK.md#operator-checklist) with `cd contracts && npm ci && npm run build && npm run wallets -- create --chain-id 97`.
 
 ## Launch preparation
 
@@ -32,6 +32,7 @@ Run `npm --prefix web test` after wiring the snapshot/log provider and short sco
 - 23 December, contract follow-up. Read all three official Zama skills and kept existing pins. The callback regression failed with `WrongStage` before the approved guard and then passed on all five entry points. `npm test` finished with 27 passing. Benchmark gas at 1/6/7/8 families was 1,740,413 / 9,189,509 / 10,679,330 / 12,169,152. HCU remained 2,381,130 / 14,286,780 / 16,667,910 / 19,049,040.
 - 23 December, operator follow-up. A durable nonce and hash per testnet provisioning step lets a restart reconcile already accepted transactions. Tests simulate a lost acknowledgement followed by two retries. The log endpoint has its own setting and reads inclusive chunks of up to 10,000 blocks. The exporter writes public-only records for the web app. Contract and operator tests finished with 29 passing, including both local rehearsals.
 - 23 December, operator checks repeated after the guard. Both local CLI rehearsals and event exports passed, with 54 authorised owner checks and 54 household sets of ACL denials. Small/main recorded gas was 45,761,938 / 346,283,633 and event exports contained 30 / 214 events. The read-only BSC wrapper returned six decimals and rate 1. The CLI releases the verifier SDK after clearing permits. [Checklist and estimate](TESTNET_RUNBOOK.md)
+- 23 December, web follow-up. The four-screen Next.js app loads public events before querying the separate log RPC. Playwright checked real local calls, the capped offer warning, authorised receipt amounts, agency denial, neutral refund wording, three exact permit scopes and session cleanup. Captured desktop and mobile screenshots with private values hidden. The high-level stable SDK stays on the BSC path. [Web setup](WEB_APP.md) · [Skill review](REPORT_3.md)
 
 ## Review progress
 
@@ -39,7 +40,7 @@ Run `npm --prefix web test` after wiring the snapshot/log provider and short sco
 - Part 2 passed all 23 local contract tests. Anyone can cancel a round still awaiting proof after the immutable grace period. The contract returns the actual deposit via one confidential transfer, publishes only the agency ID in its cancellation event, and lets other rounds settle and sweep. The demo uses 120 seconds and the production configuration uses one day. Confirmation and cancellation race after the deadline until one succeeds.
 - Part 3 replaces interleaving with an on-chain confirmation queue. The 20 seeded orders matched the plain calculation. The out-of-order test failed before the change. Both rehearsals retained the designed settlement outcomes and the killed keeper resumed across three confirmed rounds. Agencies still agree their intended order off-chain.
 - Part 4 scoped the patched `zod@4.6.7` override to `abitype`'s optional peer. CLI imports did not load the optional ABI schema. A direct schema smoke test and both suites passed. The production-only audit found zero. The development audit remains at 14 high and three moderate. [Dependency review](MIGRATION.md#zod-advisory)
-- Part 5 specifies four screens, in-session-only decryption, matched public progress markers and a three-minute demo. The web app remains unimplemented. [Web specification](WEB_APP.md)
+- Part 5 specified four screens, in-session-only decryption, matched public progress markers and a three-minute demo. The implementation and local evidence are in the launch follow-up. [Web specification](WEB_APP.md)
 - Part 6 reran both suites and local rehearsals. Results were `24 passing (21s)` and four simulation tests passing. All 13 defensive mutants failed their targeted tests. Six-family batches used 14,286,780 HCU and 9,187,114 gas. The refreshed estimate is 0.03937 tBNB combined at the read-only quote of 0.1 gwei. [Final checks](REPORT_2.md)
 - Part 7 created the ignored review ZIP. The inventory includes working packages, both reference snapshots and the simulation baseline needed to run offline. [Contents and verification](REVIEW_BUNDLE.md)
 
@@ -104,6 +105,7 @@ Both new regression tests failed before the fixes. The contract now rejects conf
 | 22 December 2026 | Use a public roster ceiling and cap bound to protect encrypted arithmetic. Include the expected public cursor in `process` so stale batches fail without reapplying payments. [Arithmetic and cursor](ARCHITECTURE.md#per-person-change) |
 | 22 December 2026 | Calibrate synthetic second offers to the WFP overlap figure and measure actual above-limit spending separately. Allocate budgets proportionally and count each earlier record once when a different organisation can see it. |
 | 22 December 2026 | Use main demo seed 7251 and a fixed four-family sweep fixture. Provision uniform agency test balances so visible wrapping does not disclose the funding amount. The read-only BSC price and the local receipt totals inform the runbook's estimate. |
+| 23 December 2026 | Use the same pinned 0.14.10 cleartext client as Hardhat on loopback only, after SDK 3.10.0 rejected the local mock signer. Keep the high-level SDK on BSC. Request the shortest one-day signed permits with explicit scope, release them after each action and clear displayed values after five minutes. [Skill review](REPORT_3.md#review-against-the-three-zama-skills) |
 | 22 December 2026 | Reject conflicting on-chain role addresses, let families decrypt their initial zero total and preserve the pinned versions after `npm audit`. Keep design-level recovery and inference limits open. |
 
 ## Reference discrepancies
@@ -119,7 +121,7 @@ Both new regression tests failed before the fixes. The contract now rejects conf
 ## Known rough edges
 
 - Baseline batches have little HCU headroom at nine families. Profile migrated costs before sizing the live keeper. Large batches are outside the first release's quality bar.
-- Mobile layout and decryption speed are untested. Wallet recovery is outside the demo scope. See [known privacy and programme limits](PRIVACY.md#known-limits).
+- The browser checks cover desktop and 390-pixel Chrome layouts. Real relayer latency and wallet-extension compatibility remain untested. Wallet recovery is outside the demo scope. See [known privacy and programme limits](PRIVACY.md#known-limits).
 
 ## Open questions
 
