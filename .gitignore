@@ -6,6 +6,7 @@ coverage/
 dist/
 /contracts/types/
 /aegis-review.zip
+/contracts/family-roster.json
 .env
 .env.*
 !.env.example

@@ -60,10 +60,11 @@ export async function runtime(target: string, confirm: boolean, demo: Demo, kind
     verifyingContractAddressInputVerification: '0x483b9de06e4e4c7d35ccf5837a1668487406d955',
     keyVerification: { chain: sepolia } } as const;
   const sdk = new ZamaSDK(createConfig({ chains: [chain], relayers: { 97: node() }, signer: keeper, telemetry: 'off' }));
-  const familyAddresses = JSON.parse(await readFile(env('AEGIS_FAMILY_ROSTER'), 'utf8')).map(getAddress);
-  if (familyAddresses.length !== demo.sizes.length || new Set(familyAddresses).size !== familyAddresses.length) {
-    throw new OperatorError('Roster requires one distinct public wallet address per family');
+  const roster = JSON.parse(await readFile(env('AEGIS_FAMILY_ROSTER'), 'utf8')).map(getAddress);
+  if (roster.length !== 50 || new Set(roster).size !== roster.length) {
+    throw new OperatorError('Roster requires 50 distinct public wallets. The small programme uses the first four.');
   }
+  const familyAddresses = roster.slice(0, demo.sizes.length);
   return { local, provider, keeper, familyAddresses, deployer: wallet('AEGIS_DEPLOYER_KEY'), registrar: wallet('AEGIS_REGISTRAR_KEY'),
     agencies: demo.rates.map((_, i) => wallet(`AEGIS_AGENCY_${i + 1}_KEY`)), auditorAddress: getAddress(env('AEGIS_AUDITOR_ADDRESS')),
     treasuryAddress: getAddress(env('AEGIS_TREASURY_ADDRESS')),
