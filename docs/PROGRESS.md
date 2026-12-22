@@ -21,7 +21,7 @@ Installed versions from `npm ls --depth=0` were `@fhevm/solidity@0.11.1`, `@fhev
 
 ## Next step
 
-Rebuild and verify `aegis-review.zip` from the tracked source and screenshot list. Then the operator begins [runbook step 1](TESTNET_RUNBOOK.md#operator-checklist) with `cd contracts && npm ci && npm run build && npm run wallets -- create --chain-id 97`.
+The operator begins [runbook step 1](TESTNET_RUNBOOK.md#operator-checklist) with `cd contracts && npm ci && npm run build && npm run wallets -- create --chain-id 97`. Complete the small run and verification before the main run. The subsequent milestone is the chain-97 web rehearsal.
 
 ## Launch preparation
 
@@ -32,7 +32,9 @@ Rebuild and verify `aegis-review.zip` from the tracked source and screenshot lis
 - 23 December, contract follow-up. Read all three official Zama skills and kept existing pins. The callback regression failed with `WrongStage` before the approved guard and then passed on all five entry points. `npm test` finished with 27 passing. Benchmark gas at 1/6/7/8 families was 1,740,413 / 9,189,509 / 10,679,330 / 12,169,152. HCU remained 2,381,130 / 14,286,780 / 16,667,910 / 19,049,040.
 - 23 December, operator follow-up. A durable nonce and hash per testnet provisioning step lets a restart reconcile already accepted transactions. Tests simulate a lost acknowledgement followed by two retries. The log endpoint has its own setting and reads inclusive chunks of up to 10,000 blocks. The exporter writes public-only records for the web app. Contract and operator tests finished with 29 passing, including both local rehearsals.
 - 23 December, operator checks repeated after the guard. Both local CLI rehearsals and event exports passed, with 54 authorised owner checks and 54 household sets of ACL denials. Small/main recorded gas was 45,761,938 / 346,283,633 and event exports contained 30 / 214 events. The read-only BSC wrapper returned six decimals and rate 1. The CLI releases the verifier SDK after clearing permits. [Checklist and estimate](TESTNET_RUNBOOK.md)
-- 23 December, web follow-up. The four-screen Next.js app loads public events before querying the separate log RPC. Playwright checked real local calls, the capped offer warning, authorised receipt amounts, agency denial, neutral refund wording, three exact permit scopes and session cleanup. Captured desktop and mobile screenshots with private values hidden. The high-level stable SDK stays on the BSC path. [Web setup](WEB_APP.md) · [Skill review](REPORT_3.md)
+- 23 December, web follow-up. The four-screen Next.js app loads public events before querying the separate log RPC. Playwright checked real local calls, the capped offer warning, authorised receipt amounts, agency denial, neutral refund wording, three exact permit scopes and session cleanup. The final run had two passing browser tests (46.5s), and the production build succeeded. Captured desktop and mobile screenshots with private values hidden. The high-level stable SDK stays on the BSC path. [Web setup](WEB_APP.md) · [Skill review](REPORT_3.md)
+
+The final review bundle includes the app and eight screenshots. See the [archive inventory](REVIEW_BUNDLE.md) and [current results and remaining gates](REPORT_3.md).
 
 ## Review progress
 

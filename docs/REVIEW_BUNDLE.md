@@ -1,6 +1,6 @@
 # Review bundle contents
 
-`aegis-review.zip` contains 57 files. It includes the working packages and both reference snapshots so reviewers can run the offline simulation and follow the documentation links. The archive excludes dependencies, Git metadata, build products and local environment files. The only environment template contains empty values. The ZIP passed its CRC check, a filename allow-list check, a secret-pattern scan and an offline simulation test after extraction.
+`aegis-review.zip` contains 98 tracked files, including contracts, the offline simulation, the Next.js app, both reference snapshots and eight screenshots. It excludes dependencies, Git metadata, build products, deployment journals, fixture exports and local environment files. Both environment templates contain empty values. The ZIP passed CRC, filename allow-list and secret-pattern checks. The offline simulation tests also passed after extraction.
 
 ```text
 .gitignore
@@ -8,21 +8,36 @@ AGENTS.md
 contracts/.env.example
 contracts/contracts/Aegis.sol
 contracts/contracts/MockCUSD.sol
+contracts/contracts/test/CallbackProbeToken.sol
 contracts/hardhat.config.ts
 contracts/package-lock.json
 contracts/package.json
 contracts/scripts/aegis.ts
+contracts/scripts/deployment-record.ts
+contracts/scripts/export-events.ts
 contracts/scripts/keeper.ts
 contracts/scripts/local-node.ts
+contracts/scripts/local-web-fixture.ts
+contracts/scripts/log-ranges.ts
 contracts/scripts/networks.ts
 contracts/scripts/programmes.ts
+contracts/scripts/provisioning.ts
 contracts/scripts/run-programme.ts
 contracts/scripts/runtime.ts
+contracts/scripts/sdk.ts
+contracts/scripts/verification.ts
+contracts/scripts/verify-live.ts
+contracts/scripts/wallet-cli.ts
+contracts/scripts/wallets.ts
 contracts/test/Aegis.test.ts
 contracts/test/Cancellation.test.ts
+contracts/test/OperatorResume.test.ts
 contracts/test/PerPerson.test.ts
 contracts/test/Readiness.test.ts
+contracts/test/Reentrancy.test.ts
 contracts/test/SimulationParity.test.ts
+contracts/test/Verification.test.ts
+contracts/test/Wallets.test.ts
 contracts/test/helpers/aegis.ts
 docs/ARCHITECTURE.md
 docs/DATA.md
@@ -33,10 +48,19 @@ docs/PRODUCT.md
 docs/PROGRESS.md
 docs/REPORT_1.md
 docs/REPORT_2.md
+docs/REPORT_3.md
 docs/RESULTS.md
 docs/REVIEW_BUNDLE.md
 docs/TESTNET_RUNBOOK.md
 docs/WEB_APP.md
+docs/screenshots/agency-desktop.png
+docs/screenshots/agency-mobile.png
+docs/screenshots/family-desktop.png
+docs/screenshots/family-mobile.png
+docs/screenshots/public-desktop.png
+docs/screenshots/public-mobile.png
+docs/screenshots/registrar-desktop.png
+docs/screenshots/registrar-mobile.png
 migration-reference/contracts/Aegis.sol
 migration-reference/contracts/MockCUSD.sol
 migration-reference/hardhat.config.ts
@@ -60,4 +84,21 @@ simulation/src/calibration.ts
 simulation/src/model.ts
 simulation/src/run.ts
 simulation/test/calibration.test.ts
+web/.env.example
+web/AGENTS.md
+web/app/OFL.txt
+web/app/chain.ts
+web/app/font.css
+web/app/layout.tsx
+web/app/local-cleartext.ts
+web/app/page.tsx
+web/app/workspace.css
+web/app/workspace.tsx
+web/next.config.ts
+web/package-lock.json
+web/package.json
+web/playwright.config.ts
+web/tests/start-local.mjs
+web/tests/workspace.spec.ts
+web/tsconfig.json
 ```
