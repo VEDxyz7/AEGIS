@@ -18,7 +18,9 @@ Production flow uses encrypted inputs bound to the contract and sender, verified
 
 ## Per-person change
 
-Enrol an encrypted household size with coverage. Compute the family limit as size × per-person limit. Cap the encrypted per-person rate at the per-person limit. Fund at capped rate × covered people, with coverage selected in ciphertext. A covered family is paid in full when the actual token transfer equals capped rate × household size. Settlement thresholds count families. See [decryption permissions](PRIVACY.md#access). Specify arithmetic bounds before implementation, re-measure HCU and choose a keeper batch size with headroom after migration.
+Enrolment clamps the encrypted `euint8` size to 10 and stores the family limit and covered people per agency. Zero-size families have zero covered people and are excluded from both refund groups. The capped rate × covered people determines funding and the household offer. The token's returned amount determines the full-payment count and updates the family total. A batch must name the current public cursor, which rejects stale or repeated work. See [decryption permissions](PRIVACY.md#access).
+
+The public roster ceiling is 100,000 households. The constructor requires `cap <= uint64.max / 100000 / 10 / agencyCount`, so the sum of the maximum deposits, any covered-people total and each family limit fit in encrypted `uint64`. The cursor fits in `uint32`. At six decimals, the demo cap is 12,300,000,000 base units per person and 123,000,000,000 for ten people. The remaining-room subtraction uses the invariant `received <= limit`. It holds because every request is at most the remaining room and the configured token reports at most the request. Local tests check this invariant across interleaved batches.
 
 ## Sweep delay
 

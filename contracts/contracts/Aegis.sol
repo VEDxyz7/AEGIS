@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.27;
 
-import {FHE, ebool, euint64, externalEbool, externalEuint64} from "@fhevm/solidity/lib/FHE.sol";
+import {FHE, ebool, euint8, euint64, externalEbool, externalEuint8, externalEuint64} from "@fhevm/solidity/lib/FHE.sol";
 import {ZamaMultiChainConfig} from "@fhevm/solidity/config/ZamaConfig.sol";
 import {IERC7984} from "@openzeppelin/confidential-contracts/interfaces/IERC7984.sol";
 
@@ -11,15 +11,15 @@ import {IERC7984} from "@openzeppelin/confidential-contracts/interfaces/IERC7984
 ///         multisig wallets, so no single person sets rules or enrols a household.
 /// @dev Privacy rule: every enrolled household goes through every round with the same calls.
 ///      Households an agency does not cover receive an encrypted zero, so wallets and timing
-///      do not show who was paid. For BSC testnet, use the BSC config in version 0.14 or later of the FHEVM Solidity library.
+///      do not show who was paid. Network configuration is selected by chain ID.
 contract Aegis is ZamaMultiChainConfig {
     enum Status { None, AwaitingProof, Active, Done, Settled }
 
     struct Round {
         Status status;
         uint32 next; // next household to process
-        euint64 rate; // what this agency offers each covered household
-        euint64 covered; // number of households it covers, readable by the agency
+        euint64 rate; // capped offer per person
+        euint64 covered; // number of covered people, readable by the agency
         euint64 left; // unspent money, readable by nobody until settlement
         euint64 full; // households paid the whole offer
         euint64 reduced; // households paid less, including zero
@@ -30,10 +30,12 @@ contract Aegis is ZamaMultiChainConfig {
     address public immutable registrar;
     address public immutable auditor;
     address public immutable treasury;
-    uint64 public immutable cap;
+    uint64 public immutable cap; // per-person limit in token base units
     uint64 public immutable minGroup;
     uint64 public immutable closesAt;
-    uint64 public constant SWEEP_DELAY = 30 days;
+    uint64 public immutable sweepDelay;
+    uint8 public constant MAX_SIZE = 10;
+    uint32 public constant MAX_HOUSEHOLDS = 100_000;
 
     address[] public agencies;
     mapping(address agency => uint256 indexPlusOne) public agencyId;
@@ -41,6 +43,9 @@ contract Aegis is ZamaMultiChainConfig {
     mapping(address wallet => bool) public enrolled;
     mapping(uint256 agency => Round) internal rounds;
     mapping(uint256 household => mapping(uint256 agency => ebool)) internal covers;
+    mapping(uint256 household => mapping(uint256 agency => euint64)) internal people;
+    mapping(uint256 household => euint8) internal sizes;
+    mapping(uint256 household => euint64) internal limits;
     mapping(uint256 household => euint64) internal received;
     bool public locked;
     bool public swept;
@@ -59,10 +64,13 @@ contract Aegis is ZamaMultiChainConfig {
     error BadInput();
 
     constructor(IERC7984 token_, address registrar_, address auditor_, address treasury_,
-        uint64 cap_, uint64 minGroup_, uint64 closesAt_, address[] memory agencies_) {
+        uint64 cap_, uint64 minGroup_, uint64 closesAt_, address[] memory agencies_, uint64 sweepDelay_) {
         if (cap_ == 0 || minGroup_ < 2 || closesAt_ <= block.timestamp || agencies_.length < 2) revert BadInput();
+        // Even the sum of every agency's maximum deposit must fit in an encrypted uint64.
+        if (cap_ > type(uint64).max / MAX_HOUSEHOLDS / MAX_SIZE / agencies_.length) revert BadInput();
         (token, registrar, auditor, treasury) = (token_, registrar_, auditor_, treasury_);
         (cap, minGroup, closesAt) = (cap_, minGroup_, closesAt_);
+        sweepDelay = sweepDelay_;
         for (uint256 a; a < agencies_.length; a++) {
             if (agencies_[a] == address(0) || agencyId[agencies_[a]] != 0) revert BadInput();
             agencies.push(agencies_[a]);
@@ -73,22 +81,36 @@ contract Aegis is ZamaMultiChainConfig {
     // --- 1. Enrol: the registrar applies each agency's published criteria ---
 
     /// @param coverage one encrypted yes/no per agency. No agency learns whom it covers.
-    function enrol(address wallet, externalEbool[] calldata coverage, bytes calldata proof) external {
+    function enrol(address wallet, externalEuint8 householdSize, externalEbool[] calldata coverage, bytes calldata proof) external {
         if (msg.sender != registrar) revert NotAllowed();
         if (locked) revert WrongStage();
         if (wallet == address(0) || enrolled[wallet] || coverage.length != agencies.length) revert BadInput();
         uint256 h = households.length;
+        if (h == MAX_HOUSEHOLDS) revert BadInput();
         households.push(wallet);
         enrolled[wallet] = true;
+        euint8 size = FHE.min(FHE.fromExternal(householdSize, proof), MAX_SIZE);
+        euint64 size64 = FHE.asEuint64(size);
+        euint64 limit = FHE.mul(size64, cap);
+        sizes[h] = size;
+        limits[h] = limit;
+        FHE.allowThis(size);
+        FHE.allow(size, wallet);
+        FHE.allowThis(limit);
+        FHE.allow(limit, wallet);
+        ebool nonempty = FHE.ne(size, uint8(0));
+        euint64 zero = FHE.asEuint64(0);
         received[h] = FHE.asEuint64(0);
         FHE.allowThis(received[h]);
         for (uint256 a; a < coverage.length; a++) {
-            ebool c = FHE.fromExternal(coverage[a], proof);
+            ebool c = FHE.and(FHE.fromExternal(coverage[a], proof), nonempty);
+            euint64 coveredPeople = FHE.select(c, size64, zero);
             covers[h][a] = c;
+            people[h][a] = coveredPeople;
             FHE.allowThis(c);
+            FHE.allowThis(coveredPeople);
             Round storage r = rounds[a];
-            euint64 one = FHE.asEuint64(c);
-            r.covered = h == 0 ? one : FHE.add(r.covered, one);
+            r.covered = h == 0 ? coveredPeople : FHE.add(r.covered, coveredPeople);
             FHE.allowThis(r.covered);
         }
         emit Enrolled(h, wallet);
@@ -102,7 +124,7 @@ contract Aegis is ZamaMultiChainConfig {
         emit Locked(households.length);
     }
 
-    // --- 2. Fund: the contract collects exactly offer x covered households, or nothing ---
+    // --- 2. Fund: the contract collects exactly rate x covered people, or nothing ---
 
     /// @dev The agency first makes this contract a token operator. One funded round per programme.
     function fund(externalEuint64 offer, bytes calldata proof) external {
@@ -145,24 +167,31 @@ contract Aegis is ZamaMultiChainConfig {
 
     // --- 3. Pay: same steps for every household, covered or not ---
 
-    function process(uint256 a, uint256 count) external {
+    function process(uint256 a, uint32 expectedNext, uint256 count) external {
         Round storage r = rounds[a];
-        if (r.status != Status.Active) revert WrongStage();
+        if (r.status != Status.Active || r.next != expectedNext) revert WrongStage();
+        if (count == 0) revert BadInput();
         uint256 h = r.next;
-        uint256 end = h + count > households.length ? households.length : h + count;
-        euint64 zero = FHE.asEuint64(0);
+        uint256 end = households.length;
+        if (count < end - h) end = h + count;
         euint64 left = r.left;
         euint64 full = r.full;
         euint64 reduced = r.reduced;
         for (; h < end; h++) {
-            ebool c = covers[h][a];
-            euint64 room = FHE.sub(FHE.asEuint64(cap), FHE.min(received[h], cap));
-            euint64 pay = FHE.min(FHE.select(c, r.rate, zero), room);
-            FHE.allowTransient(pay, address(token));
-            euint64 sent = token.confidentialTransfer(households[h], pay); // record what actually moved
+            euint64 offer = FHE.mul(people[h][a], r.rate);
+            euint64 sent;
+            {
+                euint64 limit = limits[h];
+                // ERC-7984 reports at most the requested amount. Each request is bounded by room.
+                euint64 room = FHE.sub(limit, received[h]);
+                euint64 pay = FHE.min(offer, room);
+                FHE.allowTransient(pay, address(token));
+                sent = token.confidentialTransfer(households[h], pay); // record what actually moved
+            }
             received[h] = FHE.add(received[h], sent);
             left = FHE.sub(left, sent);
-            ebool whole = FHE.eq(sent, r.rate);
+            ebool whole = FHE.eq(sent, offer);
+            ebool c = covers[h][a];
             full = FHE.add(full, FHE.asEuint64(FHE.and(c, whole)));
             reduced = FHE.add(reduced, FHE.asEuint64(FHE.and(c, FHE.not(whole))));
             FHE.allowThis(received[h]);
@@ -200,7 +229,7 @@ contract Aegis is ZamaMultiChainConfig {
 
     /// @notice Money held back at settlement goes to the shared relief treasury in one pooled transfer.
     function sweep() external {
-        if (block.timestamp < uint256(closesAt) + SWEEP_DELAY || swept) revert WrongStage();
+        if (block.timestamp < uint256(closesAt) + sweepDelay || swept) revert WrongStage();
         euint64 pool = FHE.asEuint64(0);
         for (uint256 a; a < agencies.length; a++) {
             if (rounds[a].status == Status.None) continue;
@@ -216,6 +245,8 @@ contract Aegis is ZamaMultiChainConfig {
     // --- Views return ciphertext handles only. Zama's access list decides who can decrypt them. ---
 
     function householdCount() external view returns (uint256) { return households.length; }
+    function householdSizeOf(uint256 h) external view returns (euint8) { return sizes[h]; }
+    function limitOf(uint256 h) external view returns (euint64) { return limits[h]; }
     function receivedOf(uint256 h) external view returns (euint64) { return received[h]; }
     function coverageOf(uint256 h, uint256 a) external view returns (ebool) { return covers[h][a]; }
     function roundOf(uint256 a) external view returns (Round memory) { return rounds[a]; }

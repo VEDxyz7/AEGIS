@@ -6,7 +6,8 @@ const helpers = fhevm.helpers;
 const gas = { gasLimit: 16_777_216 };
 const decrypt = (euint64, contractAddress, who) => helpers.decryptUint64({ euint64, contractAddress, userAddress: who.address });
 const encryptCoverage = (flags, contractAddress, userAddress) => fhevm.client.encryptValues({
-  values: flags.map(value => ({ type: "ebool", value })), contractAddress, userAddress,
+  values: [{ type: "euint8", value: 1n }, ...flags.map(value => ({ type: "ebool", value }))],
+  contractAddress, userAddress,
 });
 const encryptOffer = (value, contractAddress, userAddress) => helpers.encryptUint64({ value, contractAddress, userAddress });
 const fundingProof = async (c, id) => helpers.decryptPublicBoolWithSignatures({ ebool: (await c.aegis.roundOf(id)).funded });
@@ -24,11 +25,11 @@ async function setup(coverage, { minGroup = 3, money = [1e6, 1e6] } = {}) {
   const token = await (await ethers.getContractFactory("MockCUSD")).deploy(gas);
   const now = (await ethers.provider.getBlock("latest")).timestamp;
   const aegis = await (await ethers.getContractFactory("Aegis")).deploy(await token.getAddress(), registrar.address, auditor.address,
-    treasury.address, CAP, minGroup, now + 30 * DAY, [A.address, B.address], gas);
+    treasury.address, CAP, minGroup, now + 30 * DAY, [A.address, B.address], 30 * DAY, gas);
   const at = await aegis.getAddress(), tk = await token.getAddress();
   for (let i = 0; i < coverage.length; i++) {
     const e = await encryptCoverage(coverage[i], at, registrar.address);
-    await (await aegis.connect(registrar).enrol(fam[i].address, e.encryptedValues, e.inputProof, gas)).wait();
+    await (await aegis.connect(registrar).enrol(fam[i].address, e.encryptedValues[0], e.encryptedValues.slice(1), e.inputProof, gas)).wait();
   }
   await (await aegis.connect(registrar).lock(gas)).wait();
   for (const [i, x] of [A, B].entries()) { await (await token.mint(x.address, money[i], gas)).wait(); await (await token.connect(x).setOperator(at, FAR, gas)).wait(); }
@@ -41,7 +42,7 @@ async function fund(c, who, id, rate) {
   await (await c.aegis.confirmFunding(id, clearValue, checkSignaturesArgs.decryptionProof, gas)).wait();
   return clearValue;
 }
-const run = async (c, id, step = 6) => { const out = []; while ((await c.aegis.roundOf(id)).status === 2n) out.push(await (await c.aegis.process(id, step, gas)).wait()); return out; };
+const run = async (c, id, step = 6) => { const out = []; while ((await c.aegis.roundOf(id)).status === 2n) out.push(await (await c.aegis.process(id, (await c.aegis.roundOf(id)).next, step, gas)).wait()); return out; };
 const bal = async (c, w) => dec(await c.token.confidentialBalanceOf(w.address), c.tk, w);
 
 describe("AEGIS", () => {
@@ -96,7 +97,7 @@ describe("AEGIS", () => {
     const c = await setup([[false, true], [false, true], [false, true]], { money: [1e6, 749] });
     assert.equal(await fund(c, c.B, 1, 250), false);
     assert.equal(await bal(c, c.B), 749);
-    await assert.rejects(c.aegis.process(1, 1, gas));
+    await assert.rejects(c.aegis.process(1, 0, 1, gas));
     await (await c.token.mint(c.B.address, 1, gas)).wait();
     assert.equal(await fund(c, c.B, 1, 250), true);
     assert.equal(await bal(c, c.B), 0);
@@ -111,11 +112,11 @@ describe("AEGIS", () => {
     await assert.rejects(c.aegis.confirmFunding(1, true, checkSignaturesArgs.decryptionProof, gas));
     await (await c.aegis.confirmFunding(1, false, checkSignaturesArgs.decryptionProof, gas)).wait();
     await fund(c, c.A, 0, 350); await run(c, 0);
-    await assert.rejects(c.aegis.process(0, 1, gas));                                // replay
+    await assert.rejects(c.aegis.process(0, 0, 1, gas));                                // replay
     const e2 = await encryptOffer(1, c.at, c.A.address);
     await assert.rejects(c.aegis.connect(c.A).fund(e2.externalEuint64, e2.inputProof, gas));
     for (const who of [c.B, c.registrar]) { const x = await encryptCoverage([true, true], c.at, who.address);
-      await assert.rejects(c.aegis.connect(who).enrol(c.outsider.address, x.encryptedValues, x.inputProof, gas)); }
+      await assert.rejects(c.aegis.connect(who).enrol(c.outsider.address, x.encryptedValues[0], x.encryptedValues.slice(1), x.inputProof, gas)); }
     assert.equal(await bal(c, c.fam[0]), 350);
   });
 
@@ -127,7 +128,7 @@ describe("AEGIS", () => {
       await fund(c, c.A, 0, ra); await fund(c, c.B, 1, rb);
       const got = Array(n).fill(0), next = [0, 0], left = [Math.min(ra, CAP) * cov.filter((x) => x[0]).length, Math.min(rb, CAP) * cov.filter((x) => x[1]).length];
       while (next[0] < n || next[1] < n) { let a = Math.random() < 0.5 ? 0 : 1; if (next[a] >= n) a = 1 - a;
-        const k = 1 + Math.floor(Math.random() * 5); await (await c.aegis.process(a, k, gas)).wait();
+        const k = 1 + Math.floor(Math.random() * 5); await (await c.aegis.process(a, next[a], k, gas)).wait();
         for (let i = 0; i < k && next[a] < n; i++, next[a]++) { const p = cov[next[a]][a] ? Math.min(Math.min([ra, rb][a], CAP), CAP - got[next[a]]) : 0; got[next[a]] += p; left[a] -= p; } }
       for (let i = 0; i < n; i++) { const b = await bal(c, c.fam[i]); assert.equal(b, got[i]); assert(b <= CAP); }
       for (const a of [0, 1]) assert.equal(await dec((await c.aegis.roundOf(a)).left, c.at, c.auditor), left[a]);
@@ -161,7 +162,7 @@ describe("AEGIS", () => {
   it("measures compute per batch", async () => {
     const c = await setup(Array.from({ length: 16 }, () => [true, true]));
     await fund(c, c.A, 0, 350);
-    for (const k of [1, 6, 9]) { const receipt = await (await c.aegis.process(0, k, gas)).wait();
+    for (const k of [1, 6, 8, 1]) { const receipt = await (await c.aegis.process(0, (await c.aegis.roundOf(0)).next, k, gas)).wait();
       const h = await fhevm.computeTransactionHCU(receipt.hash);
       console.log(`      ${k} families: ${(h.globalHCU / 1e6).toFixed(2)}M of 20M, depth ${(h.maxHCUDepth / 1e6).toFixed(2)}M of 5M, gas ${receipt.gasUsed}`); }
   });

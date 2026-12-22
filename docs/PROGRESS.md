@@ -3,7 +3,7 @@
 ## Status on 22 December 2026
 
 - Milestone (a) passed in Zama's local mock. The prototype is unaudited and has never run on BSC testnet.
-- The migration passes all nine original tests locally. Per-person funding and three-agency tests are next. No keeper, simulation, web app or deployment is verified.
+- The migration and per-person contracts pass locally, including 20 seeded three-agency schedules. No keeper, simulation, web app or deployment is verified.
 
 ## Milestone (a) results
 
@@ -21,7 +21,7 @@ Installed versions from `npm ls --depth=0` were `@fhevm/solidity@0.11.1`, `@fhev
 
 ## Next step
 
-Phase 2 starts with failing tests for per-person payments, access rules and three-agency settlement.
+Phase 3 will implement and validate the seeded, offline simulation and cross-check all payments in one 50-family sample.
 
 ## Phase 1 migration
 
@@ -32,6 +32,19 @@ With Node `v24.12.0`, `npm ci` succeeded with the unchanged migration lockfile. 
 | 1 | 1.99M | 1.05M | 1,838,799 |
 | 6 | 11.94M | 2.13M | 9,539,169 |
 | 9 | 17.91M | 2.78M | 14,181,257 |
+
+## Phase 2 per-person limits
+
+The new gap test failed against the original constructor before implementation. The full local suite finished with `16 passing (13s)`. It includes six-decimal per-person limits, size clamping, zero-size refund exclusion, denial checks, uniform calls and events, stale-batch rejection, neutral settlement and 20 seeded three-agency schedules.
+
+| Families | HCU | Depth HCU | Gas |
+| ---: | ---: | ---: | ---: |
+| 1 | 2,381,130 | 1,329,034 | 1,731,624 |
+| 6 | 14,286,780 | 2,414,034 | 9,180,645 |
+| 7 | 16,667,910 | 2,631,034 | 10,670,451 |
+| 8 | 19,049,040 | 2,848,034 | 12,160,258 |
+
+The initial 2.60M HCU per family exceeded the limit at eight. Removing a redundant encrypted minimum under the documented payment invariant gave 2.38M per family and left the requested default of six comfortably below the local limits. Eight passed. Public-network cost is untested.
 
 ## Decision log
 
@@ -54,6 +67,7 @@ With Node `v24.12.0`, `npm ci` succeeded with the unchanged migration lockfile. 
 | 22 December 2026 | Use the public mint on BSC testnet USDCMock (`0xf468c93b4f9c5fc72698d0674b7c5c61ced124dc`), which has six decimals and a 1,000,000-token per-call limit, then wrap into cUSDCMock. Demo amounts use 1 test token = 1 UAH. |
 | 22 December 2026 | Set local transaction gas explicitly, with a ceiling of 16,777,216 and a configurable batch size default of six. Make read-only BSC testnet checks and keep all writes local during this work. |
 | 22 December 2026 | Initialise Git inside AEGIS for the five requested local commits. The enclosing home-directory repository had no commits. |
+| 22 December 2026 | Use a public roster ceiling and cap bound to protect encrypted arithmetic. Include the expected public cursor in `process` so stale batches fail without reapplying payments. [Arithmetic and cursor](ARCHITECTURE.md#per-person-change) |
 
 ## Reference discrepancies
 
