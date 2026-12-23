@@ -27,7 +27,8 @@ export async function collect(order: Omit<Order, 'family'>, wallet: Wallet, spon
   const signed = await wallet.signTransaction({ type: 0, chainId, nonce, to, data, value: 0n, gasPrice: 0n, gasLimit });
   const hash = keccak256(signed);
   onSent?.(hash);
-  try { await sponsor.send('eth_sendRawTransaction', [signed]); }
+  // The answer may never come, so after 20 seconds look for the result instead. The transfer itself is sent only once.
+  try { await Promise.race([sponsor.send('eth_sendRawTransaction', [signed]), pause(20_000)]); }
   catch (error) {
     // An answer from the sponsor is a refusal. A lost reply is not: the transfer may have arrived, so wait for this same hash.
     const { error: direct, info } = error as { error?: { message?: string }; info?: { error?: { message?: string } } };

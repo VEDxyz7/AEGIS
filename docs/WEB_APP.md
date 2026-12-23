@@ -139,12 +139,18 @@ With no key set, the feature does not appear.
 | Address | Opens |
 | --- | --- |
 | `/family` | An explanation and the demo link |
-| `/family#card=` plus the key | That family's record, and "Get my cash" once the programme closes |
+| `/family#card=` plus the encrypted card | Asks for the 8-digit PIN, then shows that family's record, and "Get my cash" once the programme closes |
 | `/family?demo` | The demo family. "Get my cash" is a dry run and sends nothing. |
 
+- **Cards.** In `contracts/`, `npm run -s wallets -- card --family 10 --site http://localhost:3000` prints a link and a PIN, shown as two groups of four. Each run makes a new PIN, and older cards for that family still open.
+- **Card format.** The hex after `#card=` is a 16-byte salt, a 12-byte nonce and the AES-GCM ciphertext. The AES-256 key comes from the PIN through scrypt (N 131072, r 8, p 1).
 - **Browser rules.** `web/next.config.ts` sets a strict content security policy for this route. Link to and from it with a plain `<a href>`, because the rules and the gate belong to a full page load.
 - **Never add** encryption, analytics, outside links, remote fonts or another `WebSocket` to this page.
-- **Speed.** Nym adds 4 to 7 MB to the first visit, depending on how the host compresses it. Connecting took about 11 seconds in Chrome, and each request takes seconds. So the page asks for everything at once: `combine.ts` sends questions asked together as one request, `ahead.ts` asks Zama's own checks early, and the record and the wallet open in one decryption. Opening a record takes about 12 requests. It was 42 before.
+- **Speed.** Nym adds 4 to 7 MB to the first visit, depending on how the host compresses it. Connecting took about 11 seconds in Chrome, and each request takes seconds. So the page asks for everything at once: `combine.ts` sends questions asked together as one request, `ahead.ts` asks Zama's own checks early, and the record and the wallet open in one decryption. Opening a record and doing the dry run took 11 requests in the measured visits. Opening alone took 36 before. Expect some visits to fail: [measurements](NYM_REPORT.md#all-18-demo-visits).
+- **Address bar.** In a production build, Next.js writes the link back after the page has cleared it, so the page clears it twice. The browser tests run in development mode, which does not do this. After any change here, run `node scripts/nym-report.mjs --probe` against a production build and look for `addressCleared: true`.
+- **Lost reads.** `repeat.ts` sends one more copy of a listed read: at once if it fails, or after 20 seconds of silence. It gives up after 90 seconds. Anything not on its list, above all `eth_sendRawTransaction`, is sent exactly once. Never add a method that changes something.
+- **Failed connections.** Nym starts only once per page load, so `card.ts` loads the page again by itself, one time, and the page says "Trying another private route". After that the family gets a "Try again" button. Once a transfer may have been sent, the page never reloads itself.
+- **Diagnostics.** `note.ts` raises an event inside the page that only `scripts/nym-report.mjs` listens to. It carries a service name, a time and the Nym library's error text.
 - **Comparison.** The Family tab keeps the older demo, labelled "Normal connection".
 - **Local tests** use a stand-in for Nym and for the fee sponsor. They do not test either service.
 

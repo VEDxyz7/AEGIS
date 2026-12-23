@@ -44,20 +44,27 @@ Two agents work at the same time: `tasks/AGENT_1_NYM_CASH.md` and `tasks/AGENT_2
 
 ## Nym and Get my cash
 
-23 December 2026, from `tasks/AGENT_1_NYM_CASH.md`. Tasks 1 to 5 are done. In Task 6, the first step is done. The measured visits wait, because the page may change first to make it faster.
+23 December 2026, from `tasks/AGENT_1_NYM_CASH.md`. All seven tasks are done. A review patch then made the page faster and moved the public demo family to family 43. After that the family card got a PIN, and the page learned to repeat a lost read and to try a second route.
 
 | Check | Result |
 | --- | --- |
 | `node scripts/nym-check.mjs` | PASS. All four services answered 5/5 through Nym, from a different address. |
 | Real Nym in Chrome, no family record | Four separate visits connected in 10.9 to 12.4 seconds and reached all four services. One of two simultaneous visits failed to connect. |
-| Demo record through real Nym in Chrome, one visit | Opened, with the planned figures. Connected at 8.9 seconds, record shown at 74.5 seconds, 36 requests. [Timings](NYM_REPORT.md#first-private-decryption-through-nym) |
-| `npm test` in `contracts/` | 59 passing |
-| `npm test` in `web/` | 14 passed, using the local stand-in for Nym and the fee sponsor |
+| Demo record through real Nym in Chrome, before the speed changes | One visit: shown 74.5 seconds after opening the page, 36 requests |
+| Eight demo visits after the speed changes | 6 opened |
+| Ten demo visits after the repeat and reload were added | 8 opened: 5 first time, 2 after a repeated read, 1 after a reload. 2 could not connect twice in a row. Median 52.7 seconds in total. [Report](NYM_REPORT.md#all-18-demo-visits) |
+| Throwaway card on a production build with real Nym | Asked for its 8-digit PIN, refused a wrong one and accepted the right one |
+| Production build with Nym's directory blocked | Loaded itself again once, then showed the error with "Try again". The address bar was clear. |
+| `npm test` in `contracts/` | 59 passing before the 8-digit PIN. After it, only `Wallets.test.ts` (1 passing) and `CashCommands.test.ts` (2 passing) were run again. |
+| `npm test` in `web/` | 27 passed, using the local stand-in for Nym and the fee sponsor |
 | `npm run build` in `web/` | Passed, including the check for test wallets and local-only code |
 
-- **Not tested:** the demo family's dry run through real Nym, the real fee sponsor accepting a transfer, and a collection on BSC testnet.
+- **Card PIN:** Chrome saves the full card link in its history. The link now holds the key encrypted with an 8-digit PIN. A test with a real Chrome profile found the encrypted card in the History file and the key nowhere in the profile. [Limits](PRIVACY.md#the-family-page)
+- **Address bar fault, fixed:** in a production build, Next.js put the encrypted card back into the address bar after the page had cleared it. The browser tests run in development mode and missed it. The page now clears it again once Next.js has started, and `nym-report.mjs --probe` checks it on a production build.
+- **Known problem:** Nym sometimes does not connect for several minutes. The page then shows an error after about two and a half minutes.
+- **Not tested:** a real family's card through real Nym, the real fee sponsor accepting a transfer, and a collection on BSC testnet.
 - **Changed starter files:** `tunnel.ts` passes a fresh Nym identity on every page load. `cash.ts` works out the transaction hash before sending, so a lost reply can never lead to a second transfer, and it tolerates up to two failed lookups in a row while waiting.
-- **Test placement:** the demo family's dry run is tested in `workspace.spec.ts`, because it needs the small programme that file completes.
+- **Test placement:** the demo family's dry run is tested in `workspace.spec.ts`, beside the other demo family test.
 - **Shared code:** the decryption helper in `verify-live.ts` moved to `reader.ts` so `verify-cash.ts` can use it. The local checks pass. It has not been run on testnet since the move.
 
 ## Website (TASKS.md Section B)
@@ -183,7 +190,7 @@ Both new regression tests failed before the fixes. The contract now rejects conf
 - Baseline batches have little HCU headroom at nine families. Profile migrated costs before sizing the live keeper. Large batches are outside the first release's quality bar.
 - The browser checks cover desktop and 390-pixel Chrome layouts. Relayer latency in the browser and wallet-extension compatibility remain untested. Wallet recovery is outside the demo scope. See [known privacy and programme limits](PRIVACY.md#known-limits).
 
-- The family page is slow over Nym: single first requests took 5.6 to 27.3 seconds in Chrome. Each visit also leaves a small Nym entry in the browser's storage.
+- The family page is slow over Nym, and not every visit works: on the faster page, two of eight demo visits failed. The causes are not known. The page shows a message, and the family can try again. Each visit also leaves a small Nym entry in the browser's storage.
 
 ## Open questions
 

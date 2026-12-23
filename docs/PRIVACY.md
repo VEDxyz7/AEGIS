@@ -23,7 +23,17 @@ The website can publish the key of one synthetic family so judges can see a real
 
 ## The family page
 
-`/family` opens one record, using the key on the family's card. The card link holds the key after `#`. The page removes it from the address bar at once and keeps it in memory only.
+`/family` opens one record, using the family's card: a link and an 8-digit PIN. The link holds the family's key after `#`, encrypted with the PIN. The page removes the card from the address bar as it loads. The key exists only in memory, after the right PIN.
+
+- **Why a PIN:** Chrome saves the full link in its history, and clearing the address bar does not remove it. The history now holds only the encrypted key.
+- **What the PIN does:** it stops someone who finds the link from simply opening it.
+- **What it does not do:** someone with the link and enough computing time could try all 100 million PINs. A slow key step (scrypt) makes each try cost time and 128 MB of memory. One wrong PIN took about 0.3 seconds on this computer, so trying every PIN one at a time would take about a year. Trying several at once, or using more computers, would need less. A real card would use a chip or the phone's own lock.
+- **Before the PIN:** the page already connects to Nym and contacts BNB's and Zama's servers, but sends nothing about the family.
+- **A second try:** if the private connection fails before the record opens, the page loads itself again once, because only a page load can start a new connection. For a moment the encrypted card goes back into the address bar, where Chrome's history already holds it. The PIN and the key are never saved, so the family types the PIN again. The page never does this once a transfer may have been sent.
+- **Repeated requests:** a lost read may be sent once more, always through Nym. BNB's server or Zama can then see the same question twice, which tells it nothing new about the family. A signed transfer leaves only once.
+- **Plain keys:** a link that holds an unencrypted key is refused. The public demo family needs no PIN.
+
+What others can see:
 
 - **Hidden by Nym:** the family's internet address, from the BNB servers, Zama and the fee sponsor. There is no option to continue without Nym. [Routing report](NYM_REPORT.md)
 - **Still visible:** the website's host sees a visit, and Nym's directory and entry gateway see that this address uses Nym. The browser rules allow any secure WebSocket address, because Nym picks its entry point while running.

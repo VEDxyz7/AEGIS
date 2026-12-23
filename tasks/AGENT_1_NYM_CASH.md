@@ -108,7 +108,7 @@ Rules for this page, now and later:
 - [x] Move `programme()` and `demoFamilyKey()` from `page.tsx` into `config.ts` and use them in both pages.
 - [x] `card.ts`: read the family's key from a link ending in `#card=` plus 64 hex characters. Remove it from the address bar at once with `history.replaceState`. Keep it in memory only. `/family?demo` uses the public demo key instead.
 - [x] In `chain.ts`, add an optional `timeout` to `Connection`, default `90_000`. This page passes `240_000`, because Nym is slower.
-- [x] Load the saved activity file first and pick the programme where this wallet is enrolled: main first, then small. The demo family uses the small programme, as it does today.
+- [x] Load the saved activity file first and pick the programme where this wallet is enrolled: main first, then small. The demo family is family 43, in the main programme.
 - [x] Start with `startTunnel(() => { closeGate(); /* show the failed state */ })`. When it resolves, call `openGate` with only the chain, history, Zama and sponsor addresses. Then call the existing `readFamily` inside `withDemoFamily`. In the same session, also open `confidentialBalanceOf(wallet)` on the token.
 - [x] On the home page, "View as a demo family" becomes `<a href="/family?demo">`. Keep the older demo inside the Family tab and label it "Normal connection". Task 6 needs it for comparison.
 
@@ -170,7 +170,7 @@ For local tests, `start-local.mjs` also passes `NEXT_PUBLIC_SPONSOR_RPC_URL=http
 - [x] The demo family's dry run sends no `eth_sendRawTransaction` to the stand-in sponsor.
 - [x] `not-sponsored` shows the right message and sends nothing.
 
-**Evidence:** same run. Account 17 collected with 0 BNB and one `eth_sendRawTransaction`, including a lost answer and "Check again". The demo family's dry run test is in `workspace.spec.ts`, because it needs the small programme that file completes. Local stand-in only. Suggested commit: `Add Get my cash`.
+**Evidence:** same run. Account 17 collected with 0 BNB and one `eth_sendRawTransaction`, including a lost answer and "Check again". The demo family's dry run test is in `workspace.spec.ts`. Local stand-in only. Suggested commit: `Add Get my cash`.
 
 **Stop here and tell Yash.** Give him the "Steps for Yash" section below. Continue with Task 5 while you wait.
 
@@ -182,7 +182,7 @@ The live runs are finished, so you can start this straight away. When a script n
 - [x] Copy `CashHandover.test.ts`. With it, the contract suite has 57 passing tests before you add your own.
 - [x] In `wallets.ts`, add `cashAgentIndex = strangerIndex + 1`, and two commands:
   - `wallets cash-agent` prints that address only.
-  - `wallets card --family 10 --site http://localhost:3000` prints that family's `/family#card=` link and a warning not to share it. Families are numbered 1 to 50. Refuse family 2, because its key is public.
+  - `wallets card --family 10 --site http://localhost:3000` prints that family's `/family#card=` link and a warning not to share it. Families are numbered 1 to 50. Refuse family 43, because its key is public.
 - [x] Add `scripts/verify-cash.ts` and `npm run verify-cash -- --hash 0x… --family 10`. It is read-only and prints PASS or FAIL for each line, never an amount:
   1. The transaction succeeded, came from that family's wallet and had a gas price of 0.
   2. The cash agent can open the amount, and it equals what the family was paid. Families 1 to 4 are in both programmes, so add both.
@@ -197,8 +197,8 @@ The live runs are finished, so you can start this straight away. When a script n
 Yash sets `NEXT_PUBLIC_DEMO_FAMILY_KEY` in `web/.env.local`. You do not need to see it.
 
 - [x] Run `npm run build`, then `npx next start`. Open `/family?demo` in Chrome. The demo record must open through real Nym. This is the first real private decryption through Nym, so record exactly what happened.
-- [ ] Write `web/scripts/nym-report.mjs`. With Playwright and Chrome, open `/family?demo` five times in fresh browser contexts. Record the time to connect, open the record and finish the dry run, plus the counts from "What this page contacted". Open the same record five times through the "Normal connection" demo.
-- [ ] Finish `docs/NYM_REPORT.md` in Nym's format (https://nym.com/docs/developers/routing-report):
+- [x] Write `web/scripts/nym-report.mjs`. With Playwright and Chrome, open `/family?demo` five times in fresh browser contexts. Record the time to connect, open the record and finish the dry run, plus the counts from "What this page contacted". Open the same record five times through the "Normal connection" demo.
+- [x] Finish `docs/NYM_REPORT.md` in Nym's format (https://nym.com/docs/developers/routing-report):
 
 | Part | Content |
 | --- | --- |
@@ -215,7 +215,11 @@ List these direct connections honestly in part 1:
 - The agency and registrar pages. Staff use a wallet extension, and encryption runs in a worker and downloads a public key of about 50 MB.
 - Zama's SDK contacts a public Ethereum Sepolia server when agencies encrypt.
 
-**First step done, then stopped as Yash asked.** The demo record opened through real Nym in one visit: connected at 8.9 s, shown at 74.5 s, 36 requests, all successful. `nym-report.mjs` was already written before Yash asked to wait. Its measured demo runs have not been run. Suggested commit: `Add the Nym routing report`.
+**Evidence:** `nym-report.mjs`: 4 of 5 visits through Nym opened the demo record, with a median of 37.7 s, against 7.9 s without Nym. The first visit before the speed changes took 74.5 s in total. Suggested commit: `Measure the family page over Nym`.
+
+**Added afterwards: a PIN for the family card.** `wallets card` prints an encrypted link and a PIN, now 8 digits. Contracts 59 passing, web 19 passed. Suggested commit: `Protect the family card with a PIN`.
+
+**Added afterwards: a second try.** `repeat.ts` repeats a lost read once and never a transfer. The page loads itself again once after a failed connection. Ten visits through real Nym: 5 opened first time, 2 after a repeated read, 1 after a reload, 2 not at all. Web 27 passed. Suggested commit: `Repeat lost reads and retry a failed Nym connection once`.
 
 ## Task 7. Docs and wrap-up
 
@@ -242,21 +246,20 @@ Agent: give Yash these after Task 4. Prepare anything he has to paste.
 3. Limit what it pays for:
    - Contract: `0xbD875FBC6048461f703691793049Da082CeF9e78`
    - Method: `0x5bebed7e`
-   - Sender: family 10's wallet only. Never add family 2, because its key is public and anyone could spend your sponsor money.
+   - Sender: family 10's wallet only. Never add family 43, because its key is public and anyone could spend your sponsor money. Leave out family 2 too, because it was the demo family before.
 4. Send 0.005 test BNB from that DEPLOYER wallet to NodeReal's **testnet** receiver address. Copy the address from https://docs.nodereal.io/docs/megafuel-sponsor-guidelines, not from this file.
 5. Ask the agent to run a read-only `pm_isSponsorable` for family 10's wallet. It should answer `true`.
 
 **B. One real collection (after Task 5)**
 
 1. In `contracts/`, run `npm run -s wallets -- cash-agent`. Put the address in `web/.env.local` as `NEXT_PUBLIC_CASH_AGENT`. In `web/`, run `npm run build`, then `npx next start`.
-2. Run `npm run -s wallets -- card --family 10 --site http://localhost:3000`. Open the link in Chrome, open the record, and press "Get my cash". Family 10 was paid 10,800 and then 1,500, the same story as the home page.
+2. Run `npm run -s wallets -- card --family 10 --site http://localhost:3000`. It prints a link and a PIN. Open the link in Chrome, enter the PIN, and press "Get my cash". Family 10 was paid 10,800 and then 1,500, the same story as the home page.
 3. Run `npm run -s verify-cash -- --hash 0x… --family 10`. Every line should say PASS.
 4. Put the hash in `web/.env.local` as `NEXT_PUBLIC_EXAMPLE_COLLECTION` and build again.
 
 ## Handover
 
-- **Waiting on Yash:** whether to make the page faster first, then one real collection (part B). Yash reports the fee sponsor is ready, so skip part A. The agent has not checked it.
-- **Next step, only when Yash says so:** in `web/`, run `npm run build`, `npx next start`, then `node scripts/nym-report.mjs`. Put the medians in `docs/NYM_REPORT.md` and tick Task 6.
+- **Waiting on Yash:** one real collection (part B). Yash reports the fee sponsor is ready, so skip part A. The agent has not checked it.
+- **Old card links no longer work.** Make a new card with `wallets card`, which now also prints a PIN.
+- **Known problem:** two of the latest ten demo visits could not connect to Nym, even on a second route. Why is not known.
 - **Failing tests:** none.
-- **Starter files changed:** `tunnel.ts` and `cash.ts`. The reasons are in `docs/PROGRESS.md`.
-- **Yash approved:** the updated `docs/REVIEW_BUNDLE.md` and the six new screenshots.

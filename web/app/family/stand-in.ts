@@ -1,6 +1,7 @@
 import type { Send } from './gate';
 
-type Reply = { id: number; status: number; headers: [string, string][]; body: string };
+/** `error` plays a request that Nym lost. */
+type Reply = { id: number; error?: string; status: number; headers: [string, string][]; body: string };
 type Waiting = { resolve: (reply: Reply) => void; reject: (error: Error) => void };
 
 /** Local tests only. Plays Nym's role over one WebSocket, with the same input and output as mixFetch. */
@@ -8,10 +9,10 @@ export async function standIn(address: string, onFailed: () => void): Promise<Se
   const socket = new WebSocket(address);
   const waiting = new Map<number, Waiting>();
   let next = 0;
-  await new Promise<void>((resolve, reject) => { socket.onopen = () => resolve(); socket.onerror = () => reject(new Error('aegis-stand-in')); });
+  await new Promise<void>((resolve, reject) => { socket.onopen = () => resolve(); socket.onerror = socket.onclose = () => reject(new Error('aegis-stand-in')); });
   socket.onmessage = event => {
     const reply = JSON.parse(event.data) as Reply;
-    waiting.get(reply.id)?.resolve(reply);
+    if (reply.error) waiting.get(reply.id)?.reject(new Error(reply.error)); else waiting.get(reply.id)?.resolve(reply);
     waiting.delete(reply.id);
   };
   socket.onclose = () => {

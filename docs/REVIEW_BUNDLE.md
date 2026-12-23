@@ -1,6 +1,6 @@
 # Review bundle contents
 
-`aegis-review.zip` contains 148 files, including contracts, the offline simulation, the Next.js app, both reference snapshots and twelve screenshots. It excludes dependencies, Git metadata, build products, the separate Zcash test, deployment journals, fixture exports and local environment files. Both environment templates contain empty values. The ZIP passed CRC, filename allow-list and secret-pattern checks.
+`aegis-review.zip` contains 150 files, including contracts, the offline simulation, the Next.js app, both reference snapshots and twelve screenshots. It excludes dependencies, Git metadata, build products, Agent 2's private gifts and Zcash work, deployment journals, fixture exports and local environment files. Both environment templates contain empty values. `contracts/scripts/runtime.ts` is left out while Agent 2 is changing it, so most contract commands and several contract tests will not run from this ZIP alone. The ZIP passed CRC, filename allow-list and secret-pattern checks.
 
 ```text
 .gitignore
@@ -28,7 +28,6 @@ contracts/scripts/programmes.ts
 contracts/scripts/provisioning.ts
 contracts/scripts/reader.ts
 contracts/scripts/run-programme.ts
-contracts/scripts/runtime.ts
 contracts/scripts/sdk.ts
 contracts/scripts/transactions.ts
 contracts/scripts/verification.ts
@@ -104,7 +103,6 @@ simulation/src/model.ts
 simulation/src/run.ts
 simulation/test/calibration.test.ts
 tasks/AGENT_1_NYM_CASH.md
-tasks/AGENT_2_ZCASH_TEST.md
 tasks/starter/contracts/test/CashHandover.test.ts
 tasks/starter/web/app/family/cash.ts
 tasks/starter/web/app/family/gate.ts
@@ -120,12 +118,16 @@ web/app/activity.ts
 web/app/chain.ts
 web/app/config.ts
 web/app/family.ts
+web/app/family/ahead.ts
 web/app/family/card.ts
 web/app/family/cash.ts
+web/app/family/combine.ts
 web/app/family/family-page.tsx
 web/app/family/gate.ts
+web/app/family/note.ts
 web/app/family/page.tsx
 web/app/family/record.ts
+web/app/family/repeat.ts
 web/app/family/stand-in.ts
 web/app/family/tunnel.ts
 web/app/font.css

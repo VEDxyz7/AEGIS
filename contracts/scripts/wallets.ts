@@ -1,7 +1,7 @@
 import { open, unlink } from 'node:fs/promises';
-import { randomBytes } from 'node:crypto';
+import { createCipheriv, randomBytes, randomInt } from 'node:crypto';
 import { parseArgs } from 'node:util';
-import { HDNodeWallet, Mnemonic, formatEther } from 'ethers';
+import { HDNodeWallet, Mnemonic, formatEther, getBytes, scrypt, toUtf8Bytes } from 'ethers';
 import { BSC_CHAIN, LOCAL_CHAIN, bscRpc, connect, localRpc } from './networks.ts';
 import { GAS_LIMIT } from './keeper.ts';
 import { OperatorError, allowWrites } from './runtime.ts';
@@ -100,15 +100,23 @@ export function familyNumber(value: string | undefined) {
 }
 const familyWallet = (phrase: string, family: number) => walletAt(phrase, familyStart + family - 1);
 
-/** The private link on a family's card. The key follows #, which browsers never send to the website. */
-export function cardLink(phrase: string, family: number, site: string) {
+/** Encrypts a family's key with its PIN: a 16-byte salt, a 12-byte nonce, then the AES-GCM ciphertext and tag. web/app/family/card.ts opens it. */
+async function sealKey(key: string, pin: string) {
+  const salt = randomBytes(16), nonce = randomBytes(12);
+  const cipher = createCipheriv('aes-256-gcm', getBytes(await scrypt(toUtf8Bytes(pin), salt, 131_072, 8, 1, 32)), nonce);
+  return Buffer.concat([salt, nonce, cipher.update(getBytes(key)), cipher.final(), cipher.getAuthTag()]).toString('hex');
+}
+
+/** The link and PIN for a family's card. The card follows #, which browsers never send to the website. Each call makes a new PIN. */
+export async function makeCard(phrase: string, family: number, site: string) {
   if (family === DEMO_FAMILY) throw new OperatorError(`Family ${DEMO_FAMILY} is the public demo family. Its key is public, so it has no card.`);
   let url: URL;
   try { url = new URL('/family', site); } catch { throw new OperatorError('Pass --site with the website address, such as http://localhost:3000'); }
   if (url.protocol !== 'https:' && !(url.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(url.hostname))) {
     throw new OperatorError('A card link needs an https website, or localhost for a test');
   }
-  return `${url.origin}/family#card=${familyWallet(phrase, family).privateKey.slice(2)}`;
+  const pin = String(randomInt(100_000_000)).padStart(8, '0');
+  return { link: `${url.origin}/family#card=${await sealKey(familyWallet(phrase, family).privateKey, pin)}`, pin };
 }
 
 /** The one-person family whose payments are 10,800 and then 1,500. It holds synthetic test money only. */
@@ -131,8 +139,8 @@ export async function walletCommand() {
     console.log(`Public demo key for one synthetic family. Never send this wallet money.\n${demoFamilyKey(savedPhrase())}`);
   } else if (command === 'cash-agent') console.log(walletAt(savedPhrase(), cashAgentIndex).address);
   else if (command === 'card') {
-    const link = cardLink(savedPhrase(), familyNumber(values.family), values.site ?? '');
-    console.log(`This link holds the family's key. Do not share it, post it or show it on screen.\n${link}`);
+    const { link, pin } = await makeCard(savedPhrase(), familyNumber(values.family), values.site ?? '');
+    console.log(`The link and PIN together open this family's key. Do not share them, and give them to the family separately.\n${link}\nPIN: ${pin.slice(0, 4)} ${pin.slice(4)}`);
   }
   else throw new OperatorError('Use wallets create --chain-id 97|31337, demo-key, cash-agent, card --family 10 --site http://localhost:3000, or share --network local|testnet');
 }

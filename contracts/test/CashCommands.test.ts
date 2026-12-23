@@ -1,14 +1,15 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
+import { createDecipheriv } from 'node:crypto';
 import { once } from 'node:events';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { Contract, Interface, Wallet } from 'ethers';
+import { Contract, Interface, Wallet, getBytes, hexlify, scrypt, toUtf8Bytes } from 'ethers';
 import { LOCAL_CHAIN, connect } from '../scripts/networks.ts';
 import { getAegis } from '../scripts/runtime.ts';
-import { cardLink, cashAgentIndex, familyNumber, familyStart, walletAt } from '../scripts/wallets.ts';
+import { makeCard, cashAgentIndex, familyNumber, familyStart, walletAt } from '../scripts/wallets.ts';
 import { withNode } from './helpers/node.ts';
 
 const cwd = fileURLToPath(new URL('..', import.meta.url));
@@ -27,16 +28,28 @@ describe('Cash commands', () => {
     assert.equal(agent.text, `${walletAt(phrase, cashAgentIndex).address}\n`);
     const { code, text } = await command('scripts/wallet-cli.ts', 'card', '--family', '10', '--site', 'http://localhost:3000');
     assert.equal(code, 0, text);
-    assert.match(text, /Do not share it/);
-    const key = /^http:\/\/localhost:3000\/family#card=([0-9a-f]{64})$/m.exec(text)![1];
-    assert.equal(new Wallet(`0x${key}`).address, walletAt(phrase, familyStart + 9).address);
+    assert.match(text, /Do not share them/);
+    const [, card, first, last] = /^http:\/\/localhost:3000\/family#card=([0-9a-f]{152})\nPIN: (\d{4}) (\d{4})$/m.exec(text)!;
+    const pin = first + last;
+    const family = walletAt(phrase, familyStart + 9);
+    assert.ok(!text.toLowerCase().includes(family.privateKey.slice(2)), 'the key is never printed');
+    const open = async (guess: string) => {
+      const bytes = getBytes(`0x${card}`);
+      const decipher = createDecipheriv('aes-256-gcm', getBytes(await scrypt(toUtf8Bytes(guess), bytes.slice(0, 16), 131_072, 8, 1, 32)), bytes.slice(16, 28));
+      decipher.setAuthTag(bytes.slice(60));
+      return hexlify(Buffer.concat([decipher.update(bytes.slice(28, 60)), decipher.final()]));
+    };
+    assert.equal(new Wallet(await open(pin)).address, family.address);
+    await assert.rejects(open(pin === '00000000' ? '00000001' : '00000000'));
+    const again = await makeCard(phrase, 10, 'https://aegis.example');
+    assert.notEqual(again.link.slice(-152), card, 'every card gets its own salt and nonce');
 
     const demo = await command('scripts/wallet-cli.ts', 'card', '--family', '43', '--site', 'http://localhost:3000');
     assert.equal(demo.code, 1);
     assert.match(demo.text, /public demo family/);
     assert.doesNotMatch(demo.text, /card=/);
     for (const family of [undefined, '0', '51', '-1', '1.5', 'x']) assert.throws(() => familyNumber(family), /1 to 50/);
-    for (const site of ['http://example.org', 'ftp://localhost', 'nowhere', '']) assert.throws(() => cardLink(phrase, 10, site), /https|--site/);
+    for (const site of ['http://example.org', 'ftp://localhost', 'nowhere', '']) await assert.rejects(makeCard(phrase, 10, site), /https|--site/);
   });
 
   it('verifies a real local collection, prints no amount, and fails for the wrong family', async function () {
