@@ -1,0 +1,98 @@
+import assert from 'node:assert/strict';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { join } from 'node:path';
+import { tmpdir } from 'node:os';
+import { jointCommand, jointGasBudget, jointRuntime, loadJoint } from '../scripts/joint.ts';
+import { joint, jointSmall } from '../scripts/programmes.ts';
+import { withNode } from './helpers/node.ts';
+
+describe('Joint funding preflight', function () {
+  this.timeout(300_000);
+  it('plans the observed testnet costs for every desk and keeper', () => {
+    const plan = jointGasBudget(joint, false);
+    for (let d = 0; d < 3; d++)
+      assert.equal(
+        plan.gasByRole[`DESK_${d + 1}`],
+        BigInt(joint.rows.filter((r) => r.desk === d).length) * 650_000n + 100_000n
+      );
+    assert.equal(
+      plan.gasByRole.KEEPER,
+      BigInt(plan.comparisons) * 125_000n + BigInt(joint.rows.length) * 3_500_000n + 8_000_000n
+    );
+  });
+  it('stops an underfunded deployer before any enrolment or top-up transaction', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'aegis-joint-short-'));
+    try {
+      await withNode(async () => {
+        const file = join(dir, 'joint.json');
+        await jointCommand(['start', '--record', file], { log: () => {} });
+        const ctx = await jointRuntime('local', false);
+        try {
+          for (const role of [ctx.deployer, ctx.keeper, ...ctx.desks])
+            await ctx.provider.send('hardhat_setBalance', [role.address, '0x0']);
+          const before = await ctx.provider.send('eth_blockNumber', []);
+          await assert.rejects(
+            jointCommand(['enrol', '--record', file], { log: () => {} }),
+            /Deployer is short by [\d.]+ test BNB/
+          );
+          assert.equal(await ctx.provider.send('eth_blockNumber', []), before);
+          assert.equal(
+            loadJoint(file).transactions.some((t) => t.stage === 'register'),
+            false
+          );
+        } finally {
+          await ctx.close();
+          ctx.provider.destroy();
+        }
+      });
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+  it('resumes a mined keeper top-up once and finishes enrolment without topping up again', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'aegis-joint-keeper-'));
+    try {
+      await withNode(async () => {
+        const file = join(dir, 'joint.json');
+        await jointCommand(['start', '--record', file], { log: () => {} });
+        const ctx = await jointRuntime('local', false);
+        try {
+          await ctx.provider.send('hardhat_setBalance', [ctx.keeper.address, '0x0']);
+          let tx: string | undefined;
+          await assert.rejects(
+            jointCommand(['enrol', '--record', file], {
+              log: () => {},
+              beforeRecord(stage, receipt) {
+                if (stage === 'keeperFees') {
+                  tx = receipt.hash;
+                  throw Error('stop after keeper top-up');
+                }
+              },
+            }),
+            /stop after keeper top-up/
+          );
+          assert.ok(tx);
+          const funded = await ctx.provider.getBalance(ctx.keeper.address);
+          const sent = [];
+          await jointCommand(['enrol', '--record', file], {
+            log: () => {},
+            afterWrite(stage) {
+              sent.push(stage);
+            },
+          });
+          assert.ok(!sent.includes('keeperFees'));
+          assert.ok(sent.includes('compare'));
+          const before = await ctx.provider.send('eth_blockNumber', []);
+          await jointCommand(['enrol', '--record', file], { log: () => {} });
+          assert.equal(await ctx.provider.send('eth_blockNumber', []), before);
+          assert.ok(funded > (await ctx.provider.getBalance(ctx.keeper.address)));
+        } finally {
+          await ctx.close();
+          ctx.provider.destroy();
+        }
+      });
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+});

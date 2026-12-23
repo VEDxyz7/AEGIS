@@ -44,6 +44,20 @@ Two agents work at the same time: `tasks/AGENT_1_GIFT_CHECK.md`, which is done, 
 
 The live gift round is finished. Waiting for Yash: the contract and the task file for private spending.
 
+## Joint programme on the website
+
+24 December 2026. Plain screens only. Nothing was sent to a public network, and nothing was committed.
+
+| Check | Result |
+| --- | --- |
+| Browser tests | 75 passed: 19 family, 17 gifts, 13 joint, 18 shops, 8 workspace. Run in three parts at the same time, each in its own copy of the project |
+| `npx tsc --noEmit` and `npm run build` in `web/` | Passed, including the check for test wallets and local-only code |
+| Production build against BSC testnet, read-only and without a wallet | "Check with Zama" answered in 6.9 seconds. Agency 1's saved report matched, and its transaction link was right |
+
+- The local fixture now runs a finished 14-person joint programme with the joint commands. Agency 1's report is open, agency 2's is not, and agency 3's is held back.
+- **Not tested:** the agency and family screens of a joint programme with a real wallet on BSC testnet, publishing a report there, and the 200-person programme, whose file does not exist yet. The transaction link has no automatic test, because it shows only on BSC testnet.
+- **Known limit:** a report opened after the file was saved shows no transaction link until the file is exported again.
+
 ## Gift check and encryption test
 
 23 December 2026, from `tasks/AGENT_1_GIFT_CHECK.md`. No transaction was sent.

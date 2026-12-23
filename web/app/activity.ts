@@ -1,10 +1,11 @@
 import { Interface, type Provider } from 'ethers';
 import { abi, tokenAbi, type Programme } from './chain';
+import type { JointData } from './joint';
 
 export type PublicEvent = { name: string; args: Record<string, string>; block: number; hash: string; time?: number };
 /** The public, encrypted reference of one payment. Only the family can open the amount. */
 export type Payment = { household: string; hash: string; amount: `0x${string}` };
-export type SavedActivity = { chainId: number; address: string; token?: string; startBlock: number; throughBlock: number; events: PublicEvent[]; payments?: Payment[] };
+export type SavedActivity = { chainId: number; address: string; token?: string; startBlock: number; throughBlock: number; events: PublicEvent[]; payments?: Payment[] } & Partial<JointData>;
 export type LogSource = { getBlockNumber(): Promise<number>;
   getLogs(filter: { address: string; fromBlock: number; toBlock: number }): Promise<readonly { topics: readonly string[]; data: string; blockNumber: number; transactionHash: string }[]> };
 
@@ -19,6 +20,8 @@ export class ActivityLog {
   events: PublicEvent[] = [];
   token?: string;
   payments: Payment[] = [];
+  /** Only a joint programme's file has this. */
+  joint?: JointData;
   private seen = new Set<string>();
   private next: number;
   private programme: Programme;
@@ -48,6 +51,7 @@ export class ActivityLog {
     for (const event of saved.events) this.add(event);
     this.token = saved.token;
     this.payments = saved.payments ?? [];
+    if (saved.enrolment && saved.reports) this.joint = { enrolment: saved.enrolment, reports: saved.reports };
     this.next = saved.throughBlock + 1;
     return true;
   }

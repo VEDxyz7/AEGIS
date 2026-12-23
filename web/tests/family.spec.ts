@@ -1,42 +1,20 @@
 import { chromium, expect, test, type Page } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
-import { createCipheriv, randomBytes } from 'node:crypto';
 import { mkdtempSync, readFileSync, readdirSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { Contract, HDNodeWallet, Interface, JsonRpcProvider, getBytes, scrypt, toUtf8Bytes } from 'ethers';
+import { Contract, Interface } from 'ethers';
 import { combine } from '../app/family/combine';
 import { repeatReads } from '../app/family/repeat';
-import { ask, fixtures, slowly, watch } from './watch';
+import { PIN, ask, cardLink, enter, fixtures, onChain, openCard, slowly, wallet, watch } from './watch';
 
-// The public development phrase every local Hardhat node uses.
-const wallet = (index: number) => HDNodeWallet.fromPhrase('test '.repeat(11) + 'junk', undefined, `m/44'/60'/0'/0/${index}`);
-const PIN = '04291735';
-/** A card made here, apart from the operator command, so both sides are held to the written format. */
-async function cardLink(index: number) {
-  const salt = randomBytes(16), nonce = randomBytes(12);
-  const cipher = createCipheriv('aes-256-gcm', getBytes(await scrypt(toUtf8Bytes(PIN), salt, 131_072, 8, 1, 32)), nonce);
-  return `/family#card=${Buffer.concat([salt, nonce, cipher.update(getBytes(wallet(index).privateKey)), cipher.final(), cipher.getAuthTag()]).toString('hex')}`;
-}
 /** A card from the real operator command. Family 10 is account 17. */
 function operatorCard() {
   const text = execFileSync(process.execPath, ['scripts/wallet-cli.ts', 'card', '--family', '10', '--site', 'http://127.0.0.1:3022'],
     { cwd: '../contracts', encoding: 'utf8', env: { ...process.env, AEGIS_TEST_MNEMONIC: 'test '.repeat(11) + 'junk' } });
   return { link: /^http\S+$/m.exec(text)![0], pin: /^PIN: (\d{4} \d{4})$/m.exec(text)![1] };
 }
-async function enter(page: Page, pin = PIN) {
-  await page.getByLabel('Enter the PIN for your card').fill(pin);
-  await page.getByRole('button', { name: 'Open my record' }).click();
-}
-async function openCard(page: Page, index: number) { await page.goto(await cardLink(index)); await enter(page); }
 const values = (page: Page) => page.locator('.family-story dd');
-/** All tests share one chain, so each change is undone at the end. */
-async function onChain(work: (chain: JsonRpcProvider) => Promise<void>) {
-  const chain = new JsonRpcProvider(fixtures().rpc, 31337, { staticNetwork: true });
-  const snapshot = await chain.send('evm_snapshot', []);
-  try { await work(chain); } finally { await chain.send('evm_revert', [snapshot]); chain.destroy(); }
-}
-
 test('nothing leaves the page except through the tunnel', async ({ page }) => {
   const { rpc, direct } = await watch(page);
   await page.goto('/family');

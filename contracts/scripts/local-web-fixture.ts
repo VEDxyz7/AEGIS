@@ -4,11 +4,14 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { deploy, fullProgramme, meter, prepare } from './run-programme.ts';
 import { main, small } from './programmes.ts';
-import { runtime } from './runtime.ts';
+import { getFactory, runtime } from './runtime.ts';
 import { exportEvents } from './export-events.ts';
 import { publicRecord } from './deployment-record.ts';
 import { giftsCommand } from './gifts.ts';
 import { memoFor, receiptWallet } from './receipt.ts';
+import { demoShops } from './shopcode.ts';
+import { jointCommand } from './joint.ts';
+import { shopStart, walletAt } from './wallets.ts';
 
 /** Six made-up gifts. The first code is the public example: 0.005 TAZ. */
 const giftCodes = ['K7QF-2M9D-XW4R-8TB1', 'K7QF-2M9D-XW4R-8TB2', 'K7QF-2M9D-XW4R-8TB3', 'K7QF-2M9D-XW4R-8TB4', 'K7QF-2M9D-XW4R-8TB5', 'K7QF-2M9D-XW4R-8TB6'];
@@ -25,6 +28,15 @@ async function giftRound(dir: string, name: string, finished: boolean) {
   await run('count', '--from', from);
   if (finished) await run('finish', '--open-total');
   return JSON.parse(await readFile(record, 'utf8'));
+}
+
+/** The eight made-up shops, for the token of the finished programme. The record has the shape that web/scripts/sync-shops.mjs copies. */
+async function deployShops(token: string) {
+  const phrase = 'test '.repeat(11) + 'junk'; // the public development phrase
+  const shops = demoShops.map((name, i) => ({ name, address: walletAt(phrase, shopStart + i).address }));
+  const deployed = await (await getFactory('Shops', ctx.deployer)).deploy(token, shops.map(({ address }) => address));
+  const receipt = await deployed.deploymentTransaction()!.wait();
+  return { chainId: 31337, contract: await deployed.getAddress(), token, startBlock: receipt!.blockNumber, shops };
 }
 
 if (!process.env.AEGIS_WEB_FIXTURE_EXPORTS) throw Error('Set a local browser-fixture output directory');
@@ -44,6 +56,16 @@ try {
     if (stage === 'deploy') mainBlock = receipt.blockNumber;
     saveMain(stage, receipt);
   } });
+  // Before the small programme, because closing this one moves the local clock past two hours.
+  stage = 'joint programme';
+  const jointRecord = join(dir, 'joint-small.json');
+  const runJoint = (command: string, ...extra: string[]) => jointCommand([command, '--record', jointRecord, ...extra], { log() {} });
+  await runJoint('full');
+  // Agency 1's report is public, agency 2's is not, and agency 3's is held back because its groups are too small.
+  await runJoint('report', '--agency', '1');
+  await runJoint('report', '--agency', '3');
+  await exportEvents(jointRecord, join(process.env.AEGIS_WEB_FIXTURE_EXPORTS, 'joint-small.json'));
+  const jointFile = JSON.parse(await readFile(jointRecord, 'utf8'));
   stage = 'small deployment';
   const smallRecord = join(dir, 'small.json');
   const saveSmall = publicRecord(smallRecord, 31337, 'small', 1);
@@ -59,7 +81,9 @@ try {
   await exportEvents(smallRecord, join(process.env.AEGIS_WEB_FIXTURE_EXPORTS, 'small.json'));
   stage = 'gift rounds';
   const gifts = { finished: await giftRound(dir, 'gifts', true), open: await giftRound(dir, 'gifts-open', false) };
-  console.log(JSON.stringify({ rpc, gifts, main: await finished.aegis.getAddress(), small: await blank.getAddress(), mainBlock, smallBlock }));
+  stage = 'shops';
+  const shops = await deployShops(await finished.aegis.token());
+  console.log(JSON.stringify({ rpc, gifts, shops, joint: { address: jointFile.address, enrolment: jointFile.enrolment }, main: await finished.aegis.getAddress(), small: await blank.getAddress(), mainBlock, smallBlock }));
 } catch (error) {
   await server.close();
   console.error(`Local browser programme setup failed during ${stage}.`, error);

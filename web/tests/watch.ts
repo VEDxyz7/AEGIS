@@ -1,5 +1,7 @@
 import type { Page, WebSocketRoute } from '@playwright/test';
+import { createCipheriv, randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
+import { HDNodeWallet, JsonRpcProvider, getBytes, scrypt, toUtf8Bytes } from 'ethers';
 
 export const fixtures = () => JSON.parse(readFileSync('.playwright-fixture.json', 'utf8'));
 type Call = { host: string; method: string };
@@ -48,3 +50,45 @@ export const ask = (page: Page, url: string) => page.evaluate(async target => {
 
 /** Slow enough for the message about a new route to be seen. */
 export const slowly = () => new Promise<boolean>(resolve => setTimeout(() => resolve(true), 1_500));
+
+// The public development phrase every local Hardhat node uses.
+export const wallet = (index: number) => HDNodeWallet.fromPhrase('test '.repeat(11) + 'junk', undefined, `m/44'/60'/0'/0/${index}`);
+export const PIN = '04291735';
+/** A card made here, apart from the operator command, so both sides are held to the written format. */
+export async function cardLink(index: number) {
+  const salt = randomBytes(16), nonce = randomBytes(12);
+  const cipher = createCipheriv('aes-256-gcm', getBytes(await scrypt(toUtf8Bytes(PIN), salt, 131_072, 8, 1, 32)), nonce);
+  return `/family#card=${Buffer.concat([salt, nonce, cipher.update(getBytes(wallet(index).privateKey)), cipher.final(), cipher.getAuthTag()]).toString('hex')}`;
+}
+export async function enter(page: Page, pin = PIN) {
+  await page.getByLabel('Enter the PIN for your card').fill(pin);
+  await page.getByRole('button', { name: 'Open my record' }).click();
+}
+export async function openCard(page: Page, index: number) { await page.goto(await cardLink(index)); await enter(page); }
+/** All tests share one chain, so each change is undone at the end. */
+export async function onChain(work: (chain: JsonRpcProvider) => Promise<void>) {
+  const chain = new JsonRpcProvider(fixtures().rpc, 31337, { staticNetwork: true });
+  const snapshot = await chain.send('evm_snapshot', []);
+  try { await work(chain); } finally { await chain.send('evm_revert', [snapshot]); chain.destroy(); }
+}
+
+/** Everything this tab kept or shows, as one lower-case text. */
+export async function traces(page: Page) {
+  const kept = await page.evaluate(async () => {
+    const stores = await Promise.all((await indexedDB.databases()).map(({ name }) => new Promise<unknown>(resolve => {
+      const open = indexedDB.open(name!);
+      open.onerror = () => resolve(name);
+      open.onsuccess = () => {
+        const names = [...open.result.objectStoreNames], found: unknown[] = [name, names];
+        if (!names.length) { open.result.close(); resolve(found); return; }
+        const reading = open.result.transaction(names);
+        for (const store of names) { const all = reading.objectStore(store).getAll(); all.onsuccess = () => found.push(all.result); }
+        reading.oncomplete = () => { open.result.close(); resolve(found); };
+      };
+    })));
+    const caches = await window.caches.keys();
+    return JSON.stringify([location.href, document.cookie, { ...localStorage }, { ...sessionStorage }, history.state, stores, caches]);
+  });
+  const typed = await page.locator('input').evaluateAll(all => all.map(one => (one as HTMLInputElement).value));
+  return [kept, await page.content(), await page.locator('body').innerText(), ...typed].join('\n').toLowerCase();
+}

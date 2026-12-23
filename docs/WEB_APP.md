@@ -76,6 +76,17 @@ On an unclear receipt or slow decryption, show “Refund amount is still loading
 
 **Keep private.** Give every processed wallet identical visual treatment. Do not use colour, icons, titles, sorting, filters or hover text to distinguish zero, partial and full payments. Show no sizes, flags, decrypted values, balances, secret refund reasons, or attempt to infer them from timing. Do not label a marker “Paid.”
 
+## Joint programmes
+
+The programme list adds a joint programme only when its file is in `public/events/`: `joint-small.json` for 14 people, `joint.json` for 200. One row is a card, because one person can hold two.
+
+| Screen | Difference |
+| --- | --- |
+| Activity | Adds "One hidden list" and "Agency reports". Saved numbers are called checked only after "Check with Zama" reads the opened handles from the contracts and gets the same values. |
+| Registrar | No form. Three desks registered the cards. |
+| Agency | After settlement, the agency opens its own two numbers in private. It can then publish them with `openReport()`, after a second question. |
+| Family | A card with the hidden size zero gets its own explanation and no amounts. |
+
 ## Session privacy
 
 Keep decrypted fields, enrolment forms and permit material in memory for the current authorised session. Clear them on account, network or programme switch, disconnect, expiry and reload. Use session-scoped in-memory SDK storage and disable decrypted result persistence and telemetry. Do not put decrypted values, user signatures or permits in local storage, session storage, IndexedDB, cookies, URLs, browser history, logs, analytics, crash payloads, service-worker caches or shared exports. Use allow-listed plain-language errors to avoid exposing RPC payloads. Public requests may cache public status and event IDs only.

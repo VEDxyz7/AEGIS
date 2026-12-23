@@ -1,0 +1,512 @@
+import { expect, test, type Page } from '@playwright/test';
+import { execFileSync } from 'node:child_process';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { Contract, Interface, JsonRpcProvider, Wallet, ZeroHash, parseUnits, type TypedDataField } from 'ethers';
+import { preparePayment } from '../app/family/cash';
+import { caughtUp } from '../app/family/payments';
+import { hiddenPayment } from '../app/shopcode';
+import { shopsAbi } from '../app/shops';
+import { saveShops } from '../scripts/sync-shops.mjs';
+import files from '../app/family/encryption-files.json' with { type: 'json' };
+import { PIN, fixtures, onChain, openCard, traces, wallet, watch } from './watch';
+
+test.use({ actionTimeout: 15_000 });
+const FAMILY = 17; // It holds UAH 12,300.
+const section = (page: Page) => page.locator('section', { has: page.getByRole('heading', { name: 'Pay a shop' }) });
+const button = (page: Page, name: string) => section(page).getByRole('button', { name, exact: true });
+const cash = (page: Page) => page.getByRole('button', { name: 'Get my cash' });
+const canSpend = (page: Page, amount: string) => expect(section(page).getByText(`You can spend UAH ${amount}. You pay no fee.`)).toBeVisible({ timeout: 60_000 });
+async function fill(page: Page, shop: string, amount: string) {
+  if (shop) await page.getByRole('combobox', { name: 'Shop' }).selectOption({ label: `${shop} (demo)` });
+  await page.getByLabel('Amount in UAH').fill(amount);
+  await button(page, 'Pay').click();
+}
+async function pay(page: Page, shop: string, amount: string) { await fill(page, shop, amount); await button(page, 'Yes, pay').click(); }
+const paid = (page: Page, number: number) => expect(section(page).getByText(`Paid. Tell the shop this number: ${number}.`)).toBeVisible({ timeout: 60_000 });
+const receipt = (page: Page, text: string) => expect(section(page).getByText(`Your receipt: ${text}.`)).toBeVisible({ timeout: 60_000 });
+const rows = (page: Page) => section(page).locator('tbody tr');
+const shops = (chain: JsonRpcProvider) => new Contract(fixtures().shops.contract, ['function payments() view returns(uint64)', 'function lastPaymentOf(address) view returns(uint64)'], chain);
+
+async function demoTill(page: Page, shop: string) {
+  await page.goto('/shop');
+  await page.getByRole('button', { name: `View as ${shop} (demo)` }).click();
+}
+async function lookUp(page: Page, number: string) {
+  await page.getByLabel('Payment number').fill(number);
+  await page.getByRole('button', { name: 'Check this payment' }).click();
+}
+
+/** Pays without the page, for tests that need many payments. Shops are numbered from 1. */
+async function payDirectly(chain: JsonRpcProvider, payments: [amount: string, shop: number][]) {
+  const { withLocalCleartext } = await import('../app/local-cleartext');
+  const { contract, token } = fixtures().shops, family = new Wallet(wallet(FAMILY).privateKey, chain);
+  const pays = new Contract(token, ['function confidentialTransferAndCall(address,bytes32,bytes,bytes)'], family);
+  let nonce = await chain.getTransactionCount(family.address);
+  await withLocalCleartext(fixtures().rpc, family, family.address, async () => {}, async session => {
+    for (const [amount, shop] of payments) {
+      const { encryptedValues, inputProof } = await session.encrypt([{ type: 'euint64', value: hiddenPayment(parseUnits(amount, 6), shop) }], token);
+      await (await pays.confidentialTransferAndCall(contract, encryptedValues[0], inputProof, '0x', { nonce: nonce++, gasLimit: 16_000_000 })).wait();
+    }
+  });
+}
+const shopFacts = new Interface(shopsAbi);
+/** The payments whose hidden part a request asks for, and the shop that asks. */
+const partsIn = (body: string | null) => [JSON.parse(body ?? '[]')].flat().filter(call => call?.method === 'eth_call')
+  .map(call => shopFacts.parseTransaction({ data: call.params[0].data })).filter(call => call?.name === 'partOf').map(call => call!.args.map(Number) as [number, number]);
+
+test('the website uses exactly the shop code of the contracts, and copies only public facts', async () => {
+  expect(readFileSync('app/shopcode.ts', 'utf8')).toBe(readFileSync('../contracts/scripts/shopcode.ts', 'utf8'));
+  const dir = mkdtempSync(join(tmpdir(), 'aegis-shops-')), target = join(dir, 'shops.json');
+  try {
+    const record = fixtures().shops;
+    expect(saveShops({ ...record, contract: undefined }, target)).toBe(false);
+    expect(existsSync(target)).toBe(false);
+    expect(saveShops({ ...record, transactions: ['0x1'], shops: record.shops.map((shop: object) => ({ ...shop, key: 'private' })) }, target)).toBe(true);
+    expect(JSON.parse(readFileSync(target, 'utf8'))).toEqual(record);
+    for (const wrong of [{ token: '0x1234' }, { shops: record.shops.slice(0, 4) }, { shops: undefined }, { startBlock: '5' }]) expect(() => saveShops({ ...record, ...wrong }, target)).toThrow(/not valid/);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('a build refuses demo keys that are not two different shops, without printing them', async () => {
+  const build = (keys: string) => {
+    const program = `const { registerHooks } = await import('node:module');
+      registerHooks({ resolve: (name, context, next) => next(name === './gifts/receipt' ? './gifts/receipt.ts' : name, context) });
+      console.log((await import('./app/config.ts')).shopSettings().demoShops.map(shop => shop.number).join());`;
+    try { return execFileSync(process.execPath, ['--input-type=module', '-e', program], { encoding: 'utf8', stdio: 'pipe', env: { ...process.env, NEXT_PUBLIC_CHAIN_ID: '31337', NEXT_PUBLIC_EVENTS_BASE: '/test-events', NEXT_PUBLIC_DEMO_SHOP_KEYS: keys } }).trim(); }
+    catch (error) { return String((error as { stderr: string }).stderr); }
+  };
+  const [one, three, family] = [80, 82, FAMILY].map(index => wallet(index).privateKey);
+  expect(build(`${one},${three}`)).toBe('1,3');
+  expect(build('')).toBe('');
+  for (const wrong of [`${one},${family}`, one, `${one},${one}`, `${one},0x1234`, `${one},${three},${wallet(83).privateKey}`]) {
+    const refused = build(wrong);
+    expect(refused).toContain('NEXT_PUBLIC_DEMO_SHOP_KEYS must hold the keys of two different shops');
+    for (const key of [one, three, family]) expect(refused).not.toContain(key.slice(2));
+  }
+});
+
+test('answers from a server that is a block behind are asked again', async () => {
+  let head = 7, asked = 0;
+  const provider = { send: async () => `0x${(head++).toString(16)}` };
+  expect(await caughtUp(provider, 9, async () => ++asked, 1)).toBe(3);
+  await expect(caughtUp({ send: async () => '0x1' }, 9, async () => 0, 1)).rejects.toThrow('behind');
+});
+
+test('a payment always gets a fifth more gas than its estimate', async () => {
+  // The live estimate with eight shops was once 2,778,186, just below a fixed limit of 2,800,000. A payment that runs out of gas fails.
+  const chain = { estimateGas: async () => 2_778_186n } as unknown as JsonRpcProvider, { contract: to, token: asset } = fixtures().shops;
+  const { gasLimit, data } = await preparePayment({ chain, asset, to, family: wallet(FAMILY).address }, { handle: ZeroHash, proof: '0x01' });
+  expect(gasLimit).toBe(3_333_823n);
+  expect(data.startsWith('0xde642119')).toBe(true);
+});
+
+test('a family pays one shop, and only that shop sees it', async ({ page, context }) => {
+  await onChain(async chain => {
+    await chain.send('hardhat_setBalance', [wallet(FAMILY).address, '0x0']);
+    const { calls, direct, sent } = await watch(page);
+    await openCard(page, FAMILY);
+    await canSpend(page, '12,300');
+    await expect(section(page).getByText('No payments yet.')).toBeVisible();
+    await fill(page, 'City Pharmacy', '250');
+    await expect(section(page).getByText('Pay UAH 250 to City Pharmacy (demo)? Only you and this shop will know. Other people can see that this wallet paid one of eight shops.')).toBeVisible();
+    expect(sent()).toEqual([]);
+    await button(page, 'Yes, pay').dblclick();
+    await paid(page, 1);
+    await receipt(page, 'UAH 250 to City Pharmacy (demo)');
+    await expect(rows(page)).toHaveText(['1City Pharmacy (demo)UAH 250']);
+    // The wallet keeps a few millionths, which the page never shows.
+    await expect(page.locator('.family-story dd').last()).toHaveText('UAH 12,050');
+    expect(sent()).toEqual([{ host: 'sponsor.test', method: 'eth_sendRawTransaction' }]);
+    expect(calls.filter(call => call.method === 'pm_isSponsorable')).toHaveLength(1);
+    expect(direct).toEqual([]);
+    const block = await chain.getBlock('latest', true), [transaction] = block!.prefetchedTransactions;
+    expect([transaction.from, transaction.to, transaction.gasPrice]).toEqual([wallet(FAMILY).address, fixtures().shops.token, 0n]);
+    // The public last argument is empty: its length is the last word that is not padding.
+    expect(transaction.data.startsWith('0xde642119')).toBe(true);
+    expect(BigInt(`0x${transaction.data.slice(-64)}`)).toBe(0n);
+
+    const till = await context.newPage();
+    await demoTill(till, 'City Pharmacy');
+    await expect(till.getByText('Normal connection', { exact: true })).toBeVisible();
+    await lookUp(till, '1');
+    await expect(till.getByText('Payment 1: UAH 250 for your shop.')).toBeVisible({ timeout: 30_000 });
+    await till.getByRole('button', { name: 'Show my payments' }).click();
+    await expect(till.locator('tbody tr')).toHaveText([/^1UAH 250.* UTC$/], { timeout: 30_000 });
+    await expect(till.getByText('Waiting for the next pay-out: UAH 250')).toBeVisible();
+    expect((await till.content()).toLowerCase()).not.toContain(wallet(FAMILY).address.slice(2).toLowerCase());
+    await till.getByRole('button', { name: 'Leave this till' }).click();
+    await expect(till.getByText('UAH 250', { exact: false })).toHaveCount(0);
+    await till.getByRole('button', { name: 'View as Green Grocer (demo)' }).click();
+    await lookUp(till, '1');
+    await expect(till.getByText('This payment was not for your shop.')).toBeVisible({ timeout: 30_000 });
+    await till.getByRole('button', { name: 'Show my payments' }).click();
+    await expect(till.getByText('None of these payments was for your shop.')).toBeVisible({ timeout: 30_000 });
+    await expect(till.getByText('Waiting for the next pay-out: UAH 0')).toBeVisible();
+    for (const number of ['2', '99']) {
+      await lookUp(till, number);
+      await expect(till.getByText('There is no payment with this number yet.')).toBeVisible({ timeout: 30_000 });
+    }
+  });
+});
+
+test('a family pays twice, down to its last money, and a new visit shows both payments', async ({ page }) => {
+  await onChain(async () => {
+    const { sent } = await watch(page);
+    await openCard(page, FAMILY);
+    await canSpend(page, '12,300');
+    await pay(page, 'Corner Bakery', '99.99');
+    await receipt(page, 'UAH 99.99 to Corner Bakery (demo)');
+    await button(page, 'Make another payment').click();
+    await canSpend(page, '12,200.01');
+    await pay(page, 'Phone and Post', '12200.01');
+    await paid(page, 2);
+    await receipt(page, 'UAH 12,200.01 to Phone and Post (demo)');
+    await button(page, 'Make another payment').click();
+    await canSpend(page, '0');
+    await fill(page, 'Corner Bakery', '0.01');
+    await expect(section(page).getByText('That is more than you can spend.')).toBeVisible();
+    expect(sent()).toHaveLength(2);
+    await page.goto('about:blank');
+    await openCard(page, FAMILY);
+    await expect(rows(page)).toHaveText(['2Phone and Post (demo)UAH 12,200.01', '1Corner Bakery (demo)UAH 99.99'], { timeout: 60_000 });
+  });
+});
+
+test('only the last five payments are listed, all opened in one request', async ({ page }) => {
+  await onChain(async () => {
+    await watch(page);
+    await openCard(page, FAMILY);
+    for (let i = 1; i <= 6; i++) {
+      await canSpend(page, `12,${300 - (i - 1) * i / 2}`);
+      await pay(page, 'Baby Supplies', String(i));
+      await receipt(page, `UAH ${i} to Baby Supplies (demo)`);
+      await button(page, 'Make another payment').click();
+    }
+    await expect(rows(page)).toHaveText([6, 5, 4, 3, 2].map(i => `${i}Baby Supplies (demo)UAH ${i}`));
+  });
+});
+
+test('a wrong amount is refused before anything is encrypted or sent', async ({ page }) => {
+  const { calls, sent } = await watch(page);
+  await openCard(page, FAMILY);
+  await canSpend(page, '12,300');
+  const before = calls.length, amount = 'Type an amount such as 250 or 19.99.';
+  await fill(page, '', '5');
+  await expect(section(page).getByText('Choose a shop.')).toBeVisible();
+  for (const [typed, answer] of [['12300.01', 'That is more than you can spend.'], ['999999999999999999999999', 'That is more than you can spend.'], ['0', 'Type an amount above zero.'], ['0.00', 'Type an amount above zero.'],
+    ['1.234', amount], ['ten', amount], ['-5', amount], ['1e3', amount], ['1,250', amount], ['', amount]]) {
+    await fill(page, 'City Pharmacy', typed);
+    await expect(section(page).getByRole('alert')).toHaveText(answer);
+    await expect(button(page, 'Yes, pay')).toHaveCount(0);
+  }
+  await page.waitForTimeout(500);
+  expect(calls).toHaveLength(before);
+  expect(sent()).toEqual([]);
+});
+
+test('a payment above the balance pays nobody, and the receipt says so', async ({ page, context }) => {
+  await onChain(async () => {
+    // Two pages show the same balance. The second one spends almost all of it first.
+    await watch(page);
+    await openCard(page, FAMILY);
+    await canSpend(page, '12,300');
+    const other = await context.newPage();
+    await watch(other);
+    await openCard(other, FAMILY);
+    await canSpend(other, '12,300');
+    await pay(other, 'Green Grocer', '12000');
+    await receipt(other, 'UAH 12,000 to Green Grocer (demo)');
+    await pay(page, 'City Pharmacy', '1000');
+    await expect(section(page).getByText('Nobody was paid, because the wallet did not hold enough money.')).toBeVisible({ timeout: 60_000 });
+    await expect(section(page).getByText('Paid. Tell the shop', { exact: false })).toHaveCount(0);
+    await expect(rows(page)).toHaveText(['2Nobody was paidUAH 0', '1Green Grocer (demo)UAH 12,000']);
+    await button(page, 'Make another payment').click();
+    await canSpend(page, '300');
+  });
+});
+
+test('after a payment, the cash agent sees the same small rest, whichever shop it was', async ({ page }) => {
+  const { withLocalCleartext } = await import('../app/local-cleartext');
+  const { shops: { token }, agent, rpc } = fixtures(), transfer = new Interface(['event ConfidentialTransfer(address indexed from,address indexed to,bytes32 indexed amount)']);
+  for (const shop of ['Green Grocer', 'Phone and Post']) await onChain(async chain => {
+    await watch(page);
+    await openCard(page, FAMILY);
+    await canSpend(page, '12,300');
+    await pay(page, shop, '250');
+    await receipt(page, `UAH 250 to ${shop} (demo)`);
+    await cash(page).click();
+    await expect(page.getByText('Give all the money in your wallet (UAH 12,050)', { exact: false })).toBeVisible();
+    await page.getByRole('button', { name: 'Yes, give it to Corner Shop (demo)' }).click();
+    const sent = await chain.getTransactionReceipt(await page.locator('.hash').innerText({ timeout: 30_000 }));
+    const amount = sent!.logs.filter(log => log.address === token).map(log => transfer.parseLog(log)).find(event => event?.args.to === agent)!.args.amount;
+    const reader = new Wallet(wallet(70).privateKey, chain);
+    expect(reader.address).toBe(agent);
+    const opened = await withLocalCleartext(rpc, reader, agent, async () => {}, session => session.reveal([{ encryptedValue: amount, contractAddress: token }]));
+    // 16 millionths for one payment. The number of payments is public anyway.
+    expect(opened[amount as `0x${string}`]).toBe(12_050_000_016n);
+    await page.goto('about:blank');
+  });
+});
+
+for (const fate of ['reply lost', 'reply silent', 'tunnel lost'] as const) {
+  test(`a payment is sent only once: ${fate}`, async ({ page }) => {
+    await onChain(async chain => {
+      const { sent, tunnel, direct } = await watch(page, ({ method }) => {
+        if (method !== 'eth_sendRawTransaction') return undefined;
+        if (fate !== 'tunnel lost') return fate;
+        setTimeout(() => void tunnel.socket!.close(), 500);
+        return 'reply silent';
+      });
+      await openCard(page, FAMILY);
+      await canSpend(page, '12,300');
+      await pay(page, 'City Pharmacy', '250');
+      if (fate === 'tunnel lost') {
+        await expect(page.getByText('The private connection failed after your payment was sent. It may have gone through. Open the link on your card again. “Your payments” then shows whether the money arrived.')).toBeVisible({ timeout: 30_000 });
+        await expect(page.getByRole('button', { name: 'Try again' })).toHaveCount(0);
+        await page.waitForTimeout(3_000);
+      } else await receipt(page, 'UAH 250 to City Pharmacy (demo)');
+      expect(tunnel.attempts).toBe(1);
+      expect(sent()).toEqual([{ host: 'sponsor.test', method: 'eth_sendRawTransaction' }]);
+      expect(await shops(chain).payments()).toBe(1n);
+      expect(direct).toEqual([]);
+      if (fate !== 'tunnel lost') return;
+      // The next visit shows what happened.
+      await page.goto('about:blank');
+      await openCard(page, FAMILY);
+      await expect(rows(page)).toHaveText(['1City Pharmacy (demo)UAH 250'], { timeout: 60_000 });
+    });
+  });
+}
+
+test('while the result is unknown, only "Check again" is offered, for payments and for cash', async ({ page }) => {
+  await onChain(async chain => {
+    let lost = false;
+    const { sent } = await watch(page, ({ method }) => lost && method === 'eth_getTransactionReceipt' ? { error: { code: -32000, message: 'no answer' } } : undefined);
+    await openCard(page, FAMILY);
+    await canSpend(page, '12,300');
+    lost = true;
+    await pay(page, 'City Pharmacy', '250');
+    await expect(cash(page)).toBeDisabled();
+    await expect(button(page, 'Check again')).toBeVisible({ timeout: 40_000 });
+    await expect(section(page).getByRole('button')).toHaveText(['Check again']);
+    await expect(cash(page)).toBeDisabled();
+    // The first check is lost too, and still nothing new is signed.
+    await button(page, 'Check again').click();
+    await expect(button(page, 'Check again')).toBeDisabled();
+    await expect(button(page, 'Check again')).toBeEnabled({ timeout: 40_000 });
+    expect(sent()).toHaveLength(1);
+    lost = false;
+    await button(page, 'Check again').click();
+    await paid(page, 1);
+    await receipt(page, 'UAH 250 to City Pharmacy (demo)');
+    expect(sent()).toHaveLength(1);
+
+    lost = true;
+    await button(page, 'Make another payment').click();
+    await cash(page).click();
+    await expect(page.getByText('Give all the money in your wallet (UAH 12,050)', { exact: false })).toBeVisible();
+    await page.getByRole('button', { name: 'Yes, give it to Corner Shop (demo)' }).click();
+    await expect(page.getByRole('button', { name: 'Check again' })).toBeVisible({ timeout: 40_000 });
+    await expect(button(page, 'Pay')).toBeDisabled();
+    lost = false;
+    await page.getByRole('button', { name: 'Check again' }).click();
+    await expect(page.getByText('Show this code to Corner Shop (demo)')).toBeVisible({ timeout: 30_000 });
+    await canSpend(page, '0');
+    expect(sent()).toHaveLength(2);
+    expect(await shops(chain).payments()).toBe(1n);
+  });
+});
+
+test('a sponsor that refuses a payment leaves the money where it is', async ({ page }) => {
+  await onChain(async chain => {
+    const { sent } = await watch(page, ({ method }) => method === 'pm_isSponsorable' ? { result: { sponsorable: false } } : undefined);
+    await openCard(page, FAMILY);
+    await canSpend(page, '12,300');
+    await pay(page, 'City Pharmacy', '250');
+    await expect(section(page).getByText('The fee sponsor did not accept this request. Nothing was sent.')).toBeVisible({ timeout: 30_000 });
+    expect(sent()).toEqual([]);
+    expect(await shops(chain).payments()).toBe(0n);
+    await expect(button(page, 'Pay')).toBeEnabled();
+    await expect(cash(page)).toBeEnabled();
+  });
+});
+
+test('the shop, the amount, the number and the key are written nowhere', async ({ page }) => {
+  await onChain(async () => {
+    const logs: string[] = [], addresses: string[] = [], notes: string[] = [];
+    page.on('console', message => logs.push(message.text()));
+    page.on('pageerror', error => logs.push(String(error)));
+    page.on('request', request => addresses.push(`${request.url()} ${request.postData() ?? ''}`));
+    await page.exposeFunction('seenNote', (note: unknown) => notes.push(JSON.stringify(note)));
+    await page.addInitScript(() => window.addEventListener('aegis-note', event => (window as any).seenNote((event as CustomEvent).detail)));
+    let refuse = true;
+    const { direct } = await watch(page, ({ method }) => refuse && method === 'eth_estimateGas' ? { error: { code: -32000, message: 'no answer' } } : undefined);
+    await openCard(page, FAMILY);
+    await canSpend(page, '12,300');
+    await page.getByRole('combobox', { name: 'Shop' }).selectOption({ label: 'City Pharmacy (demo)' });
+    await page.getByLabel('Amount in UAH').fill('4321.09');
+    // Typed but not sent: it is in the field and nowhere in the page's HTML.
+    expect(await page.content()).not.toContain('4321');
+    expect(await page.content()).not.toMatch(/<option[^>]*value="\d+"[^>]*selected/);
+    await button(page, 'Pay').click();
+    await button(page, 'Yes, pay').click();
+    const error = section(page).getByRole('alert');
+    await expect(error).toHaveText('The request did not finish. Nothing was sent. Try again.', { timeout: 30_000 });
+    refuse = false;
+    await pay(page, 'City Pharmacy', '4321.09');
+    await receipt(page, 'UAH 4,321.09 to City Pharmacy (demo)');
+    // Everything outside the visible text: address bar, cookies, storage, history entry and databases.
+    const [kept] = (await traces(page)).split('\n');
+    const source = await (await page.request.get('/family')).text();
+    const everything = [kept, source, ...logs, ...addresses, ...notes].join('\n').toLowerCase();
+    // 4,321,089,987 is the hidden number, amount and shop together.
+    for (const secret of ['4321.09', '4,321.09', '4321090000', '4321089987', 'pharmacy', wallet(FAMILY).privateKey.slice(2), wallet(FAMILY).address.slice(2), PIN]) {
+      expect(everything.includes(secret.toLowerCase()), `${secret} was found`).toBe(false);
+    }
+    expect(page.url()).toMatch(/\/family$/);
+    expect(direct).toEqual([]);
+  });
+});
+
+test('every visit loads both encryption files, before the PIN and without a payment', async ({ page }) => {
+  const loaded: string[] = [];
+  page.on('response', response => { const { pathname } = new URL(response.url()); if (pathname.startsWith('/encryption/')) loaded.push(`${response.status()} ${pathname}`); });
+  await watch(page);
+  const both = [files.publicKey, files.crs].map(({ sha256 }) => `200 /encryption/${sha256}.bin`).sort();
+  await openCard(page, 75).catch(() => {}); // A wallet that no programme enrolled.
+  await expect(page.getByText('This family is not enrolled in these programmes.')).toBeVisible({ timeout: 60_000 });
+  expect(loaded.sort()).toEqual(both);
+  loaded.length = 0;
+  await page.goto('/family?demo');
+  await canSpend(page, '12,300');
+  expect(loaded.sort()).toEqual(both);
+});
+
+test('the demo family prepares a payment and sends nothing', async ({ page }) => {
+  const { calls, sent, direct } = await watch(page);
+  await page.goto('/family?demo');
+  await canSpend(page, '12,300');
+  await pay(page, 'City Pharmacy', '250');
+  await expect(section(page).getByText('This is a public demo family, so nothing was paid.', { exact: false })).toBeVisible({ timeout: 60_000 });
+  expect(calls.filter(call => call.method === 'eth_estimateGas')).toHaveLength(1);
+  expect(calls.filter(call => call.host === 'sponsor.test')).toEqual([]);
+  expect(sent()).toEqual([]);
+  expect(direct).toEqual([]);
+});
+
+test('without a shops file nobody can pay, and the rest of the page works', async ({ page }) => {
+  const { tunnel } = await watch(page);
+  const real = JSON.parse(readFileSync('public/test-events/shops.json', 'utf8'));
+  for (const answer of [{ status: 404 }, { json: { ...real, chainId: 97 } }, { json: { ...real, token: real.contract } }]) {
+    await page.route('**/test-events/shops.json', route => route.fulfill(answer));
+    await page.goto('about:blank');
+    await openCard(page, FAMILY);
+    await expect(section(page).getByText('Paying a shop is not set up yet.')).toBeVisible({ timeout: 60_000 });
+    await expect(cash(page)).toBeEnabled();
+  }
+  expect(tunnel.attempts).toBe(3);
+  await page.route('**/test-events/shops.json', route => route.fulfill({ status: 404 }));
+  await page.goto('/shop');
+  await expect(page.getByText('No shops are set up yet.')).toBeVisible();
+});
+
+test('a till asks about 20 payments at a time, so no server learns which one was for the shop', async ({ page }) => {
+  await onChain(async chain => {
+    // Shop 3 gets payments 2 and 22. Shop 5 gets the others.
+    await payDirectly(chain, Array.from({ length: 22 }, (_, i) => [String(i + 1), i === 1 || i === 21 ? 3 : 5]));
+    const asked: [number, number][] = [], methods = new Set<string>();
+    page.on('request', request => { if (request.url().startsWith(fixtures().rpc)) { asked.push(...partsIn(request.postData())); for (const { method } of [JSON.parse(request.postData() ?? '[]')].flat()) methods.add(method); } });
+    const group = (first: number) => Array.from({ length: 20 }, (_, i) => first + 19 - i);
+    const questions = () => asked.splice(0);
+    await demoTill(page, 'City Pharmacy');
+    for (const [number, answer, first] of [['22', 'Payment 22: UAH 22 for your shop.', 3], ['21', 'This payment was not for your shop.', 3], ['2', 'Payment 2: UAH 2 for your shop.', 1]] as const) {
+      await lookUp(page, number);
+      await expect(page.getByText(answer)).toBeVisible({ timeout: 30_000 });
+      expect(questions()).toEqual(group(first).map(payment => [payment, 3]));
+    }
+    await page.getByRole('button', { name: 'Show my payments' }).click();
+    await expect(page.locator('tbody tr')).toHaveText([/^22UAH 22\d{1,2} \w{3} 20\d\d, \d\d:\d\d UTC$/], { timeout: 30_000 });
+    expect(questions()).toEqual(group(3).map(payment => [payment, 3]));
+    // Another shop asks for exactly the same payments.
+    await page.getByRole('button', { name: 'Leave this till' }).click();
+    await page.getByRole('button', { name: 'View as Green Grocer (demo)' }).click();
+    await page.getByRole('button', { name: 'Show my payments' }).click();
+    await expect(page.getByText('None of these payments was for your shop.')).toBeVisible({ timeout: 30_000 });
+    expect(questions()).toEqual(group(3).map(payment => [payment, 1]));
+    expect(methods.has('eth_getLogs')).toBe(false);
+  });
+});
+
+test('a till waits for a server that does not know the newest payment yet', async ({ page }) => {
+  await onChain(async chain => {
+    await payDirectly(chain, [['250', 3]]);
+    let behind = 2;
+    await page.route(`${fixtures().rpc}/**`, async route => {
+      const calls = JSON.parse(route.request().postData() ?? 'null'), late = partsIn(route.request().postData()).length > 0 && behind-- > 0;
+      if (!late) return route.fallback();
+      const answers = await (await route.fetch()).json();
+      const asks = (id: number) => partsIn(JSON.stringify(calls.find((call: { id: number }) => call.id === id))).length > 0;
+      await route.fulfill({ json: answers.map((answer: { id: number }) => asks(answer.id) ? { ...answer, result: ZeroHash } : answer) });
+    });
+    await demoTill(page, 'City Pharmacy');
+    await lookUp(page, '1');
+    await expect(page.getByText('Payment 1: UAH 250 for your shop.')).toBeVisible({ timeout: 30_000 });
+    expect(behind).toBeLessThan(1);
+  });
+});
+
+test('a shopkeeper opens the till with the shop’s own wallet', async ({ page }) => {
+  const rpc = new JsonRpcProvider(fixtures().rpc, 31337, { staticNetwork: true });
+  // Plays a wallet extension. The shops' keys come from the public development phrase.
+  await page.exposeFunction('shopWalletSign', (index: number, text: string) => {
+    const { domain, types: { EIP712Domain: _, ...types }, message } = JSON.parse(text) as { domain: object; types: Record<string, TypedDataField[]>; message: Record<string, unknown> };
+    return wallet(index).signTypedData(domain, types, message);
+  });
+  await page.exposeFunction('chainRequest', (method: string, params: unknown[]) => rpc.send(method, params));
+  await page.addInitScript(addresses => {
+    const w = window as any, heard: Record<string, ((...args: unknown[]) => void)[]> = {};
+    let index = 17, chain = '0x7a69';
+    w.useWallet = (next: number) => { index = next; heard.accountsChanged?.forEach(tell => tell([addresses[index]])); };
+    w.useChain = (next: string) => { chain = next; heard.chainChanged?.forEach(tell => tell(next)); };
+    w.ethereum = { on: (name: string, tell: () => void) => (heard[name] ??= []).push(tell), removeListener() {},
+      request: async ({ method, params = [] }: { method: string; params?: string[] }) => method === 'eth_accounts' || method === 'eth_requestAccounts' ? [addresses[index]]
+        : method === 'eth_chainId' ? chain : method === 'eth_signTypedData_v4' ? w.shopWalletSign(index, params[1]) : w.chainRequest(method, params) };
+  }, Object.fromEntries([17, 80, 82].map(index => [index, wallet(index).address])));
+  const connect = page.getByRole('button', { name: 'Connect the shop’s wallet' });
+  try {
+    await onChain(async () => {
+      const family = await page.context().newPage();
+      await watch(family);
+      await openCard(family, FAMILY);
+      await canSpend(family, '12,300');
+      await pay(family, 'City Pharmacy', '19.99');
+      await receipt(family, 'UAH 19.99 to City Pharmacy (demo)');
+
+      await page.goto('/#activity');
+      await page.getByRole('link', { name: 'Open a shop’s till' }).click();
+      await connect.click();
+      await expect(page.getByText('This wallet is not one of the shops. Connect the shop’s own wallet.')).toBeVisible({ timeout: 30_000 });
+      await page.evaluate(() => { (window as any).useWallet(82); (window as any).useChain('0x61'); });
+      await connect.click();
+      await expect(page.getByText('Switch your wallet to the shops’ network and try again.')).toBeVisible();
+      await page.evaluate(() => (window as any).useChain('0x7a69'));
+      await connect.click();
+      await expect(page.getByRole('heading', { name: 'City Pharmacy (demo)' })).toBeVisible();
+      for (const wrong of ['', '0', 'abc', '-1']) {
+        await lookUp(page, wrong);
+        await expect(page.getByText('Type the payment number that the customer tells you.')).toBeVisible();
+      }
+      await lookUp(page, '1');
+      await expect(page.getByText('Payment 1: UAH 19.99 for your shop.')).toBeVisible({ timeout: 30_000 });
+      // Another shop's wallet starts with an empty till.
+      await page.evaluate(() => (window as any).useWallet(80));
+      await expect(page.getByText('19.99', { exact: false })).toHaveCount(0);
+      await connect.click();
+      await expect(page.getByRole('heading', { name: 'Green Grocer (demo)' })).toBeVisible();
+      await lookUp(page, '1');
+      await expect(page.getByText('This payment was not for your shop.')).toBeVisible({ timeout: 30_000 });
+    });
+  } finally { rpc.destroy(); }
+});

@@ -2,10 +2,12 @@ import { ZeroHash, computeAddress, type JsonRpcProvider } from 'ethers';
 import { ActivityLog, type SavedActivity } from '../activity';
 import { contract, money, token, withDemoFamily, type Address, type Programme } from '../chain';
 import { readFamily, type FamilyData } from '../family';
+import { shopsContract, type Shops } from '../shops';
 import { DECRYPT_MS, askAhead } from './ahead';
+import { caughtUp, findPayments, withReceipts, type Receipt } from './payments';
 
 export type Place = { programme: Programme; log: ActivityLog };
-export type Statement = Omit<FamilyData, 'wallet'> & { wallet?: bigint; closed: boolean };
+export type Statement = Omit<FamilyData, 'wallet'> & { wallet?: bigint; closed: boolean; payments?: Receipt[] };
 type Chain = { rpc: string; chainId: number; provider: JsonRpcProvider; logProvider: JsonRpcProvider };
 
 /** Loads the saved activity files from this site. No outside service is asked. */
@@ -34,24 +36,32 @@ async function hasClosed(programme: Programme, provider: JsonRpcProvider) {
   return BigInt(block!.timestamp) >= closesAt;
 }
 
-/** Opens the record and the wallet balance in one session. The key only signs decryption requests here. */
-export function openStatement({ rpc, chainId, provider, logProvider }: Chain, place: Place, key: string): Promise<Statement> {
+const lastPayment = (shops: Shops, provider: JsonRpcProvider, wallet: string) => shopsContract(shops.contract, provider).lastPaymentOf(wallet) as Promise<bigint>;
+const assetOf = async ({ programme, log }: Place, provider: JsonRpcProvider) => (log.token ?? await contract(programme.address, provider).token()) as Address;
+
+/** Opens the record, the wallet balance and the family's last payments together. The key only signs decryption requests here. `payments` is missing when no shop takes this programme's money. */
+export function openStatement({ rpc, chainId, provider, logProvider }: Chain, place: Place, shops: Shops | undefined, key: string): Promise<Statement> {
   return withDemoFamily({ rpc, chainId, timeout: DECRYPT_MS }, key, async session => {
     const wallet = await session.signer.getAddress();
-    const [data, closed] = await Promise.all([askAhead(session, chainId, wallet, provider).then(ready => readFamily({ ...place, provider, logProvider }, wallet, ready)),
+    const taken = shops && (await assetOf(place, provider)).toLowerCase() === shops.token.toLowerCase();
+    const ready = await askAhead(session, chainId, wallet, provider);
+    const both = taken ? withReceipts(ready, shops, lastPayment(shops, provider, wallet).then(last => findPayments(shops, provider, last))) : undefined;
+    const [data, closed] = await Promise.all([readFamily({ ...place, provider, logProvider }, wallet, both?.session ?? ready),
       hasClosed(place.programme, provider)]);
-    return { ...data, closed };
+    return { ...data, closed, payments: both?.receipts() };
   });
 }
 
-/** Opens only the wallet balance, after money has moved. */
-export function openBalance({ rpc, chainId, provider }: Chain, { programme }: Place, key: string): Promise<bigint> {
+/** Opens the wallet balance and the last payments again, after money has moved in `block`. */
+export function openWallet({ rpc, chainId, provider }: Chain, place: Place, shops: Shops | undefined, key: string, block: number): Promise<Pick<Statement, 'wallet' | 'payments'>> {
   return withDemoFamily({ rpc, chainId, timeout: DECRYPT_MS }, key, async session => {
     const wallet = await session.signer.getAddress();
-    const asset = await contract(programme.address, provider).token() as Address;
-    const [ready, handle] = await Promise.all([askAhead(session, chainId, wallet, provider), token(asset, provider).confidentialBalanceOf(wallet) as Promise<Address>]);
-    if (handle === ZeroHash) return 0n;
-    return BigInt((await ready.reveal([{ encryptedValue: handle, contractAddress: asset }]))[handle] as bigint);
+    const asset = await assetOf(place, provider), ready = await askAhead(session, chainId, wallet, provider);
+    const [handle, last] = await caughtUp(provider, block, () => Promise.all([token(asset, provider).confidentialBalanceOf(wallet) as Promise<Address>,
+      shops ? lastPayment(shops, provider, wallet) : 0n]));
+    const both = shops && withReceipts(ready, shops, findPayments(shops, provider, last));
+    const plain = handle === ZeroHash ? {} : await (both?.session ?? ready).reveal([{ encryptedValue: handle, contractAddress: asset }]);
+    return { wallet: BigInt(plain[handle] as bigint ?? 0n), payments: both?.receipts() };
   });
 }
 

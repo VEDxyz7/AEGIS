@@ -4,9 +4,9 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { cleanCode, receiptWallet } from '../app/gifts/receipt';
-import { rateText, taz } from '../app/gifts/round';
+import { answerText, rateText, taz } from '../app/gifts/round';
 import { saveGiftRound } from '../scripts/sync-gifts.mjs';
-import { ask, fixtures, slowly, watch } from './watch';
+import { ask, fixtures, slowly, traces, watch } from './watch';
 
 // Made up for local tests. See contracts/scripts/local-web-fixture.ts. The first one is the public example.
 const EXAMPLE = 'K7QF-2M9D-XW4R-8TB1', SECOND = 'K7QF-2M9D-XW4R-8TB2', UNKNOWN = '0000-0000-0000-0000';
@@ -20,26 +20,6 @@ async function enter(page: Page, code: string) {
 }
 const counted = (page: Page, amount: string) => expect(page.getByText(`Your gift of ${amount} TAZ was counted.`)).toBeVisible({ timeout: 60_000 });
 
-/** Everything this tab kept or shows, as one lower-case text. */
-async function traces(page: Page) {
-  const kept = await page.evaluate(async () => {
-    const stores = await Promise.all((await indexedDB.databases()).map(({ name }) => new Promise<unknown>(resolve => {
-      const open = indexedDB.open(name!);
-      open.onerror = () => resolve(name);
-      open.onsuccess = () => {
-        const names = [...open.result.objectStoreNames], found: unknown[] = [name, names];
-        if (!names.length) { open.result.close(); resolve(found); return; }
-        const reading = open.result.transaction(names);
-        for (const store of names) { const all = reading.objectStore(store).getAll(); all.onsuccess = () => found.push(all.result); }
-        reading.oncomplete = () => { open.result.close(); resolve(found); };
-      };
-    })));
-    const caches = await window.caches.keys();
-    return JSON.stringify([location.href, document.cookie, { ...localStorage }, { ...sessionStorage }, history.state, stores, caches]);
-  });
-  const typed = await page.locator('input').evaluateAll(all => all.map(one => (one as HTMLInputElement).value));
-  return [kept, await page.content(), await page.locator('body').innerText(), ...typed].join('\n').toLowerCase();
-}
 /** The ways a code, its key and its address could be written down. */
 async function secretsOf(code: string) {
   const { address, privateKey } = await receiptWallet(code);
@@ -273,6 +253,25 @@ test('a gift check whose connection stops midway asks for the code again', async
   await counted(page, '0.00623');
   expect(watched.tunnel.attempts).toBe(2);
   expect(watched.direct).toEqual([]);
+});
+
+test('a gift stays on the screen when the first connection ends, and the page does not load itself again', async ({ page }) => {
+  const { tunnel, direct } = await watch(page, undefined, attempt => attempt === 1 || slowly());
+  await page.goto('/gifts/check');
+  await connected(page);
+  await enter(page, SECOND);
+  await counted(page, '0.00623');
+  await tunnel.socket!.close();
+  await expect(page.getByText('The private connection has ended. The result below was already checked.')).toBeVisible({ timeout: 30_000 });
+  await page.waitForTimeout(3_000);
+  await counted(page, '0.00623');
+  expect(tunnel.attempts).toBe(1);
+  expect(direct).toEqual([]);
+});
+
+test('each answer of the contract has its own words', () => {
+  const said = (answer: string) => `Families were paid at least the value of these gifts: ${answer}.`;
+  expect([0n, 1n, 2n, 3n].map(answerText)).toEqual([said('Not answered yet'), said('Waiting for the signed answer'), said('Yes'), said('No')]);
 });
 
 test('a gift check whose connection fails twice stops, and never goes around Nym', async ({ page }) => {

@@ -1,12 +1,14 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import { isAddress, isHexString, parseUnits } from 'ethers';
+import { Contract, isAddress, isHexString, parseUnits } from 'ethers';
 import { ActivityLog, summarise, transfersTo, type SavedActivity, type Summary } from './activity';
 import { contract, gas, money, names, rpcProvider, statusLabels, token, wallet, withDemoFamily, withWallet, zeroRefund,
   type Address, type Encrypted, type Programme, type Step, type WalletSession } from './chain';
 import { readFamily, tryAnotherFamily, type Attempt, type FamilyData } from './family';
 import { Home } from './home';
+import { jointAbi, readOpened, reportText, type JointData, type Report } from './joint';
+import { JointPanel } from './joint-panel';
 
 type View = 'Home' | 'Activity' | 'Registrar' | 'Agency' | 'Family';
 type Round = { status: bigint; next: bigint; covered: Address; funded: Address };
@@ -74,6 +76,9 @@ export default function Workspace({ chainId, rpc, logRpc, programmes, demoKey }:
   const [covered, setCovered] = useState<bigint>();
   const [refund, setRefund] = useState<bigint>();
   const [approved, setApproved] = useState<boolean>();
+  const [joint, setJoint] = useState<JointData>();
+  const [report, setReport] = useState<Report & { open: boolean }>();
+  const [publishing, setPublishing] = useState(false);
   const [family, setFamily] = useState<FamilyData>();
   const generation = useRef(1);
   const walletRead = useRef(0);
@@ -106,17 +111,17 @@ export default function Workspace({ chainId, rpc, logRpc, programmes, demoKey }:
   }, [chainId]);
 
   useEffect(() => {
-    if (family === undefined && refund === undefined && covered === undefined) return;
+    if (family === undefined && refund === undefined && covered === undefined && report === undefined) return;
     const expiry = setTimeout(() => {
       generation.current++;
-      setFamily(undefined); setRefund(undefined); setCovered(undefined); setBusy(''); setNotice('');
+      setFamily(undefined); setRefund(undefined); setCovered(undefined); setReport(undefined); setPublishing(false); setBusy(''); setNotice('');
     }, 5 * 60_000);
     return () => clearTimeout(expiry);
-  }, [family, refund, covered]);
+  }, [family, refund, covered, report]);
 
   const clear = useCallback(() => {
     generation.current++; setSession(value => value + 1);
-    setCovered(undefined); setRefund(undefined); setFamily(undefined);
+    setCovered(undefined); setRefund(undefined); setFamily(undefined); setReport(undefined); setPublishing(false);
     setRole(undefined); setApproved(undefined); setDemo(false); setAttempt(undefined);
     setCoverage(['', '', '']); setAddress(''); setSize(''); setLocking(false);
     setOffer(''); setAck(false); setBusy(''); setProblem(''); setNotice(''); setRefreshProblem(false);
@@ -152,6 +157,7 @@ export default function Workspace({ chainId, rpc, logRpc, programmes, demoKey }:
     try {
       const log = await activityFor(programme);
       if (!current()) return;
+      setJoint(log.joint);
       if (log.events.length) setSummary(summarise(log.events));
       if (complete.current.has(id) && shown.current === id && !force) { setRefreshProblem(false); return; }
       if (!fixed.current.has(programme.address)) {
@@ -213,7 +219,7 @@ export default function Workspace({ chainId, rpc, logRpc, programmes, demoKey }:
   }
   function selectProgramme(next: number) {
     clear();
-    if (next !== selection) { selected.current = programmes[next].address; shown.current = ''; setState(undefined); setSummary(undefined); setSelection(next); }
+    if (next !== selection) { selected.current = programmes[next].address; shown.current = ''; setState(undefined); setSummary(undefined); setJoint(undefined); setSelection(next); }
   }
   async function connect() {
     setProblem('');
@@ -330,6 +336,21 @@ export default function Workspace({ chainId, rpc, logRpc, programmes, demoKey }:
     }, setRefund);
   }
 
+  /** A joint programme only. The agency reads its own two numbers before it decides whether everyone may see them. */
+  function revealReport() {
+    void action(async session => {
+      const { spent, people } = await new Contract(programme.address, jointAbi, provider).reportOf(agency) as { spent: Address; people: Address };
+      const plain = await session.reveal([pair(spent), pair(people)]);
+      return { spent: BigInt(plain[spent] as bigint), people: BigInt(plain[people] as bigint), open: !!(await readOpened(programme, provider)).reports[agency] };
+    }, setReport);
+  }
+  function publishReport() {
+    void action(session => session.send(() => new Contract(programme.address, jointAbi, session.signer).openReport(gas)),
+      () => { setPublishing(false); setReport(current => current && { ...current, open: true }); }, 'Your report is public now.');
+  }
+
+  // One person can hold two cards, so a joint programme never calls a row a family.
+  const [Row, row, rows] = programme.joint ? ['Card', 'card', 'cards'] : ['Family', 'family', 'families'];
   const columns = summary ? [...summary.order, ...names.map((_, i) => i).filter(i => !summary.order.includes(i))] : [];
   const count = Math.max(state?.count ?? 0, summary?.count ?? 0);
   const contractUrl = chainId === 97 && configured ? `https://testnet.bscscan.com/address/${programme.address}` : undefined;
@@ -355,17 +376,17 @@ export default function Workspace({ chainId, rpc, logRpc, programmes, demoKey }:
       {view !== 'Home' && aegis && !state && !summary && !refreshProblem && <p role="status">Loading programme activity…</p>}
 
       {view === 'Activity' && <section><h1>Programme activity</h1>
-        <p className="intro">Every row looks the same on purpose. Each enrolled family gets the same step in every round, even when that agency does not cover it and the hidden amount is zero. This record shows progress, not who was paid.</p>
+        <p className="intro">Every row looks the same on purpose. Each enrolled {row} gets the same step in every round, even when that agency does not cover it and the hidden amount is zero. This record shows progress, not who was paid.</p>
         {summary && <>
-          <dl className="summary"><div><dt>Enrolled families</dt><dd>{count}</dd></div><div><dt>Family list</dt><dd>{state?.locked || summary.locked ? 'Locked' : 'Open'}</dd></div>
+          <dl className="summary"><div><dt>{programme.joint ? 'Cards' : 'Enrolled families'}</dt><dd>{count}</dd></div><div><dt>{Row} list</dt><dd>{state?.locked || summary.locked ? 'Locked' : 'Open'}</dd></div>
             <div><dt>Closes</dt><dd>{state ? formatDate(state.close) : 'Loading…'}</dd></div></dl>
           <div className="section-head"><h2>Steps completed</h2><span><b className="mark solid"/> Processed <b className="mark"/> Pending</span></div>
-          {count ? <div className="grid-scroll" tabIndex={0} role="group" aria-label="Family activity grid"><table><thead><tr><th scope="col">Family</th>
+          {count ? <div className="grid-scroll" tabIndex={0} role="group" aria-label={`${Row} activity grid`}><table><thead><tr><th scope="col">{Row}</th>
             {columns.map(i => { const { status, next } = summary.round(i); return <th scope="col" key={i}>{names[i]}<small>{state?.active === i && status === 2 ? 'Processing' : statusLabels[status]} · {next}/{count}</small></th>; })}</tr></thead>
-            <tbody>{Array.from({ length: count }, (_, h) => <tr key={h}><th scope="row">Family {String(h + 1).padStart(2, '0')}</th>
+            <tbody>{Array.from({ length: count }, (_, h) => <tr key={h}><th scope="row">{Row} {String(h + 1).padStart(2, '0')}</th>
               {columns.map(i => {
                 const done = summary.markers.has(`${h}:${i}`); return <td key={i}><span className={done ? 'mark solid' : 'mark'} aria-label={done ? 'Processed' : 'Pending'} role="img"/></td>;
-              })}</tr>)}</tbody></table></div> : <p className="notice">No families are enrolled yet.</p>}
+              })}</tr>)}</tbody></table></div> : <p className="notice">No {rows} are enrolled yet.</p>}
           <div className="bottom-line"><span>{summary.swept ? 'Leftover money moved to the relief treasury' : 'Leftover money has not moved yet'}</span>
             <span>{summary.order.length ? `${summary.order.length} confirmed rounds` : 'No confirmed rounds yet'}</span>
             {contractUrl && <a href={contractUrl} target="_blank" rel="noreferrer">Public contract</a>}</div>
@@ -376,11 +397,15 @@ export default function Workspace({ chainId, rpc, logRpc, programmes, demoKey }:
               {chainId === 97 && <> · <a href={transactionLink(event.hash)} target="_blank" rel="noreferrer">View transaction</a></>}
             </li>)}
           </ul></details>}
+          {joint && <JointPanel key={programme.address} programme={programme} saved={joint} provider={provider} rpc={rpc} chainId={chainId}/>}
         </>}
-        <p><a href="/gifts">See the private gifts</a></p>
+        <p><a href="/gifts">See the private gifts</a> · <a href="/shop">Open a shop’s till</a></p>
       </section>}
 
-      {view === 'Registrar' && <section><h1>Enrol families</h1><p className="intro">Add the wallets approved for this programme, then lock the roster.</p>
+      {view === 'Registrar' && programme.joint && <section><h1>Enrolment</h1>
+        <p>Three desks registered the cards in this programme. A contract then compared the cards on encrypted data and locked the list.</p>
+        <p>Nobody can add a card here.</p></section>}
+      {view === 'Registrar' && !programme.joint && <section><h1>Enrol families</h1><p className="intro">Add the wallets approved for this programme, then lock the roster.</p>
         {!connected ? <div className="empty"><p>Connect the registrar wallet.</p><p>The registrar is independent of the agencies. It checks each family once, enters its size and which agencies cover it, then locks the list. Those answers are encrypted before they leave the browser.</p></div> : !ready ? <p role="status">Loading programme status…</p> : !ownRegistrar ? <p>This wallet cannot enrol families.</p> :
           <div className="split"><div>{state?.locked ? <p className="notice">The roster is locked. No more wallets can be added.</p> :
             <form onSubmit={enrol} className="form"><label>Family wallet<input value={address} onChange={e => setAddress(e.target.value)} placeholder="Wallet address" required autoComplete="off" /></label>
@@ -396,14 +421,14 @@ export default function Workspace({ chainId, rpc, logRpc, programmes, demoKey }:
 
       {view === 'Agency' && <section><h1>{agency >= 0 ? names[agency] : 'Fund a round'}</h1><p className="intro">Set your offer, follow the round and view your own settlement.</p>
         {!connected ? <div className="empty"><p>Connect your agency wallet.</p>
-          <ol><li>See how many people you cover in total. You never see which families they are.</li>
-            <li>Offer one amount per person. The contract collects your deposit and tops up each covered family to its limit.</li>
-            <li>After closing, open your own refund. It is released only when it cannot reveal a single family’s payment.</li></ol></div> : !ready || !role ? <p role="status">Checking wallet access…</p> : !round || !state ? <p>This wallet is not an agency in the selected programme.</p> :
+          <ol><li>See how many people you cover in total. You never see which {rows} they are.</li>
+            <li>Offer one amount per person. The contract collects your deposit and tops up each covered {row} to its limit.</li>
+            <li>After closing, open your own refund. It is released only when it cannot reveal a single {row}’s payment.</li></ol></div> : !ready || !role ? <p role="status">Checking wallet access…</p> : !round || !state ? <p>This wallet is not an agency in the selected programme.</p> :
           <><dl className="summary"><div><dt>Per-person limit</dt><dd>{money(state.cap)}</dd></div><div><dt>Round status</dt><dd>{statusLabels[Number(round.status)]}</dd></div><div><dt>Wallets processed</dt><dd>{Number(round.next)} / {state.count}</dd></div></dl>
             <p className="agency-context">Closes {formatDate(state.close)}
               {round.status === 0n && state.now < state.close && ` · Token approval ${approved === undefined ? 'unavailable' : approved ? 'active' : 'needed'}`}
               {summary?.order.includes(agency) && ` · Confirmation order ${summary.order.indexOf(agency) + 1} of ${names.length}`}</p>
-            <div className="split"><div>{!state.locked ? <p>Waiting for the registrar to lock the roster.</p> : <>
+            <div className="split"><div>{!state.locked ? <p>{programme.joint ? 'Waiting for the card list to be locked.' : 'Waiting for the registrar to lock the roster.'}</p> : <>
               {round.status === 0n && <form onSubmit={fund} className="form"><label>Offer per person (UAH)<input inputMode="decimal" value={offer} onChange={e => { setOffer(e.target.value); setAck(false); }} required autoComplete="off" /></label>
                 {above && <div className="notice" role="alert"><p>Your offer is above the programme limit. Your per-person offer will be capped at {money(state.cap)}. Your deposit will use the capped rate.</p><label className="inline"><input type="checkbox" checked={ack} onChange={e => setAck(e.target.checked)} /> Use the capped rate</label></div>}
                 {state.now >= state.close && <p>This programme has closed to new offers.</p>}
@@ -417,6 +442,12 @@ export default function Workspace({ chainId, rpc, logRpc, programmes, demoKey }:
               {round.status === 3n && <p>Payments processed. Waiting for settlement.</p>}
               {round.status >= 4n && <><h2>{round.status === 4n ? 'Settlement' : 'Returned deposit'}</h2><button className="outline" disabled={!!busy} onClick={revealRefund}>{round.status === 4n ? 'Reveal my refund' : 'Reveal returned deposit'}</button>
                 {refund !== undefined && <p className="notice">{refund === 0n && round.status === 4n ? zeroRefund : money(refund)}</p>}</>}
+              {programme.joint && round.status === 4n && <><h2>My report</h2>
+                {!report ? <button className="outline" disabled={!!busy} onClick={revealReport}>Open my report in private</button> : <>
+                  <p className="notice">{reportText(report)}</p>
+                  {report.open ? <p>This report is public.</p> : !publishing ? <><p>Only your agency can see this now.</p><button disabled={!!busy} onClick={() => setPublishing(true)}>Publish my report</button></> :
+                    <><p>Everyone will see what you spent and how many people you helped. No family is shown. You cannot take it back.</p>
+                      <button disabled={!!busy} onClick={publishReport}>Yes, publish it</button> <button className="text" disabled={!!busy} onClick={() => setPublishing(false)}>Back</button></>}</>}</>}
             </>}</div><aside><h2>Covered people</h2><p>Only your agency can view this aggregate.</p>
               {covered !== undefined ? <p className="big">{covered.toString()}</p> : <button className="outline" disabled={!state.locked || !!busy} onClick={() => action(async s => BigInt((await s.reveal([pair(round.covered)]))[round.covered] as bigint), setCovered)}>Reveal covered people</button>}
             </aside></div></>}
@@ -433,10 +464,11 @@ export default function Workspace({ chainId, rpc, logRpc, programmes, demoKey }:
           : !ready || !role ? <p role="status">Checking wallet access…</p> : !role.enrolled ? <p>This wallet is not enrolled in the selected programme.</p>
           : !family && <button disabled={!!busy} onClick={revealFamily}>View my payments</button>)}
         {demo && !family && !busy && <button onClick={viewDemo}>View as a demo family</button>}
-        {family && <><dl className="family-story"><div><dt>Received earlier</dt><dd>{money(family.earlier)}</dd></div><div><dt>Received now</dt><dd>{money(family.now)}</dd></div><div className="total"><dt>Total received</dt><dd>{money(family.total)}</dd></div><div><dt>Your family limit</dt><dd>{money(family.limit)}</dd></div></dl>
+        {family && <>{programme.joint && family.size === 0n ? <p className="notice">This card has no limit of its own. If you registered at another desk, your money is on your first card. If not, ask the desk to check it.</p> : <>
+          <dl className="family-story"><div><dt>Received earlier</dt><dd>{money(family.earlier)}</dd></div><div><dt>Received now</dt><dd>{money(family.now)}</dd></div><div className="total"><dt>Total received</dt><dd>{money(family.total)}</dd></div><div><dt>Your family limit</dt><dd>{money(family.limit)}</dd></div></dl>
           <p className="hint">“Received now” is the latest payment that added to the total.</p>
           <p className="bottom-line">Family size {family.size.toString()} <span>Remaining {money(family.limit - family.total)}</span></p>
-          {!family.receipts.length ? <p>No payments have been processed yet.</p> : <details><summary>Private receipts</summary><ul>{family.receipts.map((receipt, i) => <li key={i}>{names[receipt.agency]} · {money(receipt.value)}{receipt.time !== undefined && ` · ${formatDate(BigInt(receipt.time))}`}</li>)}</ul></details>}
+          {!family.receipts.length ? <p>No payments have been processed yet.</p> : <details><summary>Private receipts</summary><ul>{family.receipts.map((receipt, i) => <li key={i}>{names[receipt.agency]} · {money(receipt.value)}{receipt.time !== undefined && ` · ${formatDate(BigInt(receipt.time))}`}</li>)}</ul></details>}</>}
           {demo ? <div className="attempt"><h2>Now try to look at someone else</h2>
             <p>This sends a real request, with the same key, to open a payment made to a different family.</p>
             <button className="outline" disabled={!!busy} onClick={tryDemo}>Try to open another family’s payment</button>

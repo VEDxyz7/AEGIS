@@ -7,7 +7,7 @@ type Waiting = { call: Call; resolve: (answer: Answer) => void; reject: (reason:
 
 /** Facts that stay true while the page is open. One answer serves every later question. */
 const lasting = new Set(['token()', 'closesAt()', 'getVersion()', 'getCurrentKmsContextId()', 'persistAllowed(bytes32,address)',
-  'getContextSignersAndThresholdFromExtraData(bytes)'].map(name => id(name).slice(0, 10)));
+  'getContextSignersAndThresholdFromExtraData(bytes)', 'getCoprocessorSigners()', 'getThreshold()'].map(name => id(name).slice(0, 10)));
 
 function readCall(rpc: string, input: RequestInfo | URL, init?: RequestInit): Call | undefined {
   if (input instanceof Request || new URL(String(input)).href !== new URL(rpc).href || !init?.body) return;

@@ -20,6 +20,16 @@ const localChain = {
   },
 } as const;
 
+/** Values a local contract has opened to everyone. It needs no wallet. */
+export async function openLocalPublic(rpc: string, handles: Address[]) {
+  const provider = rpcProvider(rpc, 31337);
+  try {
+    if (!hasFhevmRuntimeConfig()) setFhevmRuntimeConfig({ logger: { debug() {}, warn() {}, error() {} } });
+    const opened = await createFhevmCleartextClient({ provider, chain: localChain }).decryptPublicValues({ encryptedValues: handles });
+    return handles.map((_, i) => BigInt(opened[i].value as bigint));
+  } finally { provider.destroy(); }
+}
+
 export async function withLocalCleartext<T>(rpc: string, signer: JsonRpcSigner | Wallet, account: string,
   checkAccount: () => Promise<void>, work: (session: Omit<WalletSession, 'send'>) => Promise<T>) {
   if (!['127.0.0.1', 'localhost', '[::1]'].includes(new URL(rpc).hostname)) throw new Error('network');

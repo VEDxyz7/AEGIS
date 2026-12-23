@@ -15,6 +15,8 @@ const problems = [];
 if (process.env.NEXT_PUBLIC_CHAIN_ID !== '31337') {
   if (existsSync('public/test-events')) problems.push('public/test-events holds local activity. Delete that folder and build again.');
   if (existsSync('.next/server/app/encrypt-test') || existsSync('.next/server/app/encrypt-test.html')) problems.push('The build contains the encryption test page. Build again without NEXT_PUBLIC_ENCRYPT_TEST.');
+  const { publicKey, crs } = JSON.parse(readFileSync('app/family/encryption-files.json', 'utf8'));
+  if (![publicKey, crs].every(({ sha256 }) => existsSync(`public/encryption/${sha256}.bin`))) problems.push('An encryption file is missing. Run node scripts/save-encryption-files.mjs.');
   for (const root of ['.next/static', '.next/server/app']) {
     for (const file of readdirSync(root, { recursive: true, encoding: 'utf8' })) {
       // Server scripts stay on the host. Everything else here is sent to visitors.

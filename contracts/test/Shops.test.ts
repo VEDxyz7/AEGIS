@@ -7,6 +7,8 @@ const notPublic = /not (allowed|authorized) for public decryption|not publicly d
 const refused = (action, reason: RegExp) => assert.rejects(action, reason);
 const wait = async sent => (await sent).wait();
 const uah = (amount: number) => BigInt(Math.round(amount * 100)) * 10_000n;
+/** What a shop gets. The family pays 16 millionths less than the amount, and gets the shop number back as change. */
+const price = (amount: number) => uah(amount) - 16n;
 
 async function open(count = 8, families = 3) {
   const all = await ethers.getSigners();
@@ -27,6 +29,9 @@ const part = async (c, payment, n, who = c.shops[n - 1]) => decrypt64(await c.co
 const total = async (c, n) => decrypt64(await c.contract.totalOf(n), c.at, c.shops[n - 1]);
 const seen = (c, payment) => Promise.all(c.shops.map((_, i) => part(c, payment, i + 1)));
 const steps = receipt => receipt.logs.map(log => `${log.address} ${log.topics[0]}`).join();
+const transfers = (c, receipt) => receipt.logs.filter(log => log.address === c.tk).map(log => c.token.interface.parseLog(log)).filter(e => e?.name === 'ConfidentialTransfer').map(e => e.args);
+
+const acl = new ethers.Interface(['event Allowed(address indexed caller, address indexed account, bytes32 handle)', 'event AllowedForDecryption(address indexed caller, bytes32[] handlesList)']);
 
 describe('Private spending', function () {
   this.timeout(240_000);
@@ -46,22 +51,23 @@ describe('Private spending', function () {
     const c = await open(), [family, other] = c.wallets;
     const receipt = await pay(c, family, 250, 3);
     assert.equal(await c.contract.payments(), 1n);
-    const value = hiddenPayment(uah(250), 3);
-    assert.deepEqual(await seen(c, 1), c.shops.map((_, i) => i === 2 ? value : 0n));
-    assert.equal(await total(c, 3), value);
-    assert.equal(await holds(c, family), 12_300n * UNIT - value);
+    assert.deepEqual(await seen(c, 1), c.shops.map((_, i) => i === 2 ? price(250) : 0n));
+    assert.deepEqual(readPayment(await part(c, 1, 3)), { amount: uah(250), shop: 0 });
+    assert.equal(await total(c, 3), price(250));
+    assert.equal(await holds(c, family), uah(12_300) - price(250));
     // The family opens the token's own record of the payment, with the amount and the shop.
-    const events = receipt.logs.filter(log => log.address === c.tk).map(log => c.token.interface.parseLog(log)).filter(e => e?.name === 'ConfidentialTransfer');
-    const { from, to, amount } = events[0].args;
-    assert.deepEqual([from, to], [family.address, c.at]);
-    assert.deepEqual(readPayment(await decrypt64(amount, c.tk, family)), { amount: 250n * UNIT, shop: 3 });
+    const [payment, change, sentBack] = transfers(c, receipt);
+    assert.deepEqual([payment, change, sentBack].map(({ from, to }) => [from, to]), [[family.address, c.at], [c.at, family.address], [c.at, family.address]]);
+    assert.deepEqual(readPayment(await decrypt64(payment.amount, c.tk, family)), { amount: 250n * UNIT, shop: 3 });
+    assert.deepEqual([await decrypt64(change.amount, c.tk, family), await decrypt64(sentBack.amount, c.tk, family)], [3n, 0n]);
     // The contract keeps the same record, so the family finds its receipts without searching old blocks.
     const kept = await c.contract.paymentOf(1);
-    assert.deepEqual([kept.from, kept.previous, await c.contract.lastPaymentOf(family.address)], [family.address, 0n, 1n]);
+    const { timestamp } = await ethers.provider.getBlock(receipt.blockNumber);
+    assert.deepEqual([kept.from, kept.previous, kept.time, await c.contract.lastPaymentOf(family.address)], [family.address, 0n, BigInt(timestamp), 1n]);
     assert.deepEqual(readPayment(await decrypt64(kept.paid, c.at, family)), { amount: 250n * UNIT, shop: 3 });
     for (const who of [...c.shops, other, c.stranger]) await refused(decrypt64(kept.paid, c.at, who), cannotRead);
     // Nobody else can open that record, any shop's number for this payment, or any shop's total.
-    for (const who of [...c.shops, other, c.stranger]) await refused(decrypt64(amount, c.tk, who), cannotRead);
+    for (const { amount } of [payment, change, sentBack]) for (const who of [...c.shops, other, c.stranger]) await refused(decrypt64(amount, c.tk, who), cannotRead);
     for (let n = 1; n <= 8; n++) {
       for (const who of [...c.shops.filter((_, i) => i !== n - 1), family, other, c.stranger]) {
         await refused(part(c, 1, n, who), cannotRead);
@@ -71,7 +77,27 @@ describe('Private spending', function () {
         await refused(helpers.decryptPublicUint64({ euint64: handle }), notPublic);
       }
     }
-    await refused(helpers.decryptPublicUint64({ euint64: amount }), notPublic);
+    for (const { amount } of [payment, change, sentBack]) await refused(helpers.decryptPublicUint64({ euint64: amount }), notPublic);
+  });
+
+  it('gives access to the family and the shops, to nobody else, and opens nothing to the public', async () => {
+    const c = await open(), [family] = c.wallets;
+    const receipt = await pay(c, family, 250, 3);
+    const grants = receipt.logs.map(log => acl.parseLog(log)).filter(Boolean);
+    assert.deepEqual([...new Set(grants.map(e => e.name))], ['Allowed']);
+    const given = new Map();
+    for (const { args: { account, handle } } of grants) given.set(account, [...given.get(account) ?? [], handle]);
+    // Both contracts work with every number. Each shop gets its part of this payment and its new total.
+    given.delete(c.at); given.delete(c.tk);
+    for (const [i, shop] of c.shops.entries()) {
+      assert.deepEqual(given.get(shop.address), [await c.contract.partOf(1, i + 1), await c.contract.totalOf(i + 1)]);
+      given.delete(shop.address);
+    }
+    // The family gets its receipt, and for each of the three transfers the amount and its new balance.
+    assert.deepEqual([...given.keys()], [family.address]);
+    const own = new Set(given.get(family.address));
+    assert.equal(own.size, 7);
+    for (const handle of [(await c.contract.paymentOf(1)).paid, await c.token.confidentialBalanceOf(family.address), ...transfers(c, receipt).map(({ amount }) => amount)]) assert.ok(own.has(handle));
   });
 
   it('takes the same public steps for every shop, for too little money and for a wrong number', async () => {
@@ -90,6 +116,19 @@ describe('Private spending', function () {
     }
   });
 
+  it('leaves the same small rest for every shop, so the next receiver of the money learns nothing', async () => {
+    const c = await open(), [family] = c.wallets, agent = c.stranger;
+    let spent = 0n;
+    for (let shop = 1; shop <= 8; shop++) {
+      await pay(c, family, 250, shop);
+      spent += price(250);
+      assert.equal(await holds(c, family), uah(12_300) - spent);
+    }
+    // "Get my cash" hands over everything that is left. The rest is 16 millionths for each payment, and the number of payments is public.
+    const receipt = await wait(c.token.connect(family)['confidentialTransfer(address,bytes32)'](agent.address, await c.token.confidentialBalanceOf(family.address), gas));
+    assert.equal(await decrypt64(transfers(c, receipt)[0].amount, c.tk, agent), uah(12_300 - 8 * 250) + 8n * 16n);
+  });
+
   it('pays nobody when the family has too little money, and sends the money back for a wrong number', async () => {
     const c = await open(), [family] = c.wallets;
     await pay(c, family, 100, 5);
@@ -103,27 +142,26 @@ describe('Private spending', function () {
       assert.equal(await decrypt64((await c.contract.paymentOf(3 + i)).paid, c.at, family), 0n); // the receipt says so too
     }
     assert.equal(await holds(c, family), left);
-    assert.equal(await total(c, 5), hiddenPayment(uah(100), 5));
+    assert.equal(await total(c, 5), price(100));
     // A family can spend everything it has left, at the last shop too.
     await pay(c, family, 12_200, 8);
-    assert.deepEqual(readPayment(await total(c, 8)), { amount: 12_200n * UNIT, shop: 8 });
-    assert.equal(await holds(c, family), left - 12_200n * UNIT + 8n);
+    assert.equal(await total(c, 8), price(12_200));
+    assert.equal(await holds(c, family), 32n);
   });
 
   it('pays every shop at once, exactly what it earned, and starts again from zero', async () => {
     const c = await open(), [a, b] = c.wallets;
     await pay(c, a, 250, 3); await pay(c, b, 19.99, 3); await pay(c, a, 5, 8);
     const receipt = await wait(c.contract.connect(c.stranger).payOut(gas)); // anyone can
-    const expected = c.shops.map((_, i) => i === 2 ? hiddenPayment(uah(250), 3) + hiddenPayment(uah(19.99), 3) : i === 7 ? hiddenPayment(uah(5), 8) : 0n);
+    const expected = c.shops.map((_, i) => i === 2 ? price(250) + price(19.99) : i === 7 ? price(5) : 0n);
     assert.deepEqual(await Promise.all(c.shops.map(s => holds(c, s))), expected);
     for (let n = 1; n <= 8; n++) assert.equal(await total(c, n), 0n);
     // Every shop is in the record, with or without customers.
-    const to = receipt.logs.filter(log => log.address === c.tk).map(log => c.token.interface.parseLog(log)).filter(e => e?.name === 'ConfidentialTransfer').map(e => e.args.to);
-    assert.deepEqual(to, c.shops.map(s => s.address));
+    assert.deepEqual(transfers(c, receipt).map(({ to }) => to), c.shops.map(s => s.address));
     await wait(c.contract.payOut(gas));
     assert.deepEqual(await Promise.all(c.shops.map(s => holds(c, s))), expected);
     await pay(c, b, 7, 3);
-    assert.equal(await total(c, 3), hiddenPayment(uah(7), 3));
+    assert.equal(await total(c, 3), price(7));
   });
 
   it('gives each family a chain of its own receipts', async () => {
@@ -183,9 +221,9 @@ describe('Private spending', function () {
       }
       const family = pick(4), shop = pick(9), value = BigInt(1 + pick(400_000)) * 10_000n + BigInt(shop); // up to 4,000, to shops 0 to 8
       await send(c, c.wallets[family], value);
-      const works = value <= wallets[family] && shop >= 1 && shop <= 6;
-      if (works) { wallets[family] -= value; owed[shop - 1] += value; }
-      assert.deepEqual(await seen(c, ++number), c.shops.map((_, i) => works && i === shop - 1 ? value : 0n));
+      const works = value <= wallets[family] && shop >= 1 && shop <= 6, cost = value - BigInt(shop);
+      if (works) { wallets[family] -= cost; owed[shop - 1] += cost; }
+      assert.deepEqual(await seen(c, ++number), c.shops.map((_, i) => works && i === shop - 1 ? cost : 0n));
     }
     assert.deepEqual(await Promise.all(c.wallets.map(w => holds(c, w))), wallets);
     assert.deepEqual(await Promise.all(owed.map((_, i) => total(c, i + 1))), owed);
@@ -201,8 +239,8 @@ describe('Private spending', function () {
     const shops = (await ethers.getSigners()).slice(20, 25);
     const contract = await ethers.deployContract('Shops', [c.tk, shops.map(s => s.address)], gas), at = await contract.getAddress();
     await pay({ token: c.token, tk: c.tk, at }, c.families[0], 1_250.5, 4);
-    assert.deepEqual(readPayment(await decrypt64(await contract.partOf(1, 4), at, shops[3])), { amount: 1_250_500_000n, shop: 4 });
-    assert.equal(await balance(c, c.families[0]), 10_800n * UNIT - hiddenPayment(uah(1_250.5), 4));
+    assert.equal(await decrypt64(await contract.partOf(1, 4), at, shops[3]), price(1_250.5));
+    assert.equal(await balance(c, c.families[0]), 10_800n * UNIT - price(1_250.5));
     // Spending changes nothing in the programme's own record.
     assert.equal(await decrypt64(await c.aegis.receivedOf(0), c.at, c.families[0]), 10_800n * UNIT);
   });

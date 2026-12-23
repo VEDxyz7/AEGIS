@@ -24,6 +24,8 @@ const config: NextConfig = {
         { key: 'Cross-Origin-Opener-Policy', value: 'same-origin' },
         { key: 'Cross-Origin-Embedder-Policy', value: 'require-corp' },
       ] },
+      // Zama's public files are named after their content, so a saved copy is always the right one.
+      { source: '/encryption/:file', headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }] },
       ...['/family', '/gifts/check', '/encrypt-test'].map(source => ({ source, headers: [
         { key: 'Content-Security-Policy', value: privatePolicy },
         { key: 'Referrer-Policy', value: 'no-referrer' },

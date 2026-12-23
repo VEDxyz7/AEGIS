@@ -40,8 +40,42 @@ What others can see:
 - **Get my cash is a public step.** Anyone can see the wallet, the cash agent, the time and the fact that the wallet collected. The amount stays encrypted.
 - **The cash agent learns the amount.** The confidential token gives the receiver of a transfer access to it. This adds no `FHE.allow` in AEGIS. Tests prove that a stranger and the auditor are refused.
 - **Same steps for everyone.** Every enrolled family gets the button, paid or not. It opens only after the programme closes, and all families use one agent address. This keeps collection from showing who was paid, by which agency, or in which area.
-- **The page never encrypts.** Zama's encryption worker would go around the gate. A [test](NYM_REPORT.md#can-the-page-encrypt-over-nym) checked whether that can change.
+- **Encryption stays on the page.** Zama's encryption worker would go around the gate, so the page never uses it. Every visit loads Zama's two public files and checks its key as soon as the connection is ready, so nobody can tell from that who is about to pay.
 - **The public demo family never sends.** Its key signs decryption requests only.
+
+## Paying a shop
+
+All shops share one contract, `Shops.sol`. The family encrypts one number that holds the amount and the shop. Nothing public names either of them.
+
+| Who | What they learn from a payment |
+| --- | --- |
+| The family | Shop, amount and payment number |
+| The paid shop | Amount, payment number and the paying wallet |
+| The other shops | That this payment was not for them |
+| Everyone | The paying wallet, the time, and that it paid one of eight shops |
+| BNB's, Zama's and the sponsor's servers | The same as everyone, from a Nym exit |
+| The servers that a shop's till asks | Which shop looked at which 20 payments in a row. Never which of them were for it |
+
+These are the only access rights that `Shops.sol` gives to people. The token adds the family's own amounts and balance, as in any transfer. A test compares both with the full list in the receipt.
+
+| Reader | Value | Why |
+| --- | --- | --- |
+| The family | Its receipt, with the amount and the shop | It can check what it paid, and see when nobody was paid |
+| Each shop | Its own part of every payment. Zero for the others | It can check a customer's payment number |
+| Each shop | Its own money waiting for the next pay-out | It can check the pay-out |
+
+- **The rest in the wallet says nothing.** The shop number travels in the last digits of the amount, and the contract sends it back as change. Every payment then leaves 16 millionths in the wallet, whichever shop it was. Without this, the cash agent could read the shop from the last digits of the money it receives later.
+- **A till always asks about 20 payments together:** the latest 20, or an older group with fixed edges, such as 21 to 40. A question about payment 37 alone would tell BNB's and Zama's servers that it was probably for this shop.
+- **The payment number is public.** The family tells it to the shop. It leads to the paying wallet, like any transaction.
+
+Known limits:
+
+- A wallet that pays has probably received money.
+- The shop can look up the wallet's other public steps.
+- The till uses a normal connection. A shop that opens it right after each of its own payments could show by the timing which ones were for it.
+- A family that later collects cash shows the agent how much is left. An agent that knows the family's size can then guess how much it spent in shops, but not where.
+- A shop that returns money on the chain would show itself, so returns are in cash.
+- The keys of two demo shops are public by choice, so anyone can read what those two shops receive.
 
 ## The gift check
 

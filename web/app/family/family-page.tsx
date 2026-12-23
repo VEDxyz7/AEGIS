@@ -3,27 +3,32 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Wallet, computeAddress, isHexString } from 'ethers';
 import { contract, money, rpcProvider, type Programme } from '../chain';
-import { collect, confirm, prepare, type Order } from './cash';
+import { hiddenPayment } from '../shopcode';
+import { loadShops, wholeCents, type Shops } from '../shops';
+import { confirmCash, confirmPayment, prepareCash, preparePayment, sendOnce, type Order } from './cash';
 import { clearLink, loadAgain, openCard, takeCard } from './card';
 import { ConnectionStatus, Contacted, secondTry, usePrivateConnection } from './connection';
+import { SEPOLIA, encryptNumber, warmUp } from './encrypt';
 import { note } from './note';
-import { explain, findPlace, openBalance, openStatement, savedPlaces, type Place, type Statement } from './record';
+import { PayShop, type Pay } from './pay-shop';
+import { explain, findPlace, openStatement, openWallet, savedPlaces, type Place, type Statement } from './record';
 
 const SHOP = 'Corner Shop (demo)';
 
 const card = typeof window === 'undefined' ? undefined : takeCard();
 const PIN_DIGITS = 8;
 
-type Props = { chainId: number; rpc: string; logRpc: string; sponsorRpc: string; programmes: Programme[]; demoKey?: string; agent?: string; example?: string };
-type Cash = { step: 'start' | 'ask' | 'sending' | 'waiting' | 'done' | 'demo' } | { step: 'error'; text: string };
-const cashErrors: Record<string, string> = {
+type Props = { chainId: number; rpc: string; logRpc: string; sponsorRpc: string; programmes: Programme[]; demoKey?: string; agent?: string; example?: string; shopsFile: string };
+type Cash = { step: 'start' | 'ask' | 'sending' | 'waiting' | 'demo' } | { step: 'done'; hash: string } | { step: 'error'; text: string };
+type Kind = 'cash' | 'pay';
+const errors: Record<string, string> = {
   'never-paid': 'There is no money in this wallet.',
   'not-sponsored': 'The fee sponsor did not accept this request. Nothing was sent.',
   failed: 'The transfer failed. Your money is still in your wallet.',
 };
 const codeOf = (hash: string) => hash.slice(2, 10);
 
-export default function FamilyPage({ chainId, rpc, logRpc, sponsorRpc, programmes, demoKey, agent, example }: Props) {
+export default function FamilyPage({ chainId, rpc, logRpc, sponsorRpc, programmes, demoKey, agent, example, shopsFile }: Props) {
   const [demo, setDemo] = useState(false);
   const [key, setKey] = useState<string>();
   const [pin, setPin] = useState('');
@@ -31,7 +36,12 @@ export default function FamilyPage({ chainId, rpc, logRpc, sponsorRpc, programme
   const [record, setRecord] = useState<Statement>();
   const [problem, setProblem] = useState('');
   const [cash, setCash] = useState<Cash>({ step: 'start' });
-  const [hash, setHash] = useState('');
+  const [pay, setPay] = useState<Pay>({ step: 'form' });
+  const [shops, setShops] = useState<Shops>();
+  /** The request that runs now. Cash and payments move the same money, so only one can run. */
+  const [working, setWorking] = useState<Kind>();
+  /** A transfer that may have left, and whose result is not known yet. */
+  const [unknown, setUnknown] = useState<{ kind: Kind; hash: string }>();
   const place = useRef<Place>(undefined);
   const reading = useRef('');
   const pinInput = useRef<HTMLInputElement>(null);
@@ -41,7 +51,7 @@ export default function FamilyPage({ chainId, rpc, logRpc, sponsorRpc, programme
   const chain = useMemo(() => ({ rpc, chainId, provider: rpcProvider(rpc, chainId), logProvider: rpcProvider(logRpc, chainId) }), [rpc, logRpc, chainId]);
 
   // After the record has opened a lost connection is only reported, and the page never reloads over a transfer.
-  const { phase, setPhase, newRoute, connect } = usePrivateConnection({ rpc, chainId, provider: chain.provider, others: [logRpc, sponsorRpc], card,
+  const { phase, setPhase, newRoute, connect } = usePrivateConnection({ rpc, chainId, provider: chain.provider, others: [logRpc, sponsorRpc, ...(chainId === 97 ? [SEPOLIA] : [])], chains: chainId === 97 ? [SEPOLIA] : [], card,
     mayReload: () => !opened.current && !maybeSent.current });
 
   useEffect(() => {
@@ -61,23 +71,27 @@ export default function FamilyPage({ chainId, rpc, logRpc, sponsorRpc, programme
     return () => { clearTimeout(clear); window.removeEventListener('hashchange', newLink); };
   }, [demoKey, connect, setPhase]);
 
+  // The same for every visit, whoever it is and whether the family pays or not.
+  useEffect(() => { if (phase === 'ready') void warmUp(rpc, chainId).catch(() => {}); }, [phase, rpc, chainId]);
+
   const read = useCallback(async (secret: string, isDemo: boolean) => {
     if (reading.current === secret) return;
     reading.current = secret; setProblem('');
     try {
-      const places = await savedPlaces(isDemo ? programmes.slice(0, 1) : programmes, chainId);
+      const [places, list] = await Promise.all([savedPlaces(isDemo ? programmes.slice(0, 1) : programmes, chainId), loadShops(shopsFile, chainId)]);
       if (!await connect()) return;
       const found = await findPlace(places, secret, chain.logProvider);
       if (!found) { setProblem('This family is not enrolled in these programmes.'); return; }
       place.current = found;
-      const statement = await openStatement(chain, found, secret);
+      const statement = await openStatement(chain, found, list, secret);
       opened.current = true;
+      setShops(statement.payments && list);
       setRecord(statement);
     } catch (error) {
       // Only the error's kind. Its text can hold a wallet address.
       note({ what: 'record', error: `${(error as Error)?.name} ${(error as { code?: unknown })?.code ?? ''}`.trim() });
       reading.current = ''; setProblem('Your record could not be opened. Try again.'); }
-  }, [chain, chainId, connect, programmes]);
+  }, [chain, chainId, connect, programmes, shopsFile]);
   useEffect(() => { if (key) void read(key, demo); }, [key, demo, read]);
 
   async function unlock(event: FormEvent) {
@@ -89,47 +103,73 @@ export default function FamilyPage({ chainId, rpc, logRpc, sponsorRpc, programme
     if (opened) setKey(opened); else { setPinState('wrong'); pinInput.current?.focus(); }
   }
 
-  async function step(work: () => Promise<void>) {
+  async function step(kind: Kind, work: () => Promise<void>) {
     if (busy.current) return;
-    busy.current = true;
+    busy.current = true; setWorking(kind);
+    const show = kind === 'cash' ? setCash : setPay;
     try { await work(); }
     catch (error) {
       const code = error instanceof Error ? error.message : '';
       // These two answers are final: the sponsor refused the transfer, or the chain rejected it.
-      if (code === 'failed' || code === 'not-sponsored') { maybeSent.current = false; setHash(''); setCash({ step: 'error', text: cashErrors[code] }); }
+      if (code === 'failed' || code === 'not-sponsored') { settled(); show({ step: 'error', text: errors[code] }); }
       // Once a transfer may have left, any other problem means "not known yet". Only the same hash can answer.
-      else if (maybeSent.current) setCash({ step: 'waiting' });
-      else setCash({ step: 'error', text: cashErrors[code] ?? 'The request did not finish. Nothing was sent. Try again.' });
-    } finally { busy.current = false; }
+      else if (maybeSent.current) show({ step: 'waiting' });
+      else show({ step: 'error', text: errors[code] ?? 'The request did not finish. Nothing was sent. Try again.' });
+    } finally { busy.current = false; setWorking(undefined); }
   }
-  async function order(): Promise<Order> {
+  const settled = () => { maybeSent.current = false; setUnknown(undefined); };
+  async function order(to: string): Promise<Order> {
     const { programme } = place.current!;
-    return { chain: chain.provider, asset: await contract(programme.address, chain.provider).token() as string, agent: agent!, family: computeAddress(key!) };
+    return { chain: chain.provider, asset: await contract(programme.address, chain.provider).token() as string, to, family: computeAddress(key!) };
   }
-  async function finish(sent: string) {
-    await confirm(await order(), sent);
-    maybeSent.current = false;
-    setCash({ step: 'done' });
-    // Read the wallet again. The record keeps its history, and only the wallet's money has moved. Never show the old amount meanwhile.
+  /** The card's own key signs this one transfer. The public demo key never reaches this line. */
+  async function send(kind: Kind, preparing: ReturnType<typeof prepareCash>) {
+    let hash = '';
+    await sendOnce(chain.provider, preparing, new Wallet(key!), rpcProvider(sponsorRpc, chainId), chainId, value => { hash = value; maybeSent.current = true; setUnknown({ kind, hash }); });
+    return hash;
+  }
+  /** Reads the wallet again. The record keeps its history, and only the wallet's money has moved. Never show the old amount meanwhile. */
+  async function reopen(block: number) {
     setRecord(current => current && { ...current, wallet: undefined });
-    const wallet = await openBalance(chain, place.current!, key!).catch(() => undefined);
-    setRecord(current => current && { ...current, wallet });
+    const wallet = await openWallet(chain, place.current!, shops, key!, block).catch(() => undefined);
+    if (wallet) setRecord(current => current && { ...current, ...wallet });
+    return !!wallet;
   }
-  const give = () => step(async () => {
+  /** Meets the fee sponsor while the family reads the question. */
+  const greet = () => { if (!demo) void rpcProvider(sponsorRpc, chainId).send('eth_chainId', []).catch(() => {}); };
+
+  async function finishCash(hash: string) {
+    const { block } = await confirmCash(await order(agent!), hash);
+    settled(); setCash({ step: 'done', hash });
+    await reopen(block);
+  }
+  const giveCash = () => step('cash', async () => {
     setCash({ step: 'sending' });
-    const request = await order();
-    if (demo) { await prepare(request); setCash({ step: 'demo' }); return; }
-    let sent = '';
-    // The card's own key signs this one transfer. The public demo key never reaches this line.
-    await collect(request, new Wallet(key!), rpcProvider(sponsorRpc, chainId), chainId, value => { sent = value; maybeSent.current = true; setHash(value); });
-    await finish(sent);
+    const request = await order(agent!);
+    if (demo) { await prepareCash(request); setCash({ step: 'demo' }); return; }
+    await finishCash(await send('cash', prepareCash(request)));
   });
-  const ask = () => {
-    setCash({ step: 'ask' });
-    // Meet the fee sponsor while the family reads the question.
-    if (!demo) void rpcProvider(sponsorRpc, chainId).send('eth_chainId', []).catch(() => {});
-  };
-  const checkAgain = () => step(async () => { setCash({ step: 'sending' }); await finish(hash); });
+  const paidIn = useRef(0);
+  async function openReceipt(number: bigint) {
+    setPay({ step: 'done', number });
+    if (!await reopen(paidIn.current)) setPay({ step: 'done', number, unopened: true });
+  }
+  async function finishPayment(hash: string) {
+    const { block, number } = await confirmPayment(await order(shops!.contract), hash);
+    settled(); paidIn.current = block;
+    await openReceipt(number);
+  }
+  const payShop = (choice: { amount: bigint; shop: number }) => step('pay', async () => {
+    setPay({ step: 'preparing', ...choice });
+    const request = await order(shops!.contract);
+    const prepared = await preparePayment(request, await encryptNumber(rpc, chainId, hiddenPayment(choice.amount, choice.shop), request.asset, request.family));
+    if (demo) { setPay({ step: 'demo' }); return; }
+    setPay({ step: 'sending', ...choice });
+    await finishPayment(await send('pay', Promise.resolve(prepared)));
+  });
+  const checkCash = () => step('cash', async () => { const { hash } = unknown!; setCash({ step: 'sending' }); await finishCash(hash); });
+  const checkPayment = () => step('pay', () => finishPayment(unknown!.hash));
+  const free = !working && !unknown;
 
   const local = chainId === 31337;
   return <>
@@ -144,8 +184,10 @@ export default function FamilyPage({ chainId, rpc, logRpc, sponsorRpc, programme
         {isHexString(demoKey, 32) && <p><a className="button" href="/family?demo">View as a demo family</a></p>}</div>}
       {phase === 'refused' && <p className="error" role="alert">This card link can’t be used. Ask for a new card with a PIN.</p>}
       <ConnectionStatus phase={phase} newRoute={newRoute} local={local}/>
-      {phase === 'failed' && <p className="error" role="alert">{cash.step === 'done' ? 'The private connection has ended. Your transfer is complete.'
-        : hash ? 'The private connection failed after your transfer was sent. It may have gone through, and it cannot be paid twice. Open the link on your card again and check the money in your wallet.'
+      {phase === 'failed' && <p className="error" role="alert">{unknown?.kind === 'pay' ? 'The private connection failed after your payment was sent. It may have gone through. Open the link on your card again. “Your payments” then shows whether the money arrived.'
+        : pay.step === 'done' ? record?.payments?.some(({ number }) => number === pay.number) ? 'The private connection has ended. Your payment is finished.' : 'The private connection has ended. Open the link on your card again. “Your payments” then shows whether the money arrived.'
+        : cash.step === 'done' ? 'The private connection has ended. Your transfer is complete.'
+        : unknown ? 'The private connection failed after your transfer was sent. It may have gone through, and it cannot be paid twice. Open the link on your card again and check the money in your wallet.'
         : <>The private connection failed. Nothing was sent. <button className="text" onClick={() => loadAgain(card, false)}>Try again</button></>}</p>}
       {demo && phase !== 'failed' && <p className="notice">This is a demo family. It uses a public test key for a synthetic family, so anyone can open this one record.</p>}
       {card && !key && (phase === 'connecting' || phase === 'ready') && <form className="form" onSubmit={event => void unlock(event)}>
@@ -162,24 +204,31 @@ export default function FamilyPage({ chainId, rpc, logRpc, sponsorRpc, programme
         {record.wallet !== undefined && record.wallet > record.total && <p>Your wallet also holds money from another programme.</p>}
         <dl className="family-story"><div><dt>Your family limit</dt><dd>{money(record.limit)}</dd></div><div><dt>Received earlier</dt><dd>{money(record.earlier)}</dd></div>
           <div><dt>This payment</dt><dd>{money(record.now)}</dd></div><div><dt>Left under your limit</dt><dd>{money(record.limit - record.total)}</dd></div>
-          <div className="total"><dt>Money in your wallet</dt><dd>{record.wallet === undefined ? 'Checking' : money(record.wallet)}</dd></div></dl>
+          <div className="total"><dt>Money in your wallet</dt><dd>{record.wallet === undefined ? 'Checking' : money(wholeCents(record.wallet))}</dd></div></dl>
         <section aria-labelledby="cash"><h2 id="cash">Get my cash</h2>
           {!agent ? <p>Collection is not set up yet.</p>
             : !record.closed ? <><p>Collection opens when the programme closes, so the timing cannot show which agency paid you.</p><button disabled>Get my cash</button></>
             : <>
               {(cash.step === 'start' || cash.step === 'error') && <><p>Give your money to a local shop and receive cash. You pay no fee.</p>
                 {cash.step === 'error' && <p className="error" role="alert">{cash.text}</p>}
-                <button disabled={phase !== 'ready'} onClick={ask}>Get my cash</button></>}
-              {(cash.step === 'ask' || cash.step === 'sending') && <><p>Give all the money in your wallet ({money(record.wallet ?? 0n)}) to {SHOP}? They pay you in cash and will see the amount. Other people can see that this wallet collected, but not how much.</p>
+                <button disabled={phase !== 'ready' || !free} onClick={() => { setCash({ step: 'ask' }); greet(); }}>Get my cash</button></>}
+              {(cash.step === 'ask' || cash.step === 'sending') && <><p>Give all the money in your wallet ({money(wholeCents(record.wallet ?? 0n))}) to {SHOP}? They pay you in cash and will see the amount. Other people can see that this wallet collected, but not how much.</p>
                 {cash.step === 'sending' && <p className="status" role="status">{demo ? 'Preparing the transfer.' : 'Sending and waiting for confirmation. Keep this page open.'}</p>}
-                <div className="private-actions"><button disabled={cash.step === 'sending' || phase !== 'ready'} onClick={() => void give()}>Yes, give it to {SHOP}</button>
+                <div className="private-actions"><button disabled={!free || phase !== 'ready'} onClick={() => void giveCash()}>Yes, give it to {SHOP}</button>
                   <button className="text" disabled={cash.step === 'sending'} onClick={() => setCash({ step: 'start' })}>Not now</button></div></>}
               {cash.step === 'waiting' && <><p className="notice" role="status">Your transfer was sent, and the answer has not arrived yet. Checking again cannot pay twice.</p>
-                <button disabled={phase !== 'ready'} onClick={() => void checkAgain()}>Check again</button><p className="hash">{hash}</p></>}
-              {cash.step === 'done' && <div role="status"><p>Show this code to {SHOP}</p><p className="code">{codeOf(hash)}</p><p className="hash">{hash}</p></div>}
+                <button disabled={phase !== 'ready' || !!working} onClick={() => void checkCash()}>Check again</button><p className="hash">{unknown?.hash}</p></>}
+              {cash.step === 'done' && <div role="status"><p>Show this code to {SHOP}</p><p className="code">{codeOf(cash.hash)}</p><p className="hash">{cash.hash}</p></div>}
               {cash.step === 'demo' && <div role="status"><p className="notice">This is a public demo family, so nothing was sent.</p>
                 {example && <><p>This is the code from a real collection by another synthetic family.</p><p className="code">{codeOf(example)}</p><p className="hash">{example}</p></>}</div>}
             </>}
+        </section>
+        <section aria-labelledby="pay"><h2 id="pay">Pay a shop</h2>
+          {!shops ? <p>Paying a shop is not set up yet.</p>
+            : !record.closed ? <><p>Paying a shop opens when the programme closes, so the timing cannot show which agency paid you.</p><button disabled>Pay</button></>
+            : <PayShop shops={shops} record={record} pay={pay} demo={demo} free={free} checking={!!working} connected={phase === 'ready'}
+              onAsk={choice => { setPay({ step: 'ask', ...choice }); greet(); }} onPay={choice => void payShop(choice)} onBack={() => setPay({ step: 'form' })}
+              onCheck={() => void checkPayment()} onOpen={() => void step('pay', () => openReceipt((pay as { number: bigint }).number))}/>}
         </section>
       </>}
       {phase !== 'starting' && (key || (card && card !== 'refused')) && <Contacted local={local}/>}

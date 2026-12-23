@@ -4,7 +4,8 @@ import type { GenericStorage } from '@zama-fhe/sdk';
 
 export type Wallet = Eip1193Provider & { on?: (s: string, fn: (...args: unknown[]) => void) => void;
   removeListener?: (s: string, fn: (...args: unknown[]) => void) => void };
-export type Programme = { label: string; address: string; block: number; exported: string };
+/** In a joint programme several desks enrol, so one row is a card. One person can hold two. */
+export type Programme = { label: string; address: string; block: number; exported: string; joint?: boolean };
 export type Address = `0x${string}`;
 export type Encrypted = { type: 'euint8' | 'euint64'; value: bigint } | { type: 'ebool'; value: boolean };
 export const abi = [

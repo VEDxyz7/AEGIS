@@ -1,6 +1,7 @@
-import { siteSettings } from './config';
+import { jointProgrammes, siteSettings } from './config';
 import Workspace from './workspace';
 
 export default function Page() {
-  return <Workspace {...siteSettings()}/>;
+  const settings = siteSettings();
+  return <Workspace {...settings} programmes={[...settings.programmes, ...jointProgrammes()]}/>;
 }

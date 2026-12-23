@@ -1,7 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Wallet, isAddress } from 'ethers';
+import type { SavedActivity } from './activity';
 import { cleanCode } from './gifts/receipt';
+import type { Shops } from './shops';
 
 const chainId = Number(process.env.NEXT_PUBLIC_CHAIN_ID);
 const live = chainId === 97;
@@ -13,6 +15,17 @@ function programme(label: string, name: 'main' | 'small', address?: string, bloc
   try { saved = JSON.parse(readFileSync(join(process.cwd(), 'public/events', `${name}.json`), 'utf8')); } catch { /* Not exported yet. */ }
   if (saved.chainId !== chainId) saved = {};
   return { label, address: address || saved.address || '', block: Number(block || saved.startBlock || 0), exported: `${eventsBase}/${name}.json` };
+}
+
+/** Each joint programme is listed only once its activity file is there. Only the main page shows them, so `/family` keeps its own list. */
+export const jointProgrammes = () => [...jointProgramme('Joint programme, 14 people', 'joint-small'), ...jointProgramme('Joint programme, 200 people', 'joint')];
+function jointProgramme(label: string, name: 'joint-small' | 'joint') {
+  const exported = `${eventsBase}/${name}.json`;
+  try {
+    const saved: SavedActivity = JSON.parse(readFileSync(join(process.cwd(), 'public', exported), 'utf8'));
+    if (saved.chainId === chainId && saved.enrolment) return [{ label, address: saved.address, block: saved.startBlock, exported, joint: true }];
+  } catch { /* Not exported yet. */ }
+  return [];
 }
 
 /** Refuses to publish any key except one belonging to an enrolled synthetic family. */
@@ -46,6 +59,18 @@ export function cashSettings() {
   if (example && !/^0x[0-9a-f]{64}$/i.test(example)) throw new Error('NEXT_PUBLIC_EXAMPLE_COLLECTION must be a transaction hash');
   return { agent: agent || undefined, example: example || undefined,
     sponsorRpc: process.env.NEXT_PUBLIC_SPONSOR_RPC_URL || 'https://bsc-megafuel-testnet.nodereal.io' };
+}
+
+/** The demo shop keys are public on purpose. Each must belong to a shop, so no other key can reach the site by mistake. */
+export function shopSettings() {
+  const file = `${eventsBase}/shops.json`, keys = (process.env.NEXT_PUBLIC_DEMO_SHOP_KEYS || '').split(',').map(key => key.trim()).filter(Boolean);
+  let demoShops: { key: string; number: number }[] = [];
+  if (keys.length) try {
+    const saved: Shops = JSON.parse(readFileSync(join(process.cwd(), 'public', file), 'utf8'));
+    demoShops = keys.map(key => ({ key, number: saved.shops.findIndex(({ address }) => address.toLowerCase() === new Wallet(key).address.toLowerCase()) + 1 }));
+    if (saved.chainId !== chainId || keys.length !== 2 || demoShops[0].number === demoShops[1].number || demoShops.some(({ number }) => !number)) throw new Error();
+  } catch { throw new Error('NEXT_PUBLIC_DEMO_SHOP_KEYS must hold the keys of two different shops in public/events/shops.json, with a comma between them. Remove it or fix it.'); }
+  return { file, demoShops };
 }
 
 /** The example receipt is public on purpose: anyone can open that one test gift. A mistake must stop the build, not reach the site. */

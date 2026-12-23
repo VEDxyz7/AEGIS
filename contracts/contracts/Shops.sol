@@ -11,15 +11,19 @@ import {IERC7984Receiver} from "@openzeppelin/confidential-contracts/interfaces/
 ///         that a wallet paid one of the shops. Only the family and that shop learn which one, and how much.
 /// @dev The family encrypts one number. Money has two decimals and the token has six, so the lowest four bits of an
 ///      amount are free. They carry the shop number. One number needs one proof and one transaction.
+///      The shop number then goes back to the family as change. Otherwise the last digits of the money it has left
+///      would name the shop to whoever receives that money next, such as the cash agent.
 ///      Every payment and every pay-out takes the same public steps for every shop.
 contract Shops is ZamaMultiChainConfig, IERC7984Receiver {
     uint256 public constant MIN_SHOPS = 5; // "one of two shops" would tell almost everything
     uint256 public constant MAX_SHOPS = 10; // the work of one payment and one pay-out grows with each shop
     uint8 private constant SHOP_BITS = 15;
+    uint64 private constant MONEY_BITS = ~uint64(SHOP_BITS);
 
     struct Payment {
         address from;
         uint64 previous; // this family's payment before this one, or zero
+        uint32 time; // as public as the transaction. Kept here so nobody has to search old blocks for it
         euint64 paid; // the amount with the shop number in it, for the family alone. Zero if nobody was paid
     }
 
@@ -64,15 +68,19 @@ contract Shops is ZamaMultiChainConfig, IERC7984Receiver {
         euint64 paid = FHE.select(known, amount, nothing);
         FHE.allowThis(paid); // Zama opens a value for a person only if this contract may use it too
         FHE.allow(paid, from);
-        records[payment] = Payment(from, lastPaymentOf[from], paid);
+        records[payment] = Payment(from, lastPaymentOf[from], uint32(block.timestamp), paid);
         lastPaymentOf[from] = payment;
+        euint64 price = FHE.and(paid, MONEY_BITS);
         for (uint256 n = 1; n <= shops.length; n++) {
-            euint64 part = FHE.select(FHE.eq(chosen, uint8(n)), amount, nothing);
+            euint64 part = FHE.select(FHE.eq(chosen, uint8(n)), price, nothing);
             parts[payment][n] = part;
             FHE.allowThis(part);
             FHE.allow(part, shops[n - 1]);
             _keep(n, FHE.add(totals[n], part));
         }
+        euint64 change = FHE.and(paid, uint64(SHOP_BITS));
+        FHE.allowTransient(change, msg.sender);
+        token.confidentialTransfer(from, change);
         emit Paid(payment, from);
     }
 

@@ -2,6 +2,7 @@
 //   node scripts/nym-report.mjs            Opens the demo family five times with Nym and five times without.
 //   node scripts/nym-report.mjs --runs 10 --nym-only    Ten visits with Nym and none without.
 //   node scripts/nym-report.mjs --gift --runs 3    Opens the public example receipt on /gifts/check, and once more from Node without Nym each time.
+//   node scripts/nym-report.mjs --pay --runs 3     The demo family prepares a payment to a shop and stops before sending. Needs public/events/shops.json.
 //   node scripts/nym-report.mjs --encrypt --runs 3 Encrypts one number on /encrypt-test. Needs a build made with NEXT_PUBLIC_ENCRYPT_TEST=1.
 //   node scripts/nym-report.mjs --probe    Needs no demo key. Connects and checks each service and the escape attempts.
 // Build and start the site first: npm run build && npx next start
@@ -9,7 +10,7 @@ import { randomBytes } from 'node:crypto';
 import { parseArgs } from 'node:util';
 import { chromium } from '@playwright/test';
 
-const { values } = parseArgs({ options: { site: { type: 'string', default: 'http://localhost:3000' }, runs: { type: 'string', default: '5' }, probe: { type: 'boolean', default: false }, gift: { type: 'boolean', default: false }, encrypt: { type: 'boolean', default: false }, 'nym-only': { type: 'boolean', default: false } } });
+const { values } = parseArgs({ options: { site: { type: 'string', default: 'http://localhost:3000' }, runs: { type: 'string', default: '5' }, probe: { type: 'boolean', default: false }, gift: { type: 'boolean', default: false }, encrypt: { type: 'boolean', default: false }, pay: { type: 'boolean', default: false }, 'nym-only': { type: 'boolean', default: false } } });
 const site = new URL(values.site).origin, runs = Number(values.runs);
 const median = list => { const sorted = [...list].sort((a, b) => a - b), half = sorted.length / 2; return (sorted[Math.ceil(half) - 1] + sorted[Math.floor(half)]) / 2; };
 const seconds = ms => (ms / 1000).toFixed(1);
@@ -124,6 +125,42 @@ async function giftDirect() {
     return { time: performance.now() - started, amount: `Your gift of ${taz(BigInt(values[handle]))} was counted.` };
   } finally { sdk.terminate(); provider.destroy(); }
 }
+/** The demo family's payment, up to the point where a real family would sign. The amount and the shop are made up and never printed. */
+async function payRun() {
+  return visit(async (page, outside, told) => {
+    let step = 'connect';
+    try {
+      await page.addInitScript(() => {
+        const seen = window.aegisSeen = { freeze: 0, blocked: [], files: 0 };
+        document.addEventListener('securitypolicyviolation', event => seen.blocked.push(event.effectiveDirective));
+        let last = performance.now();
+        setInterval(() => { const now = performance.now(); seen.freeze = Math.max(seen.freeze, now - last); last = now; }, 20);
+      });
+      const files = [];
+      page.on('response', response => { if (new URL(response.url()).pathname.startsWith('/encryption/')) files.push(response.status()); });
+      const started = performance.now();
+      await page.goto(`${site}/family?demo`);
+      const connect = await until(page, 'Private connection on', 200_000);
+      step = 'open the record';
+      await until(page, 'Money in your wallet', 420_000);
+      const open = performance.now() - started - connect;
+      const section = page.locator('section', { has: page.getByRole('heading', { name: 'Pay a shop' }) });
+      if (await section.getByText('not set up yet').count()) throw new Error('The shops are not set up yet.');
+      step = 'prepare the payment';
+      await section.getByRole('combobox').selectOption({ index: 3 });
+      await section.getByLabel('Amount in UAH').fill('250');
+      await section.getByRole('button', { name: 'Pay', exact: true }).click();
+      await page.evaluate(() => { window.aegisSeen.freeze = 0; });
+      const pressed = performance.now();
+      await section.getByRole('button', { name: 'Yes, pay' }).click();
+      await until(page, 'This is a public demo family, so nothing was paid.', 480_000);
+      const now = performance.now();
+      const { freeze, blocked } = await page.evaluate(() => window.aegisSeen);
+      await page.getByText('What this page contacted').click();
+      return { opened: needed(told), connect, open, pay: now - pressed, total: now - started, freeze, blocked, files, contacted: await contactedBy(page), outside: [...outside], told };
+    } catch (error) { throw Object.assign(error, { step }); }
+  });
+}
 /** Encrypts one number on the test page, and records every worker and every address the browser blocked. */
 async function encryptRun() {
   return visit(async (page, outside, told) => {
@@ -222,6 +259,23 @@ try {
     }
     const names = visits.flatMap(run => run.stores.filter(name => /aegis-/.test(name)));
     console.log(`Connected: ${visits.length}/${runs}. Nym storage names seen: ${names.length}, different each visit: ${names.length > 1 && new Set(names).size === names.length ? 'yes' : 'not shown'}`);
+  } else if (values.pay) {
+    const done = [];
+    for (let i = 0; i < runs; i++) {
+      const began = performance.now();
+      try {
+        const run = await payRun();
+        done.push(run);
+        console.log(`Visit ${i + 1}: prepared ${run.opened}. ${JSON.stringify({ connect: seconds(run.connect), openRecord: seconds(run.open), preparePayment: seconds(run.pay), total: seconds(run.total),
+          longestFreeze: seconds(run.freeze), encryptionFiles: run.files, contacted: run.contacted, outsideNym: run.outside, blockedByBrowser: run.blocked })}`);
+        for (const line of run.told) console.log(`   ${JSON.stringify(line)}`);
+      } catch (error) {
+        console.log(`Visit ${i + 1}: NOT PREPARED. Step: ${error.step}, after ${seconds(performance.now() - began)} s. ${error.message}`);
+        for (const line of error.told ?? []) console.log(`   ${JSON.stringify(line)}`);
+        process.exitCode = 1;
+      }
+    }
+    console.log(`\nPrepared: ${done.length}/${runs}.${done.length ? ` Median from "Yes, pay": ${seconds(median(done.map(run => run.pay)))} s. Median in total: ${seconds(median(done.map(run => run.total)))} s.` : ''}`);
   } else if (values.encrypt) {
     for (let i = 0; i < runs; i++) {
       const began = performance.now();

@@ -23,6 +23,7 @@
   },
   "scripts": {
     "joint": "node --env-file-if-exists=.env scripts/joint.ts",
+    "shops": "node --env-file-if-exists=.env scripts/shops.ts",
     "gifts": "node --env-file-if-exists=.env scripts/gifts.ts",
     "test": "hardhat test mocha",
     "build": "hardhat build",

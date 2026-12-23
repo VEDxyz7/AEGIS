@@ -3,7 +3,7 @@ import { dirname } from 'node:path';
 import { parseArgs } from 'node:util';
 import { pathToFileURL } from 'node:url';
 import { setTimeout as wait } from 'node:timers/promises';
-import { Contract, VoidSigner, ZeroAddress, formatEther, formatUnits, getCreateAddress } from 'ethers';
+import { Contract, VoidSigner, ZeroAddress, ZeroHash, formatEther, formatUnits, getCreateAddress } from 'ethers';
 import { privateKeyToAccount } from 'viem/accounts';
 import { BSC_CHAIN, LOCAL_CHAIN, bscRpc, connect, localRpc, protocol } from './networks.ts';
 import { GAS_LIMIT } from './keeper.ts';
@@ -163,7 +163,9 @@ const surely = async (check: () => Promise<boolean>) => {
 };
 const roundWords = ['not funded', 'waiting for Zama', 'paying', 'paid out', 'settled', 'cancelled'];
 const reportText = (agency: number, spent: bigint, people: bigint) =>
-  `Agency ${agency + 1} report: spent UAH ${Number(formatUnits(spent, DECIMALS)).toLocaleString('en-US')} and helped ${people} people. ` +
+  `Agency ${agency + 1} report: spent UAH ${Number(formatUnits(spent, DECIMALS)).toLocaleString(
+    'en-US'
+  )} and helped ${people} people. ` +
   'Zero can also mean that the report is held back for privacy. 1 test token = 1 UAH.';
 /** What a contract said in this receipt. A public server can still show the old state just after a transaction. */
 const said = (contract, receipt, name: string) =>
@@ -173,18 +175,36 @@ const said = (contract, receipt, name: string) =>
     .findLast((event) => event?.name === name)!
     .args.toObject();
 
-/** Conservative local estimates, plus 30% and a full spare gas limit per sending wallet. */
-export function jointGasBudget(demo: JointDemo, local = true) {
-  const comparisons = demo.rows.reduce(
-    (n, row, i) => n + demo.rows.slice(0, i).filter((other) => other.desk !== row.desk).length,
+/** Local mock costs differ from live execution. Public testnet costs come from the small live run. */
+const costs = (local: boolean) => ({
+  register: local ? 1_000_000n : 650_000n,
+  comparison: local ? 300_000n : 125_000n,
+  send: local ? 4_000_000n : 1_600_000n,
+  pay: local ? 4_000_000n : 1_900_000n, // all three rounds, per card
+  confirmation: 500_000n,
+  settlement: local ? 7_500_000n : 2_000_000n,
+  sweep: local ? 1_000_000n : 500_000n,
+});
+function comparisonsLeft(demo: JointDemo, comparing = 0, against = 0) {
+  return demo.rows.reduce(
+    (n, row, i) =>
+      i < comparing
+        ? n
+        : n + demo.rows.slice(i === comparing ? against : 0, i).filter((earlier) => earlier.desk !== row.desk).length,
     0
   );
+}
+/** Adds 30% and a spare transaction limit later, through fundingFor(). */
+export function jointGasBudget(demo: JointDemo, local = true) {
+  const rate = costs(local),
+    comparisons = comparisonsLeft(demo);
   const gasByRole: Record<string, bigint> = {
     DEPLOYER: 18_000_000n + 3n * 700_000n,
     KEEPER:
-      BigInt(comparisons) * (local ? 300_000n : 110_000n) +
-      BigInt(demo.rows.length) * (local ? 8_000_000n : 4_600_000n) +
-      (local ? 25_000_000n : 8_000_000n),
+      BigInt(comparisons) * rate.comparison +
+      BigInt(demo.rows.length) * (rate.send + rate.pay) +
+      3n * (rate.confirmation + rate.settlement) +
+      rate.sweep,
     AGENCY_1: 12_000_000n,
     AGENCY_2: 12_000_000n,
     AGENCY_3: 12_000_000n,
@@ -192,10 +212,71 @@ export function jointGasBudget(demo: JointDemo, local = true) {
     DESK_2: 0n,
     DESK_3: 0n,
   };
-  for (let i = 0; i < 3; i++)
-    gasByRole[`DESK_${i + 1}`] =
-      BigInt(demo.rows.filter((r) => r.desk === i).length) * (local ? 1_000_000n : 380_000n) + 100_000n;
+  for (let d = 0; d < 3; d++)
+    gasByRole[`DESK_${d + 1}`] = BigInt(demo.rows.filter((row) => row.desk === d).length) * rate.register + 100_000n;
   return { comparisons, gasByRole };
+}
+/** Plan all role transfers before sending any. Progress reduces the target, so an interrupted run never buys the same gas twice. */
+async function topUpJointFees(ctx, demo: JointDemo, en, aegis, existing: number, includeKeeper: boolean, send) {
+  const rate = costs(ctx.local),
+    price = BigInt(await ctx.provider.send('eth_gasPrice', []));
+  const planned: { stage: string; to: string; balance: bigint; value: bigint }[] = [];
+  const add = async (stage, to, needed: bigint) => {
+    if (needed === 0n) return;
+    const balance = await ctx.provider.getBalance(to),
+      target = fundingFor(needed, price);
+    if (balance < target) planned.push({ stage, to, balance, value: target - balance });
+  };
+  for (const [d, desk] of ctx.desks.entries())
+    if (!(await en.finished(desk.address)))
+      await add(
+        'deskFees',
+        desk.address,
+        BigInt(demo.rows.slice(existing).filter((row) => row.desk === d).length) * rate.register + 100_000n
+      );
+  const rounds = await Promise.all([0, 1, 2].map((a) => aegis.roundOf(a)));
+  if (includeKeeper) {
+    const [comparing, against, sent, swept] = await Promise.all([
+      en.comparing(),
+      en.against(),
+      en.sent(),
+      aegis.swept(),
+    ]);
+    const paymentsLeft = rounds.reduce((n, r) => n + BigInt(demo.rows.length) - r.next, 0n);
+    const fixed = rounds.reduce(
+      (n, r) =>
+        n +
+        ([0n, 1n].includes(r.status) ? rate.confirmation : 0n) +
+        (![4n, 5n].includes(r.status) ? rate.settlement : 0n),
+      swept ? 0n : rate.sweep
+    );
+    const remaining =
+      BigInt(comparisonsLeft(demo, Number(comparing), Number(against))) * rate.comparison +
+      (BigInt(demo.rows.length) - sent) * rate.send +
+      (paymentsLeft * rate.pay + 2n) / 3n +
+      fixed;
+    await add('keeperFees', ctx.keeper.address, remaining);
+  }
+  if (!planned.length) return;
+  const localMints = ctx.local ? BigInt(rounds.filter((r) => r.status === 0n).length) * 700_000n : 0n;
+  const reserve = fundingFor(localMints, price);
+  const required = planned.reduce((n, p) => n + p.value + 21_000n * price, reserve),
+    available = await ctx.provider.getBalance(ctx.deployer.address);
+  if (available < required)
+    throw new OperatorError(
+      `Deployer is short by ${formatEther(
+        required - available
+      )} test BNB for role fees and gas reserve (needs ${formatEther(
+        required
+      )}). No top-up or enrolment transaction sent.`
+    );
+  for (const p of planned)
+    await send(
+      p.stage,
+      ctx.deployer,
+      () => ctx.deployer.sendTransaction({ to: p.to, value: p.value, gasLimit: 21000, gasPrice: price }),
+      async () => (await ctx.provider.getBalance(p.to)) >= p.balance + p.value
+    );
 }
 export async function jointBudget(
   provider,
@@ -260,8 +341,8 @@ export async function jointCommand(args = process.argv.slice(2), hooks: any = {}
       batch: { type: 'string', default: '9' },
     },
   });
-  if (!['start', 'enrol', 'pay', 'close', 'report', 'full', 'check', 'budget', 'verify'].includes(command))
-    throw new OperatorError('Use joint start, enrol, pay, close, report, full, check or budget');
+  if (!['start', 'enrol', 'pay', 'close', 'report', 'full', 'check', 'budget', 'verify', 'repeats'].includes(command))
+    throw new OperatorError('Use joint start, enrol, pay, close, report, full, check or budget or repeats');
   const target = values.network!,
     demo = jointDemo(values.programme!),
     chain = target === 'local' ? 31337 : 97;
@@ -384,7 +465,7 @@ export async function jointCommand(args = process.argv.slice(2), hooks: any = {}
     await reflected(ctx.provider, Math.max(0, ...state.transactions.map((tx) => tx.block)));
     await quiet(
       ctx.provider,
-      [ctx.deployer, ctx.keeper, ...ctx.desks, ...ctx.agencies].map((s) => s.address)
+      [ctx.deployer, ctx.keeper, ctx.auditor, ...ctx.desks, ...ctx.agencies].map((s) => s.address)
     );
     const deployOne = async (name, stage, args) => {
       const count = () => ctx.provider.getTransactionCount(ctx.deployer.address, 'pending');
@@ -443,24 +524,17 @@ export async function jointCommand(args = process.argv.slice(2), hooks: any = {}
           () => en.setProgramme(state.address, gas),
           async () => (await en.programme()) === state.address
         );
-      else if ((await en.programme()) !== state.address) throw new OperatorError('Enrolment names a different programme');
-      const price = BigInt(await ctx.provider.send('eth_gasPrice', []));
-      for (const [i, desk] of ctx.desks.entries()) {
-        if (await en.finished(desk.address)) continue;
-        const existing = Number(await en.entryCount());
-        const remaining =
-          BigInt(demo.rows.slice(existing).filter((r) => r.desk === i).length) * (ctx.local ? 1_000_000n : 380_000n) +
-          100_000n;
-        const balance = await ctx.provider.getBalance(desk.address),
-          short = fundingFor(remaining, price) - balance;
-        if (short > 0n)
-          await send(
-            'deskFees',
-            ctx.deployer,
-            () => ctx.deployer.sendTransaction({ to: desk.address, value: short, gasLimit: 21000 }),
-            async () => (await ctx.provider.getBalance(desk.address)) > balance
-          );
-      }
+      else if ((await en.programme()) !== state.address)
+        throw new OperatorError('Enrolment names a different programme');
+      await topUpJointFees(
+        ctx,
+        demo,
+        en,
+        await getAegis(state.address, ctx.keeper, 'AegisFair'),
+        Number(await en.entryCount()),
+        false,
+        send
+      );
       log(`Programme ${state.address}; enrolment ${state.enrolment}. Test tokens only.`);
       if (command === 'start') return state;
     }
@@ -490,6 +564,7 @@ export async function jointCommand(args = process.argv.slice(2), hooks: any = {}
         if (e.wallet !== ctx.card(i).address || e.desk !== BigInt(demo.rows[i].desk + 1))
           throw new OperatorError('Existing card order differs');
       }
+      await topUpJointFees(ctx, demo, en, aegis, existing, true, send);
       // Fill ten-card batches per desk, but register in the original public row order.
       // Ciphertexts and reusable proofs remain in memory and are regenerated on resume.
       const encrypted = new Map<number, any>();
@@ -597,6 +672,26 @@ export async function jointCommand(args = process.argv.slice(2), hooks: any = {}
       await reach(ctx, (await aegis.closesAt()) + (await aegis.sweepDelay()), log);
       await sweep(aegis, record);
       log('Programme complete. 1 test token = 1 UAH.');
+      return state;
+    }
+    if (command === 'repeats') {
+      let shown = ZeroHash;
+      const opened = await surely(async () => {
+        shown = await en.shownHandle();
+        return shown !== ZeroHash;
+      });
+      if (!opened)
+        await send(
+          'openRepeats',
+          ctx.auditor,
+          () => en.connect(ctx.auditor).openRepeats(gas),
+          async () => {
+            shown = await en.shownHandle();
+            return shown !== ZeroHash;
+          }
+        );
+      const [count] = await relayer(() => publicJoint(ctx, [shown], ['uint32']));
+      log(`Public repeated-card count: ${count}. Counts below five are shown as zero.`);
       return state;
     }
     if (command === 'report') {
