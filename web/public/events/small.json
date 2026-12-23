@@ -1,0 +1,301 @@
+{
+  "chainId": 97,
+  "address": "0x0FF73a07cE50d254C39d69a141E0dc9c3B122062",
+  "startBlock": 150089840,
+  "throughBlock": 150099549,
+  "events": [
+    {
+      "name": "Enrolled",
+      "args": {
+        "household": "0",
+        "wallet": "0xB00D3458Cb6f51163A856c856113d15a74E71e16"
+      },
+      "block": 150089887,
+      "hash": "0xb9b14faee09e99778e65893ccd3e335df6302bbf48929ff2ee98001a8266b77f",
+      "time": 1798000976
+    },
+    {
+      "name": "Enrolled",
+      "args": {
+        "household": "1",
+        "wallet": "0xCf3d0e4e20C00A1083518665dE250ec11d1ba9fd"
+      },
+      "block": 150089909,
+      "hash": "0x53a881578e3534b08e6d005e2298fac8c6038250977f6bf5b6da7d580b4ad98d",
+      "time": 1798000986
+    },
+    {
+      "name": "Enrolled",
+      "args": {
+        "household": "2",
+        "wallet": "0xec2CBc0da3e7Ae1B7ceCb2FA6C056740A0cC5A76"
+      },
+      "block": 150089930,
+      "hash": "0x71d0648c2cbc7631e998dcbdf768622401507e1b8799bec048965c4d6150b6ab",
+      "time": 1798000995
+    },
+    {
+      "name": "Enrolled",
+      "args": {
+        "household": "3",
+        "wallet": "0x551Eb6df8383d93A938341041114d85321efe350"
+      },
+      "block": 150089951,
+      "hash": "0x44fd1728519cd6b29520befdad3d98e2228031818d08d01a237521860d0e1a0b",
+      "time": 1798001005
+    },
+    {
+      "name": "Locked",
+      "args": {
+        "households": "4"
+      },
+      "block": 150089965,
+      "hash": "0x99e9f4b43ed1cd7f5d92e5f378336b9d32614a6c3577ace1344da78554b52cca",
+      "time": 1798001011
+    },
+    {
+      "name": "FundingSubmitted",
+      "args": {
+        "agency": "0"
+      },
+      "block": 150090101,
+      "hash": "0xa820256bb347b5aa5155108786066140c741753f451f7f28f23a4ab3207ec16d",
+      "time": 1798001073
+    },
+    {
+      "name": "PublicDecryptionVerified",
+      "args": {
+        "handlesList": [
+          "0x6ce54528a81c08651b14685574b82f2063bf6986feff00000000000000610000"
+        ],
+        "abiEncodedCleartexts": "0x0000000000000000000000000000000000000000000000000000000000000001"
+      },
+      "block": 150090128,
+      "hash": "0xb20400dac81d6797fe3fc178f5d172199d9d7c1aebc7c37c01de346c3e295b09",
+      "time": 1798001085
+    },
+    {
+      "name": "RoundStarted",
+      "args": {
+        "agency": "0"
+      },
+      "block": 150090128,
+      "hash": "0xb20400dac81d6797fe3fc178f5d172199d9d7c1aebc7c37c01de346c3e295b09",
+      "time": 1798001085
+    },
+    {
+      "name": "FundingSubmitted",
+      "args": {
+        "agency": "1"
+      },
+      "block": 150090262,
+      "hash": "0xe0217f8384d1deca5068e987fb0602d3ffc801eaa1f60bd062dd2d471e30d664",
+      "time": 1798001145
+    },
+    {
+      "name": "PublicDecryptionVerified",
+      "args": {
+        "handlesList": [
+          "0x2e66979ce19f2d04dce21fb29454d2db081e73fc48ff00000000000000610000"
+        ],
+        "abiEncodedCleartexts": "0x0000000000000000000000000000000000000000000000000000000000000001"
+      },
+      "block": 150090283,
+      "hash": "0xfcb0738466c059a6157e79ba234ef70ed74afea8830108a1c6e5f89dd6f0ab6e",
+      "time": 1798001155
+    },
+    {
+      "name": "RoundStarted",
+      "args": {
+        "agency": "1"
+      },
+      "block": 150090283,
+      "hash": "0xfcb0738466c059a6157e79ba234ef70ed74afea8830108a1c6e5f89dd6f0ab6e",
+      "time": 1798001155
+    },
+    {
+      "name": "FundingSubmitted",
+      "args": {
+        "agency": "2"
+      },
+      "block": 150090417,
+      "hash": "0xd87d190cb061fd565d51c1b33ef42f9b3879786bc8620e9bf81117c30c5daf76",
+      "time": 1798001215
+    },
+    {
+      "name": "PublicDecryptionVerified",
+      "args": {
+        "handlesList": [
+          "0x90bd31910c8956d7c1ab6b4665513421e552c67d7aff00000000000000610000"
+        ],
+        "abiEncodedCleartexts": "0x0000000000000000000000000000000000000000000000000000000000000001"
+      },
+      "block": 150090439,
+      "hash": "0xc998360bdc693062efa1969a83b44720151e12b2a2c43c5386871dd95076900a",
+      "time": 1798001225
+    },
+    {
+      "name": "RoundStarted",
+      "args": {
+        "agency": "2"
+      },
+      "block": 150090439,
+      "hash": "0xc998360bdc693062efa1969a83b44720151e12b2a2c43c5386871dd95076900a",
+      "time": 1798001225
+    },
+    {
+      "name": "Processed",
+      "args": {
+        "agency": "0",
+        "household": "0"
+      },
+      "block": 150090445,
+      "hash": "0x51f9119154cd48bfa8496fe174dba77d3417b580a31149187a95bce270a2dc08",
+      "time": 1798001228
+    },
+    {
+      "name": "Processed",
+      "args": {
+        "agency": "0",
+        "household": "1"
+      },
+      "block": 150090458,
+      "hash": "0x78455a0de8427cd74104fd73d6e7eca00d5e6a74bcdebf08aba18165be93bfc7",
+      "time": 1798001234
+    },
+    {
+      "name": "Processed",
+      "args": {
+        "agency": "0",
+        "household": "2"
+      },
+      "block": 150090471,
+      "hash": "0x7c33f68de367a8b781fc7d06a919dec0c1f2ff01b1008139545ba7ff6b262014",
+      "time": 1798001240
+    },
+    {
+      "name": "Processed",
+      "args": {
+        "agency": "0",
+        "household": "3"
+      },
+      "block": 150090478,
+      "hash": "0x34f1de18451278bcdc88aeaec5be0e682ae0cec8aed6df592a62f30b738282db",
+      "time": 1798001243
+    },
+    {
+      "name": "Processed",
+      "args": {
+        "agency": "1",
+        "household": "0"
+      },
+      "block": 150090493,
+      "hash": "0x49270ded8a834fe161001af798dd7f7c32eee5bb0c82efbab0308393ef60cf7f",
+      "time": 1798001250
+    },
+    {
+      "name": "Processed",
+      "args": {
+        "agency": "1",
+        "household": "1"
+      },
+      "block": 150090507,
+      "hash": "0x7ca9aa62d02915cc2f0ef5b59114d37ea9e7a90c0c0e2ee6bd4a46d669af7ae1",
+      "time": 1798001256
+    },
+    {
+      "name": "Processed",
+      "args": {
+        "agency": "1",
+        "household": "2"
+      },
+      "block": 150090521,
+      "hash": "0xf092b44c5039c9fc8e44a97c84d531a4ab54095aab87384a3f798b215c90a78d",
+      "time": 1798001262
+    },
+    {
+      "name": "Processed",
+      "args": {
+        "agency": "1",
+        "household": "3"
+      },
+      "block": 150090535,
+      "hash": "0x983c8f588991d99b25ce7742cf1323c21288211545ed6252aa326f3552a74101",
+      "time": 1798001268
+    },
+    {
+      "name": "Processed",
+      "args": {
+        "agency": "2",
+        "household": "0"
+      },
+      "block": 150090549,
+      "hash": "0x194a54a87686b0ad32e778a34894500db6c80cb8c85f82e8579e8b6bcd0762ee",
+      "time": 1798001275
+    },
+    {
+      "name": "Processed",
+      "args": {
+        "agency": "2",
+        "household": "1"
+      },
+      "block": 150090562,
+      "hash": "0xdc3697f91b29455825e0459676acadc4a58a63fad108e630b9f2f055a8aa2c0f",
+      "time": 1798001281
+    },
+    {
+      "name": "Processed",
+      "args": {
+        "agency": "2",
+        "household": "2"
+      },
+      "block": 150090573,
+      "hash": "0x03f05379521ee119d018bc753272c2c7d259612c2bd9ce7aa7f8edd3352fe124",
+      "time": 1798001286
+    },
+    {
+      "name": "Processed",
+      "args": {
+        "agency": "2",
+        "household": "3"
+      },
+      "block": 150090585,
+      "hash": "0xfa54b0c4e4585cb1e7d000ddbbcafbcc91023ee796cd4dfb71b2f172963a3cd3",
+      "time": 1798001291
+    },
+    {
+      "name": "Settled",
+      "args": {
+        "agency": "0"
+      },
+      "block": 150095830,
+      "hash": "0xa3d13ff4ccd9b58d3fe363fbde9c01f74da7d2df7cc79eb1e2deea574c2d96a2",
+      "time": 1798003655
+    },
+    {
+      "name": "Settled",
+      "args": {
+        "agency": "1"
+      },
+      "block": 150095844,
+      "hash": "0x6948cbcad0edb9652ea154e883381cf72e9da4cf81f5101af1e58448dde1ed6b",
+      "time": 1798003662
+    },
+    {
+      "name": "Settled",
+      "args": {
+        "agency": "2"
+      },
+      "block": 150095857,
+      "hash": "0x97fd98ca69477ece33437890a9f7bc9b3584f040a5654727d25f54b5be7a7f66",
+      "time": 1798003668
+    },
+    {
+      "name": "Swept",
+      "args": {},
+      "block": 150096099,
+      "hash": "0xe0c23cc89243e649eb13dffbd25230eb1eeb59758e06110a724a298775340928",
+      "time": 1798003777
+    }
+  ]
+}
