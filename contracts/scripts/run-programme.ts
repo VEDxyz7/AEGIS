@@ -114,8 +114,9 @@ export async function fund(ctx, aegis, demo: Demo, agency: number, record) {
   const at = await aegis.getAddress();
   const asset = new Contract(await aegis.token(), ['function setOperator(address,uint48)', 'function isOperator(address,address) view returns (bool)'], signer);
   const role = `AGENCY_${agency + 1}`;
-  const statusIs = (...statuses: bigint[]) => async () => statuses.includes((await aegis.roundOf(agency)).status);
   let info = await aegis.roundOf(agency);
+  // Keeps what it read, because the next answer can come from a server that lags behind.
+  const statusIs = (...statuses: bigint[]) => async () => statuses.includes((info = await aegis.roundOf(agency)).status);
   if (info.status === 0n) {
     await requireFundingTime(ctx, aegis);
     const until = await aegis.closesAt();
@@ -126,7 +127,6 @@ export async function fund(ctx, aegis, demo: Demo, agency: number, record) {
     await requireFundingTime(ctx, aegis);
     await write({ role, stage: 'fund', signer, record, closesAt: until,
       send: () => aegis.connect(signer).fund(encryptedValues[0], inputProof, gas), landed: statusIs(1n, 2n) });
-    info = await aegis.roundOf(agency);
   }
   if (info.status === 1n) {
     const { clearValue, proof } = await relayer(() => ctx.fundingProof(info.funded));

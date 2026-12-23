@@ -5,7 +5,7 @@ import { BSC_CHAIN, LOCAL_CHAIN, bscRpc, connect, localRpc } from './networks.ts
 
 export class OperatorError extends Error {}
 
-export type ContractName = 'Aegis' | 'AegisFair' | 'Enrolment' | 'Gifts' | 'MockCUSD';
+export type ContractName = 'Aegis' | 'AegisFair' | 'Enrolment' | 'Gifts' | 'Shops' | 'MockCUSD';
 export async function artifact(name: ContractName) {
   return JSON.parse(await readFile(new URL(`../artifacts/contracts/${name}.sol/${name}.json`, import.meta.url), 'utf8'));
 }

@@ -16,6 +16,8 @@ export const cashAgentIndex = strangerIndex + 1;
 export const deskStart = cashAgentIndex + 1;
 export const listKeyIndex = deskStart + 3;
 export const cardStart = 100;
+/** Private spending: the wallets of the eight made-up shops. */
+export const shopStart = 80;
 /** This family's key is published as the demo key. Only the main programme paid it, so its wallet holds exactly what its record shows. */
 const DEMO_FAMILY = 43;
 // Expected gas across both programmes.

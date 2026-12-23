@@ -21,3 +21,4 @@ dist/
 !/web/public/events/*.json
 *.tsbuildinfo
 /web/next-env.d.ts
+/web/public/encryption/

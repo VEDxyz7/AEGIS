@@ -6,7 +6,7 @@ Only TAZ on Zcash testnet. Wallets, age identities, viewing key, compiled tool a
 
 **Zcash test Go.** Two watcher runs each returned seven gifts and 6,400,000 zatoshis. Yash confirmed that the two reviewer-page gifts were intentional. The sponsor-kit gift is `5d5b4435c7aefe97c55f7219932caba9ba41431d0ec44d51260b6a9ec5c7caa4`, with recovered memo `AEGIS-KIT-854f4689185cf90b`. [Final Zcash report](../docs/ZCASH_TEST.md)
 
-The Private gifts commands, donor page, tests and verifier are implemented locally. **No Gifts deployment or new six-gift live round was run.** Next, Yash uses [Step 6 in GIFTS](../docs/GIFTS.md#step-6--yashs-commands-unexecuted). After `start`, hand over the public record so Agent 2 can send four new test gifts and Yash can give twice on the receipt page. Earlier gifts are excluded by the new start height. Do not repeat the old test sends.
+**The six-gift live round is finished.** Yash reports all 11 verifier checks PASS. Agent 2's read-only check returned six gifts, closed, answer yes, total unopened. Both deployed addresses and all 28 BSC transaction hashes are in [GIFTS](../docs/GIFTS.md#live-result--23-december-2026). The original seven-gift test above is historical evidence; do not send or count it again.
 
 ## Counter
 
@@ -31,9 +31,9 @@ node --test zcash-test/page/standin.test.mjs
 
 Open **http://localhost:4010**, with Noir 2.3.0 in Testnet Mode and the ChainSafe setting recorded in the Zcash report. Other Host values are refused. The code is displayed before payment and requires acknowledgement. It never enters URLs, storage or logs. The browser derives the same address as the fixed receipt test. Connect, Read balance, `getMaxTransfer` and payment use the pinned sponsor kit. Preflight and payment share the exact receipt memo and shielded destination. Uncertain results lock Pay. A clear refusal generates a fresh receipt that must be written down again. Check Noir Activity before reloading after an uncertain result. Session switches clear private fields.
 
-The localhost page server was stopped for handover. Start it with the command above after the new Gifts programme starts.
+The original localhost page server was stopped for handover. The live round is now complete; do not restart it for another payment to that round.
 
-Seven Chrome stand-in tests pass. Receipt-code giving and the complete Zcash-to-Gifts live proof are not tested on the public networks. The earlier sponsor-kit payment used the diagnostic memo, so it is evidence of kit transport, not a live receipt-contract integration.
+Seven Chrome stand-in tests passed during page development. Yash has now completed the combined Zcash-to-Gifts live proof. Agent 2 did not rerun the private live verifier or a browser receipt decryption in this maintenance step. The earlier sponsor-kit payment used a diagnostic memo.
 
 ## Changed files for the Gifts handover
 
@@ -49,7 +49,7 @@ Seven Chrome stand-in tests pass. Receipt-code giving and the complete Zcash-to-
 
 `Aegis.sol` and `receipt.ts` were reused unchanged. No other agent's files were edited.
 
-## Checks run
+## Original handover checks
 
 - `node zcash-test/watch.mjs` twice. Both found seven unique receipts and exactly 0.064 TAZ, including the sponsor-kit transaction and its recovered memo.
 - `npx hardhat test mocha test/Gifts.test.ts test/Receipt.test.ts` initially gave ten passing. The zero-total replay test failed first, then the fix gave eleven passing.
@@ -58,4 +58,6 @@ Seven Chrome stand-in tests pass. Receipt-code giving and the complete Zcash-to-
 - `node contracts/scripts/gifts.ts start --network testnet` refused before connecting, with `Public-network writes require --confirm-testnet`.
 - Final `cd contracts && npm test` exited 0 with **80 passing (2m)**, including all ten command-flow tests.
 
-Not tested are the new live Gifts deployment, real receipt-code giving, live ACL sharing/public proofs, and crash durability across an operating-system or disk failure. Process-interruption recovery is tested locally. No commands with `--confirm-testnet` were run, no commits or pushes were made, and no real ZEC was used.
+Step 7 repaired the page lockfile with three registry-verified native entries; all 531 existing entries and every pinned version remain unchanged. A fresh temporary copy installed 488 packages with `npm ci --no-audit --no-fund` on Node v24.12.0/npm 11.6.2. The original lockfile also installed on this machine, so the reviewer's clean-install failure was not reproduced here. Both Zcash child processes now receive only `PATH` and `HOME`; the real watcher passed with that environment. The maintenance contract suite passed **121 tests (5m)**. [Maintenance results](../tasks/AGENT_2_JOINT_PROGRAMME.md#step-7-completion)
+
+Not tested in this maintenance step: private live verification, browser receipt decryption, or operating-system/disk-failure recovery. Process-interruption recovery is covered locally. Agent 2 ran no commands with `--confirm-testnet`, made no commits or pushes, read no `.env` file and used no real ZEC.

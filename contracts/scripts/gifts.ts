@@ -68,6 +68,7 @@ export function watchLines(from?: string) {
         timeout: 240_000,
         maxBuffer: 8 * 1024 * 1024,
         stdio: ['ignore', 'pipe', 'pipe'],
+        env: { PATH: process.env.PATH, HOME: process.env.HOME },
       });
   return text
     .split('\n')
@@ -85,7 +86,12 @@ function zcashHeight(local: boolean, height?: string) {
     execFileSync(
       join(base, 'zcash-devtool/target/release/zcash-devtool'),
       ['wallet', '-w', join(base, 'watcher'), 'get-info'],
-      { encoding: 'utf8', timeout: 60_000, stdio: ['ignore', 'pipe', 'pipe'] }
+      {
+        encoding: 'utf8',
+        timeout: 60_000,
+        stdio: ['ignore', 'pipe', 'pipe'],
+        env: { PATH: process.env.PATH, HOME: process.env.HOME },
+      }
     )
   );
   if (info.chain_name !== 'test' || !Number.isSafeInteger(info.chain_tip_height))

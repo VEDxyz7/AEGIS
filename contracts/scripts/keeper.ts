@@ -17,6 +17,13 @@ export async function runKeeper(aegis, agency: number | undefined, requested: nu
   let batchSize = 0;
   let batchAgency: number | undefined;
   let retries = 0;
+  /** The newest state seen after our own last batch. An older answer comes from a server that lags behind, or after a minute from a reorganised chain. */
+  let seen: { agency: number; next: bigint; status: bigint; until: number } | undefined;
+  const behind = async (agency: number, state) => {
+    if (!seen || seen.agency !== agency || (state.next >= seen.next && state.status >= seen.status) || Date.now() > seen.until) return false;
+    await wait(500);
+    return true;
+  };
   while (true) {
     let state;
     let selected: number;
@@ -24,6 +31,7 @@ export async function runKeeper(aegis, agency: number | undefined, requested: nu
       const [ready, current] = await aegis.processingRound();
       if (agency !== undefined) {
         state = await aegis.roundOf(agency);
+        if (await behind(agency, state)) continue;
         if (state.status !== 2n) return state;
         if (!ready || current !== BigInt(agency)) throw new OperatorError('Waiting for the earlier confirmed round');
         selected = agency;
@@ -31,7 +39,7 @@ export async function runKeeper(aegis, agency: number | undefined, requested: nu
         if (!ready) return;
         selected = Number(current);
         state = await aegis.roundOf(selected);
-        if (state.status !== 2n) continue;
+        if (await behind(selected, state) || state.status !== 2n) continue;
       }
     } catch (error) {
       if (retryType(error) !== 'temporary' || ++retries > 3) throw error;
@@ -65,7 +73,7 @@ export async function runKeeper(aegis, agency: number | undefined, requested: nu
     // A lagging node could still show the old cursor. Move on only after it shows this batch.
     for (const end = Date.now() + 120_000; ; await wait(500)) {
       const now = await aegis.roundOf(selected).catch(() => undefined);
-      if (now && (now.next !== state.next || now.status !== 2n)) break;
+      if (now && (now.next !== state.next || now.status !== 2n)) { seen = { agency: selected, next: now.next, status: now.status, until: Date.now() + 60_000 }; break; }
       if (Date.now() > end) throw new OperatorError('Network timeout: the node has not caught up with the last batch. Resume to continue.');
     }
   }

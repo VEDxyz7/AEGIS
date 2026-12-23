@@ -37,40 +37,40 @@ A donor gave in Zcash so that nobody can see who gave. If they then check the gi
 
 ### A1. The public page, `/gifts`
 
-- [ ] Show the claim word for word: "Donors give in Zcash, so nobody can see who gave. Each donor can check that their own gift was counted. Everyone can check that families were paid at least the full value of the gifts."
-- [ ] Show the number of gifts, whether counting is closed, the made-up demo rate, the total if the agency opened it, and the answer. Use plain words: "Families were paid at least the value of these gifts: Yes."
-- [ ] Say that the agency is made up, the coins are test coins and the exchange rate is made up.
-- [ ] Explain giving in four short steps, with no address and no pay button.
-- [ ] Link to `/gifts/check`, to the contract on BscScan, and from the activity page to `/gifts`.
-- [ ] Take the addresses from a small file, `web/public/events/gifts.json`, with only the chain, the programme, the gifts contract and the first block. A script copies them from `contracts/deployments/testnet-gifts.json` when that file is there. With no file, the page says "No gift round is live yet."
+- [x] Show the claim word for word: "Donors give in Zcash, so nobody can see who gave. Each donor can check that their own gift was counted. Everyone can check that families were paid at least the full value of the gifts."
+- [x] Show the number of gifts, whether counting is closed, the made-up demo rate, the total if the agency opened it, and the answer. Use plain words: "Families were paid at least the value of these gifts: Yes."
+- [x] Say that the agency is made up, the coins are test coins and the exchange rate is made up.
+- [x] Explain giving in four short steps, with no address and no pay button.
+- [x] Link to `/gifts/check`, to the contract on BscScan, and from the activity page to `/gifts`.
+- [x] Take the addresses from a small file, `web/public/events/gifts.json`, with only the chain, the programme, the gifts contract and the first block. A script copies them from `contracts/deployments/testnet-gifts.json` when that file is there. With no file, the page says "No gift round is live yet."
 
 ### A2. The private page, `/gifts/check`
 
-- [ ] Install the gate before any other code can use `fetch`, and use the same browser rules as `/family` in `next.config.ts`.
-- [ ] Connect to Nym as the page opens. Then ask for the code: "Type your receipt code. It has 16 letters and digits."
-- [ ] Turn the code into its wallet with a copy of `receipt.ts` in `web/app/gifts/`. A test fails if the copy differs from Agent 2's file, and another checks the fixed example.
-- [ ] Ask `giftOf`. If it is empty, say: "This gift has not been counted yet. Gifts are counted in groups, so try again later."
-- [ ] Otherwise open the amount with that wallet, as the demo family does. The key may only sign decryption requests. Show: "Your gift of 0.005 TAZ was counted." Show the public answer below it.
-- [ ] Clear the code and the key when the result is shown, when the visitor leaves, and after an error.
-- [ ] A lost read is repeated once and a failed connection reloads once, as on the family page. There is no option to continue without Nym.
-- [ ] Keep the "What this page contacted" table.
-- [ ] If `NEXT_PUBLIC_EXAMPLE_RECEIPT` is set, offer "Try an example receipt". Its code is public on purpose. The build must refuse a value that is not a valid code.
+- [x] Install the gate before any other code can use `fetch`, and use the same browser rules as `/family` in `next.config.ts`.
+- [x] Connect to Nym as the page opens. Then ask for the code: "Type your receipt code. It has 16 letters and digits."
+- [x] Turn the code into its wallet with a copy of `receipt.ts` in `web/app/gifts/`. A test fails if the copy differs from Agent 2's file, and another checks the fixed example.
+- [x] Ask `giftOf`. If it is empty, say: "This gift has not been counted yet. Gifts are counted in groups, so try again later."
+- [x] Otherwise open the amount with that wallet, as the demo family does. The key may only sign decryption requests. Show: "Your gift of 0.005 TAZ was counted." Show the public answer below it.
+- [x] Clear the code and the key when the result is shown, when the visitor leaves, and after an error.
+- [x] A lost read is repeated once and a failed connection reloads once, as on the family page. There is no option to continue without Nym.
+- [x] Keep the "What this page contacted" table.
+- [x] If `NEXT_PUBLIC_EXAMPLE_RECEIPT` is set, offer "Try an example receipt". Its code is public on purpose. The build must refuse a value that is not a valid code.
 
 ### A3. Tests
 
-- [ ] Add a finished gift round to the local fixture, through Agent 2's own commands in `gifts.ts` with `--network local`, a temporary `--record`, `--from` and `--zcash-height`. One of the six gifts uses the example code.
-- [ ] The example code opens the right amount and shows "Yes". Small letters, spaces and missing dashes also work.
-- [ ] A valid code with no gift gives the "not counted yet" text. A wrong code gives a clear message and sends nothing.
-- [ ] No request leaves outside the tunnel. The code, the key and the receipt's wallet address appear in no address bar, storage, page source or console line.
-- [ ] A read that fails once, a connection that fails once and a connection that fails twice behave as on the family page.
-- [ ] The public page works with a finished round, an unfinished round and no round.
-- [ ] Run the whole browser suite and a production build.
+- [x] Add a finished gift round to the local fixture, through Agent 2's own commands in `gifts.ts` with `--network local`, a temporary `--record`, `--from` and `--zcash-height`. One of the six gifts uses the example code.
+- [x] The example code opens the right amount and shows "Yes". Small letters, spaces and missing dashes also work.
+- [x] A valid code with no gift gives the "not counted yet" text. A wrong code gives a clear message and sends nothing.
+- [x] No request leaves outside the tunnel. The code, the key and the receipt's wallet address appear in no address bar, storage, page source or console line.
+- [x] A read that fails once, a connection that fails once and a connection that fails twice behave as on the family page.
+- [x] The public page works with a finished round, an unfinished round and no round.
+- [x] Run the whole browser suite and a production build.
 
 ### A4. Measure it
 
-- [ ] Add the gift check to `scripts/nym-report.mjs` as another flow, with and without Nym.
-- [ ] Do not measure it on real Nym until Yash says that the gift round is finished and gives you an example code. Then make three visits, one after another, and report all three.
-- [ ] Add the new flow, its requests and who sees what to `docs/NYM_REPORT.md` and `docs/PRIVACY.md`.
+- [x] Add the gift check to `scripts/nym-report.mjs` as another flow, with and without Nym.
+- [x] Do not measure it on real Nym until Yash says that the gift round is finished and gives you an example code. Then make three visits, one after another, and report all three.
+- [x] Add the new flow, its requests and who sees what to `docs/NYM_REPORT.md` and `docs/PRIVACY.md`.
 
 ## Part B. Can the page encrypt over Nym?
 
@@ -84,20 +84,32 @@ What the reviewer found by reading the library, not yet tested:
 
 Do this:
 
-- [ ] Save both files with a script that checks their IDs against `keyurl` and fails if they changed. Tell Yash the size before he commits anything.
-- [ ] Make a test page that exists only when `NEXT_PUBLIC_ENCRYPT_TEST=1`. `check-build.mjs` must fail if a hosted build contains it.
-- [ ] On that page, connect, then encrypt one `euint64` of value 1 for the confidential test token with the demo family's address. Send no transaction.
-- [ ] Check that no worker is started, that the browser rules block nothing, and that every request to Zama is in the gate's own count.
-- [ ] Make three visits through real Nym, one after another. Report every time, repeat and failure, and the page's longest freeze.
+- [x] Save both files with a script that checks their IDs against `keyurl` and fails if they changed. Tell Yash the size before he commits anything.
+- [x] Make a test page that exists only when `NEXT_PUBLIC_ENCRYPT_TEST=1`. `check-build.mjs` must fail if a hosted build contains it.
+- [x] On that page, connect, then encrypt one `euint64` of value 1 for the confidential test token with the demo family's address. Send no transaction.
+- [x] Check that no worker is started, that the browser rules block nothing, and that every request to Zama is in the gate's own count.
+- [x] Make three visits through real Nym, one after another. Report every time, repeat and failure, and the page's longest freeze.
 
 **Go** if all three visits encrypt within two minutes of the connection, with nothing outside Nym. Otherwise **no-go**, with the reason. Write the result in `docs/NYM_REPORT.md`. Do not build private spending yet.
 
 ## Before you hand over
 
-- [ ] Run the contract suite once, all browser tests and a production build. Report the exact counts.
-- [ ] Build the review zip as before. Leave out `.env` files, `node_modules`, the two encryption files and Agent 2's files.
-- [ ] List every file you changed, what you ran, and what is not tested.
+- [x] Run the contract suite once, all browser tests and a production build. Report the exact counts.
+- [x] Build the review zip as before. Leave out `.env` files, `node_modules`, the two encryption files and Agent 2's files.
+- [x] List every file you changed, what you ran, and what is not tested.
 
 ## Handover
 
-(If you stop for any reason, write here: what is half done, which files, and the exact next step.)
+23 December 2026. Both parts are done.
+
+**Gift check over real Nym.** All three visits opened the example gift. One read was repeated in visit 3, with no reload or failure. See `docs/NYM_REPORT.md`.
+
+**Part B.** Go. Visit 3 missed the two-minute rule, and Yash then accepted a wait of one to three minutes. Private spending has not been started. A contract and a task file come first.
+
+**Different from the task**
+
+- `connection.tsx` is new. It holds the connection code that was inside `family-page.tsx`, so both pages share it.
+- "No worker is started" is not fully true. Zama's library starts one tiny test worker that sends nothing.
+- Encryption also needs an Ethereum Sepolia server, through Nym.
+- Without Nym, the gift check is measured from Node, because the page has no way around Nym.
+- `web/public/encryption/` holds 4.6 MB. Nothing uses it until private spending is built, so it can stay out of the commit for now. The script can fetch it again.

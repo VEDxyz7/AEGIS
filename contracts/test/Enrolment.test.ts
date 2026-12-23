@@ -80,6 +80,27 @@ describe('Joint enrolment', function () {
     assert.equal(await number32(c, await c.enrolment.repeatsHandle(), c.auditor), repeats);
   });
 
+  it('keeps all agency help when comparison is resumed while desks are still adding cards', async () => {
+    const c = await open();
+    const rows: Row[] = [
+      { desk: 0, person: 99, size: 2, cover: [true, false, false] },
+      { desk: 1, person: 99, size: 5, cover: [false, true, false] },
+      { desk: 2, person: 99, size: 1, cover: [false, false, true] },
+    ];
+    for (const [i, row] of rows.entries()) {
+      await register(c, row, c.wallets[i].address);
+      await compareAll(c, 1);
+    }
+    await finishDesks(c); await sendAll(c, 1);
+    for (const a of [0, 1, 2]) {
+      assert.equal(await decrypt64((await c.aegis.roundOf(a)).covered, c.at, c.agencies[a]), 2n);
+      await fund(c, a, rates[a]);
+      await round(c, a, 1);
+    }
+    assert.deepEqual(await Promise.all(rows.map((_, i) => balance(c, c.wallets[i]))), [2n * cap, 0n, 0n]);
+    assert.equal(await number32(c, await c.enrolment.repeatsHandle(), c.auditor), 2);
+  });
+
   it('runs the small joint programme from the desks to the treasury', async () => {
     const c = await open({ group: jointSmall.minGroup });
     const want = expectedJoint(jointSmall);
