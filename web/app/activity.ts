@@ -6,7 +6,7 @@ export type SavedActivity = { chainId: number; address: string; startBlock: numb
 export type LogSource = { getBlockNumber(): Promise<number>;
   getLogs(filter: { address: string; fromBlock: number; toBlock: number }): Promise<readonly { topics: readonly string[]; data: string; blockNumber: number; transactionHash: string }[]> };
 
-const RANGE = 10_000;
+const RANGE = 5_000;
 /** Read a few recent blocks again, because a public node can report a block before it serves that block's logs. */
 const OVERLAP = 20;
 const programmeEvents = new Interface(abi);
@@ -46,7 +46,7 @@ export class ActivityLog {
     return true;
   }
 
-  /** One request per 10,000 blocks covers every event type. A finished programme needs none. */
+  /** One request per 5,000 blocks covers every event type. A finished programme needs none. */
   async update(source: LogSource) {
     if (this.finished) return;
     const head = await source.getBlockNumber();

@@ -229,11 +229,11 @@ test('a finished programme needs no log scan 400,000 blocks later, and an open o
 
     for (const key of Object.keys(counts)) delete counts[key];
     await page.getByLabel('Programme', { exact: true }).selectOption('1');
-    await expect.poll(() => counts.eth_getLogs ?? 0, { timeout: 30_000 }).toBeGreaterThanOrEqual(40);
+    await expect.poll(() => counts.eth_getLogs ?? 0, { timeout: 30_000 }).toBeGreaterThanOrEqual(80);
     await expect(page.locator('.summary')).toContainText('UTC');
     const scan = counts.eth_getLogs;
-    expect(scan).toBeLessThanOrEqual(42);
-    expect(largest()).toBeLessThanOrEqual(10_000);
+    expect(scan).toBeLessThanOrEqual(82);
+    expect(largest()).toBeLessThanOrEqual(5_000);
     await rpc.send('evm_mine', []);
     await expect.poll(() => counts.eth_getLogs, { timeout: 15_000 }).toBe(scan + 1);
     console.log(`Open programme: ${scan} log requests to catch up, then 1 per refresh.`);

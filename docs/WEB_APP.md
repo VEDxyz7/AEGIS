@@ -111,13 +111,14 @@ For manual use, start the [local operator rehearsal](TESTNET_RUNBOOK.md#rehearse
 
 - Activity shows the saved file from `web/public/events/` before any network call.
 - When that file includes the final sweep, the site never scans logs for that programme. It reads its public details once and does not refresh.
-- Otherwise one request per 10,000 blocks covers every event type. The site remembers the last block, then refreshes every 10 seconds with one log request. It pauses while the tab is hidden.
+- Otherwise one request per 5,000 blocks covers every event type. The site remembers the last block, then refreshes every 10 seconds with one log request. It pauses while the tab is hidden.
 - Family payments and agency refunds are read from the receipts of known transactions.
+- The main server is BNB Chain's `bsc-testnet.bnbchain.org`. When it has no answer for an old block, the site asks BNB Chain's second server, `bsc-prebsc-dataseed.bnbchain.org`, which accepts up to 5,000 blocks per log request. Do not go back to PublicNode: from India it had already deleted blocks that were a few hours old.
 
 | 400,000 blocks after the saved file | Before (calculated) | After (measured in Chrome) |
 | --- | ---: | ---: |
 | Log requests, finished programme | 200 every 2.5 seconds | 0 |
-| Log requests, open programme | 200 every 2.5 seconds | 41 once, then 1 every 10 seconds |
+| Log requests, open programme | 200 every 2.5 seconds | 81 once, then 1 every 10 seconds |
 
 A finished programme needed 15 requests in total. Development mode can repeat a few of these.
 

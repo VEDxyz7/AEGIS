@@ -31,7 +31,7 @@ function demoFamilyKey() {
 
 export default function Page() {
   const rpc = process.env.NEXT_PUBLIC_RPC_URL || (live ? 'https://bsc-testnet.bnbchain.org' : 'http://127.0.0.1:8545');
-  const logRpc = process.env.NEXT_PUBLIC_LOG_RPC_URL || (live ? 'https://bsc-testnet-rpc.publicnode.com' : rpc);
+  const logRpc = process.env.NEXT_PUBLIC_LOG_RPC_URL || (live ? 'https://bsc-prebsc-dataseed.bnbchain.org' : rpc);
   return <Workspace chainId={chainId} rpc={rpc} logRpc={logRpc} demoKey={demoFamilyKey()} programmes={[
     programme('Main programme', 'main', process.env.NEXT_PUBLIC_MAIN_ADDRESS, process.env.NEXT_PUBLIC_MAIN_BLOCK),
     programme('Small programme', 'small', process.env.NEXT_PUBLIC_SMALL_ADDRESS, process.env.NEXT_PUBLIC_SMALL_BLOCK),

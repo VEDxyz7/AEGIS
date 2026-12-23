@@ -1,5 +1,7 @@
 # AEGIS task list
 
+**Finished on 23 December 2026.** The current work is in `tasks/`, one file per agent. The rules below still apply. The known facts are from before the live runs, so check [PROGRESS](docs/PROGRESS.md#live-testnet-runs) first.
+
 Shared by every coding agent on this project. Only one agent works in this folder at a time. Any agent may be cut off when its credits run out, so the next one must be able to continue from this file alone.
 
 ## How to work

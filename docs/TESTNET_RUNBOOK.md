@@ -131,6 +131,9 @@ It reads the saved record and the real chain state, then carries on from there. 
 | `Provisioning nonce already consumed` | Stop and share the message. Do not delete any file in `deployments/`. |
 | `Funding was rejected` | The agency's test balance was too low, so no money moved. Stop and share the message. |
 | `Preflight stopped` | Fix the lines marked `STOP`, then run preflight again. |
+| `No BNB server could supply` or `The programme is still running, or` | Only the check and the export say this. Wait a few minutes and run the same command again. Nothing was sent. |
+| `The BNB server refused a request` | Wait a minute and resume. |
+| `Missing file` | It names the file. Check the path, or run `npm run build` if it asks for that. |
 | `Unexpected failure` | Resume once. If it happens again, stop and ask for help. |
 
 Never share `.env`, `family-roster.json`, a private key or a recovery phrase, even when asking for help.

@@ -2,8 +2,27 @@
 
 ## Status on 23 December 2026
 
-- Milestone (a) passed in Zama's local mock. The working contract has passed independent review as reported by the project lead. It has never run on BSC testnet.
-- The contracts, synthetic simulation, two local rehearsals, read-only BSC check and local web workflows are verified. The BSC deployment, public relayer verification and the end-to-end testnet web run remain pending.
+- Milestone (a) passed in Zama's local mock. The working contract has passed independent review as reported by the project lead.
+- Both programmes have finished on BSC testnet, and every live check passed. [Live testnet runs](#live-testnet-runs)
+- The contracts, synthetic simulation, two local rehearsals and local web workflows are verified. Still pending: the website on BSC testnet with a real wallet, hosting, and the work in `tasks/`.
+
+## Live testnet runs
+
+23 December 2026. Yash ran both programmes on BSC testnet (chain 97), then ran `verify-live` on each. All families, tokens and agencies are synthetic.
+
+| | Small | Main |
+| --- | ---: | ---: |
+| Contract | `0x0FF73a07cE50d254C39d69a141E0dc9c3B122062` | `0x4AB80C6bcF98233Efd5D0926840cA314573C8b03` |
+| Families / agencies / payments | 4 / 3 / 12 | 50 / 3 / 150 |
+| Transactions / failed | 52 / 0 | 195 / 0 |
+| Gas | 26,825,664 | 190,849,439 |
+| Fees in test BNB | 0.0026825664 | 0.0190849439 |
+| `verify-live` | every check passed | every check passed |
+
+- Every family opened its own record, and its size, limit and total matched the synthetic plan. The main programme's median time to open a record was 4.5 seconds, measured from Node.
+- Refunds, auditor counts and the treasury amount matched. An agency and another family were both refused a family's payment.
+- In main rounds 2 and 3, covered and uncovered families cost 814,589 or 814,593 gas, with averages less than 1 gas apart. Round 1 pays six families at a time, so it has no figure per family.
+- From India, the public log server used until then had deleted blocks about 2.5 hours old. The live check and the export now read the receipt of every recorded transaction, try several servers, and compare the events with the contract's own counters.
 
 ## Milestone (a) results
 
@@ -21,14 +40,14 @@ Installed versions from `npm ls --depth=0` were `@fhevm/solidity@0.11.1`, `@fhev
 
 ## Next step
 
-The operator begins [runbook step 1](TESTNET_RUNBOOK.md#operator-checklist) with `cd contracts && npm ci && npm run build && npm run wallets -- create --chain-id 97`. Complete the small run and verification before the main run. The subsequent milestone is the chain-97 web rehearsal.
+Two agents work at the same time: `tasks/AGENT_1_NYM_CASH.md` and `tasks/AGENT_2_ZCASH_TEST.md`. After that come hosting, a real wallet test and the submission.
 
 ## Website (TASKS.md Section B)
 
 23 December 2026. Seven browser tests passed in Chrome, and the production build passed its own check. Nothing was deployed.
 
 - The home page explains the problem with figures read from the simulation results.
-- Saved activity loads first. At 400,000 blocks past the saved file, a finished programme made 15 requests and no log scan. An open one made 41 log requests once, then one per refresh.
+- Saved activity loads first. At 400,000 blocks past the saved file, a finished programme made 15 requests and no log scan. An open one made 81 log requests once, then one per refresh.
 - The optional demo family opens one synthetic record without a wallet and shows a refused request. On BSC testnet, a read-only check with a random throwaway key was refused with `NOT_ENTITLED`.
 - Fixed two faults found on the way: changing tabs could drop a refresh in progress, and choosing the current tab again could leave wallet access unchecked.
 - `web/` builds without the rest of the project. [Hosting steps](WEB_APP.md#host-on-vercel)
@@ -40,9 +59,9 @@ The operator begins [runbook step 1](TESTNET_RUNBOOK.md#operator-checklist) with
 - Gas sharing now funds expected use plus one full gas limit. The previous shares failed at the first agency step.
 - `full --resume` continues from the saved record and chain state. A test interrupted the small programme at each write, across 11 stages, and resumed to exact balances.
 - `preflight` is read-only and runs before every new `full`. Operator failures now have plain messages.
-- The live check covers token receipts, refunds, auditor counts, the treasury and two forbidden decryptions. It has only run against the local host.
+- The live check covers token receipts, refunds, auditor counts, the treasury and two forbidden decryptions. Both live programmes have since passed it.
 - The main programme defaults to batches of 6, 1 and 1. Local gas was 45,761,866 small and 367,162,319 main.
-- Rough edge: an interruption between a transaction being mined and its receipt being saved leaves that hash out of the record. Payments are unaffected, but the reported total fee is slightly low.
+- An interruption between a transaction being mined and its receipt being saved leaves that hash out of the record. Payments are unaffected. The live check and the export notice the gap and search the chain for it.
 
 ## Launch preparation
 
@@ -144,7 +163,7 @@ Both new regression tests failed before the fixes. The contract now rejects conf
 ## Known rough edges
 
 - Baseline batches have little HCU headroom at nine families. Profile migrated costs before sizing the live keeper. Large batches are outside the first release's quality bar.
-- The browser checks cover desktop and 390-pixel Chrome layouts. Real relayer latency and wallet-extension compatibility remain untested. Wallet recovery is outside the demo scope. See [known privacy and programme limits](PRIVACY.md#known-limits).
+- The browser checks cover desktop and 390-pixel Chrome layouts. Relayer latency in the browser and wallet-extension compatibility remain untested. Wallet recovery is outside the demo scope. See [known privacy and programme limits](PRIVACY.md#known-limits).
 
 ## Open questions
 
