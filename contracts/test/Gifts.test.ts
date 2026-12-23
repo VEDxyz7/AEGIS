@@ -115,6 +115,17 @@ describe('Private gifts', function () {
     await refused(helpers.decryptPublicUint64WithSignatures({ euint64: await c.gifts.giftOf(c.donors[0].address) }), notPublic);
   });
 
+  it('confirms an opened zero total only once', async () => {
+    const c = await start();
+    await give(c, [0n, 0n, 0n, 0n, 0n]);
+    await wait(c.gifts.connect(c.auditor).close(RATE, gas));
+    await wait(c.gifts.connect(c.agency).openTotal(gas));
+    const { clearValue, checkSignaturesArgs: { decryptionProof } } = await helpers.decryptPublicUint64WithSignatures({ euint64: await c.gifts.totalHandle() });
+    assert.equal(clearValue, 0n);
+    await wait(c.gifts.confirmTotal(clearValue, decryptionProof, gas));
+    await refused(c.gifts.confirmTotal(clearValue, decryptionProof, gas), wrongStage);
+  });
+
   it('answers yes when families were paid at least the value of the gifts', async () => {
     const c = await start();
     await give(c, five);

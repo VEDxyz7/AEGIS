@@ -22,6 +22,7 @@
     }
   },
   "scripts": {
+    "gifts": "node --env-file-if-exists=.env scripts/gifts.ts",
     "test": "hardhat test mocha",
     "build": "hardhat build",
     "aegis": "node --env-file-if-exists=.env scripts/aegis.ts",

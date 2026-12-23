@@ -1,0 +1,9 @@
+{
+  "dependencies": {
+    "@rhea-finance/zcash-wallet-adapter": "0.2.13",
+    "esbuild": "0.27.2"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.62.0"
+  }
+}

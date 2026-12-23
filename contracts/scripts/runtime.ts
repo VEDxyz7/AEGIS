@@ -5,7 +5,7 @@ import { BSC_CHAIN, LOCAL_CHAIN, bscRpc, connect, localRpc } from './networks.ts
 
 export class OperatorError extends Error {}
 
-export async function artifact(name: 'Aegis' | 'MockCUSD') {
+export async function artifact(name: 'Aegis' | 'MockCUSD' | 'Gifts') {
   return JSON.parse(await readFile(new URL(`../artifacts/contracts/${name}.sol/${name}.json`, import.meta.url), 'utf8'));
 }
 
@@ -38,7 +38,7 @@ export async function runtime(target: string, confirm: boolean, demo: Demo, kind
       fundingProof: async handle => {
         const { clearValue, checkSignaturesArgs } = await connection.fhevm.helpers.decryptPublicBoolWithSignatures({ ebool: handle });
         return { clearValue, proof: checkSignaturesArgs.decryptionProof };
-      }, helpers: connection.fhevm.helpers, computeHcu: hash => connection.fhevm.computeTransactionHCU(hash), close: () => connection.close() };
+      }, client: connection.fhevm.client, helpers: connection.fhevm.helpers, computeHcu: hash => connection.fhevm.computeTransactionHCU(hash), close: () => connection.close() };
   }
 
   const env = (name: string) => {
@@ -74,7 +74,7 @@ export async function getAegis(address: string, signer) {
   return new Contract(getAddress(address), (await artifact('Aegis')).abi, signer);
 }
 
-export async function getFactory(name: 'Aegis' | 'MockCUSD', signer) {
+export async function getFactory(name: 'Aegis' | 'MockCUSD' | 'Gifts', signer) {
   const data = await artifact(name);
   return new ContractFactory(data.abi, data.bytecode, signer);
 }

@@ -29,6 +29,7 @@ contract Gifts is ZamaMultiChainConfig {
     bool public closed;
     uint64 public rate; // public value of one zatoshi in token base units, set by the auditor at closing
     uint64 public openedTotal; // zatoshi, zero until opened
+    bool public totalConfirmed; // distinguishes an opened zero from a total not yet confirmed
     Answer public answer;
 
     mapping(address receipt => euint64) internal gifts;
@@ -101,10 +102,11 @@ contract Gifts is ZamaMultiChainConfig {
 
     /// @notice Anyone can submit Zama's signed value.
     function confirmTotal(uint64 value, bytes calldata decryptionProof) external {
-        if (!closed || openedTotal != 0) revert WrongStage();
+        if (!closed || totalConfirmed) revert WrongStage();
         bytes32[] memory handles = new bytes32[](1);
         handles[0] = FHE.toBytes32(total);
         FHE.checkSignatures(handles, abi.encode(value), decryptionProof);
+        totalConfirmed = true;
         openedTotal = value;
         emit TotalOpened(value);
     }

@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AEGIS private gift demo</title>
+<style>body{max-width:46rem;margin:3rem auto;padding:0 1rem;font:18px/1.5 system-ui;color:#173c36;background:#f6f8f5}button{padding:.8rem;margin:.5rem .5rem .5rem 0;font:inherit}p,code{overflow-wrap:anywhere}.error{color:#902f18;white-space:pre-wrap}section{border-top:1px solid #ccd6d2;padding:1rem 0}#balance{font-weight:650}</style>
+<h1>Give to Amber Commons</h1>
+<p><strong>Demo on the Zcash test network. This agency is made up. Do not send real money.</strong></p><p>TAZ has no value · Sponsor adapter 0.2.13</p>
+<p>Use Noir 2.3.0 in Testnet Mode on this localhost page. If balance fails, set Settings → Networks → Zcash Testnet → RPC Endpoint to https://zcash-testnet.chainsafe.dev. New wallets start about 100 blocks back. Earlier coins need a resync from an earlier block.</p>
+<p id="status" role="status">Wallet not connected.</p>
+<section><button id="connect">Connect</button><p id="connect-error" class="error" role="alert"></p><p id="address"></p></section>
+<section><h2>Your private receipt</h2><p>Write this down. It is the only way to check your gift later. Anyone who has it can see this one amount. It cannot move money.</p><p><code id="code"></code></p><p>Receipt address <code id="receipt-address"></code></p><label><input id="written" type="checkbox"> I have written down my receipt code.</label></section>
+<section><button id="read" disabled>Read balance</button><p id="read-error" class="error" role="alert"></p><p id="balance"></p><p id="prepared"></p></section>
+<p>Agency recipient <code id="recipient"></code></p>
+<section><button id="pay" disabled>Pay 0.005 TAZ</button><p id="pay-error" class="error" role="alert"></p><p id="receipt"></p></section>
+<p>If Noir's payment window shows Retry, its fee check has failed. Retry sends nothing. After an uncertain payment error, check Noir Activity before reloading or opening another payment page.</p>
+<script type="module" src="/app.js"></script></html>
