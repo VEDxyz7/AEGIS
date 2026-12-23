@@ -1,7 +1,7 @@
 import { open, unlink } from 'node:fs/promises';
 import { createCipheriv, randomBytes, randomInt } from 'node:crypto';
 import { parseArgs } from 'node:util';
-import { HDNodeWallet, Mnemonic, formatEther, getBytes, scrypt, toUtf8Bytes } from 'ethers';
+import { HDNodeWallet, Mnemonic, formatEther, getBytes, id, scrypt, toUtf8Bytes } from 'ethers';
 import { BSC_CHAIN, LOCAL_CHAIN, bscRpc, connect, localRpc } from './networks.ts';
 import { GAS_LIMIT } from './keeper.ts';
 import { OperatorError, allowWrites } from './runtime.ts';
@@ -12,6 +12,10 @@ export const familyStart = roles.length;
 export const strangerIndex = familyStart + 50;
 /** One cash agent serves every family, so its address cannot show where a family lives. */
 export const cashAgentIndex = strangerIndex + 1;
+/** The joint programme: three enrolment desks, the wallet its list key comes from, and one card per row. */
+export const deskStart = cashAgentIndex + 1;
+export const listKeyIndex = deskStart + 3;
+export const cardStart = 100;
 /** This family's key is published as the demo key. Only the main programme paid it, so its wallet holds exactly what its record shows. */
 const DEMO_FAMILY = 43;
 // Expected gas across both programmes.
@@ -25,6 +29,9 @@ export const fundingFor = (gas: bigint, gasPrice: bigint) => ((gas + BigInt(GAS_
 export function walletAt(phrase: string, index: number) {
   return HDNodeWallet.fromPhrase(phrase, undefined, `m/44'/60'/0'/0/${index}`);
 }
+
+/** The secret every desk shares, so the same ID number gives the same tag. It never goes on the chain. */
+export const listKey = (phrase: string) => id(`AEGIS list key v1 ${walletAt(phrase, listKeyIndex).privateKey}`);
 
 function validateChain(chain: bigint) {
   if (chain !== BSC_CHAIN && chain !== LOCAL_CHAIN) throw new OperatorError('Only chain IDs 97 and 31337 are allowed');

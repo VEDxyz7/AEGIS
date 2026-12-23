@@ -45,9 +45,35 @@ What others can see:
 
 ## Public decryption
 
-The funding yes/no is the sole approved public decryption. Only after `FHE.checkSignatures` verifies the result for the current funding handle may the clear result drive the round state or its funding event. It activates fully funded rounds and allows an underfunded agency to retry. Deposit amounts, offers, other values used to compute the result and family records retain their access restrictions. Document the purpose and intended audience for each new grant and test denials, including denial of the underlying values when publishing a result.
+These are the approved public results. Any other needs a written reason here and a test of who is refused.
+
+| Public result | Contract | Who decides | Why one family stays hidden |
+| --- | --- | --- | --- |
+| Was a round fully funded? Yes or no | `Aegis.sol`, `AegisFair.sol` | Every round | It says nothing about a family |
+| Were families paid at least the value of the gifts? Yes or no | `Gifts.sol` | The agency and the auditor must both agree | It covers a whole round and at least five gifts |
+| The total of the gifts | `Gifts.sol` | The agency, after counting closes | At least five gifts. No single gift opens |
+| What a programme cost one agency, and how many people it helped | `AegisFair.sol` | That agency, after settlement | Both are zero unless the refund rule below is met |
+| How many people were on two lists | `Enrolment.sol` | The auditor, after the list is locked | Zero unless it is five or more |
+
+In a payment round, only the funding answer may change what happens next. Only after `FHE.checkSignatures` verifies the result for the current funding handle may the clear result drive the round state or its funding event. It activates fully funded rounds and allows an underfunded agency to retry. Deposit amounts, offers, other values used to compute the result and family records retain their access restrictions. Document the purpose and intended audience for each new grant and test denials, including denial of the underlying values when publishing a result.
 
 Cancellation uses the same confidential token transfer for an actual deposit and for zero. Its event contains only the agency index. The agency can read its own returned deposit through the token, with the usual denial rules for family data.
+
+## Joint programme
+
+`Enrolment.sol` lets several desks enrol families, and `AegisFair.sol` splits the cost of shared families. They give these people access to something new.
+
+| Role | What it can read | Why |
+| --- | --- | --- |
+| Desk | The ID, family size and agencies it typed itself. Nothing from another desk, and never a match | It has to check the person in front of it |
+| Agency | Its own cost and the number of people it helped | It decides whether to show its donors |
+| Auditor | The two group counts, and any amount held back from an agency | It explains a refund that was not released |
+| Auditor | The number of people on two lists | It checks that enrolment worked |
+| Auditor | For one card, which earlier card belongs to the same person. Only after the desk of that card asks | A family may have lost its first card. Without this it would get nothing |
+
+Nobody can read a tag, a match or another desk's entry. Everyone can see which desk gave out a card, that a review was asked for, and the fixed order of the comparisons.
+
+**The refund rule.** A refund and a report are released only if at least `minGroup` families cost the agency its whole offer and at least `minGroup` were shared. Otherwise both are an encrypted zero.
 
 ## Refund status
 
@@ -70,7 +96,7 @@ Treat agencies, other families and chain observers as potential snoops. Expect i
 ## Known limits
 
 - Only payments made through AEGIS count.
-- Two wallets for one family get two limits. The registrar must catch duplicate identities off-chain. The contract checks wallets.
+- In `Aegis.sol` alone, two wallets for one family get two limits, and the registrar must catch duplicate identities off-chain. `Enrolment.sol` closes this for cards from different desks.
 - The registrar knows who covers whom and must be independent. Someone with outside knowledge of a family and the agency criteria can still infer coverage.
 - An aggregate refund can reveal one payment to an agency that already knows all the others. Thresholds reduce this risk. Small programmes will often have refunds held.
 - An agency can combine its covered-person count with prior household-size or coverage knowledge. The count and a released refund also reveal aggregate spending. Demo wallets, fixture sizes and coverage are synthetic and reproducible for verification.

@@ -5,7 +5,8 @@ import { BSC_CHAIN, LOCAL_CHAIN, bscRpc, connect, localRpc } from './networks.ts
 
 export class OperatorError extends Error {}
 
-export async function artifact(name: 'Aegis' | 'MockCUSD' | 'Gifts') {
+export type ContractName = 'Aegis' | 'AegisFair' | 'Enrolment' | 'Gifts' | 'MockCUSD';
+export async function artifact(name: ContractName) {
   return JSON.parse(await readFile(new URL(`../artifacts/contracts/${name}.sol/${name}.json`, import.meta.url), 'utf8'));
 }
 
@@ -70,11 +71,12 @@ export async function runtime(target: string, confirm: boolean, demo: Demo, kind
     }, close: () => sdk.terminate() };
 }
 
-export async function getAegis(address: string, signer) {
-  return new Contract(getAddress(address), (await artifact('Aegis')).abi, signer);
+/** AegisFair has every function of Aegis, and adds the donor report. */
+export async function getAegis(address: string, signer, name: 'Aegis' | 'AegisFair' = 'Aegis') {
+  return new Contract(getAddress(address), (await artifact(name)).abi, signer);
 }
 
-export async function getFactory(name: 'Aegis' | 'MockCUSD' | 'Gifts', signer) {
+export async function getFactory(name: ContractName, signer) {
   const data = await artifact(name);
   return new ContractFactory(data.abi, data.bytecode, signer);
 }

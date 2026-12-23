@@ -1,4 +1,4 @@
-import { programmePayments, seeded, type Programme } from '../../simulation/src/model.ts';
+import { fairCosts, programmePayments, seeded, type Programme } from '../../simulation/src/model.ts';
 
 export const DECIMALS = 6;
 export const UNIT = 10n ** BigInt(DECIMALS);
@@ -51,4 +51,46 @@ export function expectedProgramme(demo: Demo) {
     return { full, reduced, refund };
   });
   return { payments, families, agencies, treasury };
+}
+
+/** One card given out by one desk. The same person can hold a card from two or three desks. */
+export type Row = { desk: number; person: number; size: number; cover: boolean[] };
+export type JointDemo = { name: string; minGroup: number; limit: bigint; rates: bigint[]; agencyNames: string[]; people: number; rows: Row[] };
+export const DESKS = 3;
+/** Made up on purpose, so it can never be a real person's number. */
+export const demoId = (person: number) => `DEMO-${String(person + 1).padStart(6, '0')}`;
+
+/** Every person goes to one desk. Some go to a second desk, and a few to all three. */
+function jointDemo(name: string, seed: number, people: number, twice: number, thrice: number, minGroup: number): JointDemo {
+  const random = seeded(seed);
+  const pick = (n: number) => Math.floor(random() * n);
+  const cover = () => { const row = small.agencyNames.map(() => random() < .5); if (!row.includes(true)) row[pick(3)] = true; return row; };
+  const rows: Row[] = [];
+  for (let person = 0; person < people; person++) {
+    const size = 1 + pick(5), first = pick(DESKS);
+    const visits = person < thrice ? DESKS : person < thrice + twice ? 2 : 1;
+    for (let visit = 0; visit < visits; visit++) rows.push({ desk: (first + visit) % DESKS, person, size, cover: cover() });
+  }
+  for (let i = rows.length - 1; i > 0; i--) { const j = pick(i + 1); [rows[i], rows[j]] = [rows[j], rows[i]]; }
+  return { name, minGroup, limit, rates: small.rates, agencyNames: small.agencyNames, people, rows };
+}
+export const jointSmall = jointDemo('joint-small', 4013, 14, 4, 1, 2);
+export const joint = jointDemo('joint', 90210, 200, 26, 2, 10);
+
+/** What AEGIS receives: a person's first card keeps the family size and gains every desk's agencies. Later cards get a size of zero. */
+export function merged({ rows, rates, limit }: JointDemo): Programme & { repeats: number } {
+  const first = new Map<number, number>();
+  const sizes = rows.map(row => row.size), coverage = rows.map(row => [...row.cover]);
+  for (const [i, { person, cover }] of rows.entries()) {
+    const earlier = first.get(person);
+    if (earlier === undefined) { first.set(person, i); continue; }
+    cover.forEach((covered, agency) => { if (covered) coverage[earlier][agency] = true; });
+    sizes[i] = 0;
+  }
+  return { sizes, coverage, rates, limit, repeats: rows.length - first.size };
+}
+
+export function expectedJoint(demo: JointDemo) {
+  const programme = merged(demo);
+  return { ...fairCosts(programme, demo.minGroup), payments: programmePayments(programme), repeats: programme.repeats, sizes: programme.sizes, coverage: programme.coverage };
 }

@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict';
 import { UNIT, advance, balance, decrypt64, decryptSize, encryptEnrolment, ethers, fhevm, fund, gas, getFundingProof,
-  helpers, logsOf, process, round, seeded, setup, submitFunding } from './helpers/aegis.js';
+  helpers, logsOf, process, round, seeded, setup as create, submitFunding } from './helpers/aegis.js';
 
 const cap = 12_300n * UNIT;
 const first = 10_800n * UNIT;
 const gap = 1_500n * UNIT;
 
-describe('AEGIS per person', function () {
+for (const contractName of ['Aegis', 'AegisFair']) describe(`AEGIS per person, ${contractName}`, function () {
+  const setup = (coverage, options = {}) => create(coverage, { contractName, ...options });
   this.timeout(120_000);
 
   it('pays the exact UAH gap at six decimals and caps an oversized offer', async () => {
@@ -34,10 +35,7 @@ describe('AEGIS per person', function () {
     await round(c, 0);
     await fund(c, 1, cap);
     await round(c, 1);
-    const r = await c.aegis.roundOf(1);
-    assert.equal(await decrypt64(r.covered, c.at, c.agencies[1]), 14n);
-    assert.equal(await decrypt64(r.full, c.at, c.auditor), 1n);
-    assert.equal(await decrypt64(r.reduced, c.at, c.auditor), 2n);
+    assert.equal(await decrypt64((await c.aegis.roundOf(1)).covered, c.at, c.agencies[1]), 14n);
     assert.equal(await balance(c, f[0]), cap * 10n);
     assert.equal(await balance(c, f[3]), 0n);
     assert.equal(await balance(c, f[4]), 0n);
@@ -45,6 +43,10 @@ describe('AEGIS per person', function () {
     await advance(3600);
     await (await c.aegis.settle(1, gas)).wait();
     assert.equal(await balance(c, c.agencies[1]), before);
+    // AegisFair counts both groups at settlement.
+    const r = await c.aegis.roundOf(1);
+    assert.equal(await decrypt64(r.full, c.at, c.auditor), 1n);
+    assert.equal(await decrypt64(r.reduced, c.at, c.auditor), 2n);
   });
 
   it('matches the integer model for twenty seeded confirmation orders', async () => {
@@ -161,7 +163,7 @@ describe('AEGIS per person', function () {
       [3, c.auditor.address], [3, agency[1]]]) {
       const wrong = cfg.slice();
       wrong[index] = address;
-      await assert.rejects(ethers.deployContract('Aegis', wrong, gas));
+      await assert.rejects(ethers.deployContract(contractName, wrong, gas));
     }
     for (const address of [...agency, c.registrar.address, c.auditor.address, c.treasury.address, c.tk, c.at]) {
       const e = await encryptEnrolment(1, [true, true, true], c.at, c.registrar.address);

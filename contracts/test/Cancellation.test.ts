@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { UNIT, advance, balance, decrypt64, decryptSize, ethers, fund, gas, getFundingProof,
-  helpers, logsOf, round, setup, submitFunding } from './helpers/aegis.js';
+  helpers, logsOf, round, setup as create, submitFunding } from './helpers/aegis.js';
 
 const rate = 12_300n * UNIT;
 const cancelDelay = 120;
@@ -10,7 +10,8 @@ async function reach(time) {
   await ethers.provider.send('evm_mine', []);
 }
 
-describe('Unconfirmed funding recovery', () => {
+for (const contractName of ['Aegis', 'AegisFair']) describe(`Unconfirmed funding recovery, ${contractName}`, () => {
+  const setup = (coverage, options = {}) => create(coverage, { contractName, ...options });
   it('rejects early, inactive and active cancellation, duplicate cancellation and a valid late proof', async () => {
     const c = await setup([[true, true, true]], { cancelDelay });
     const outsider = c.aegis.connect(c.outsider);

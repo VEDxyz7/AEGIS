@@ -17,17 +17,19 @@ The five local implementation and readiness phases are tracked in [REPORT_1](REP
 
 ## Later stages
 
-**Stage 2.** Grow to about 200 families only after the 50-family, three-agency programme passes end to end on BSC testnet through the web app. Use minimum group 10. Refunds are rarely released for small groups.
+Yash agreed this order on 23 December 2026. Technical work comes first, with plain screens and basic buttons only. The 50-family, three-agency programme and the first real cash collection are finished on BSC testnet.
 
-**Stage 3.** Start only after Stage 2 and complete these features in order.
-
-1. **Donor report.** Produce a one-page summary of what an agency spent, with no family data.
-2. **Encrypted duplicate-ID check.** Prevent a family from enrolling twice and receiving two limits.
-3. **Private spending.** Let families pay shops directly in confidential tokens, keeping amounts private by avoiding conversion to public tokens.
-
-**Stage 4.** Consider AI features only if time remains after Stage 3. Features are to be decided. No AI feature may receive decrypted family data or decide who gets paid.
-
-**Feature freeze.** 10 January 2027.
+1. **Private gifts.** Commit the checked code, then run six test gifts on testnet.
+2. **Plain gift screens.** Show the public result, and let a donor check a receipt over Nym.
+3. **Extra features.**
+   - **Hidden list.** Several desks enrol families, and `Enrolment.sol` finds a person who is on two lists without telling anyone.
+   - **Fair split.** Agencies that helped the same family pay equal parts of its cost. See `AegisFair.sol`.
+   - **Donor report.** An agency can open what it spent and how many people it helped, with no family data.
+   - **Private spending.** A family pays a shop an exact, hidden amount. First test whether its page can encrypt over Nym.
+4. **200 people.** One large run with everything above, using a minimum group of 10. AI features follow only if there is time. No AI feature may receive decrypted family data or decide who gets paid.
+5. **Full test.** Every screen with a real MetaMask, then the whole flow from the start.
+6. **Polish.** Yash designs the final look himself. The technical rules for `/family` and `/gifts/check` stay as they are.
+7. **Finish.** Hosting, README, video, X post and submission. Keep about a week for steps 6 and 7.
 
 ## Submission
 

@@ -9,6 +9,8 @@ AEGIS lets aid agencies share one confidential limit per family. A later payment
 | Web screens, demo copy or session privacy | [WEB_APP](docs/WEB_APP.md) |
 | Family page, Nym routing or cash collection | [NYM_REPORT](docs/NYM_REPORT.md) and [PRIVACY](docs/PRIVACY.md#the-family-page) |
 | Contracts, keeper, network or integration | [ARCHITECTURE](docs/ARCHITECTURE.md) |
+| Private gifts and Zcash | [GIFTS](docs/GIFTS.md) |
+| Joint enrolment, fair split or donor report | [PRIVACY](docs/PRIVACY.md#joint-programme) and [Agent 2's task](tasks/AGENT_2_JOINT_PROGRAMME.md) |
 | FHEVM upgrade or BSC testnet setup | [MIGRATION](docs/MIGRATION.md) |
 | Decryption, access control or security tests | [PRIVACY](docs/PRIVACY.md) |
 | Simulation, fixtures or WFP figures | [DATA](docs/DATA.md) |
@@ -19,7 +21,7 @@ AEGIS lets aid agencies share one confidential limit per family. A later payment
 - Every enrolled family goes through every round with identical calls and events. Uncovered families receive an encrypted zero.
 - Never branch, revert, skip or emit an event based on an encrypted value. A verified public decryption can drive public control flow or events only if [PRIVACY](docs/PRIVACY.md#public-decryption) lists it.
 - Agencies cannot decrypt any family's payment, total or coverage, or pick families.
-- Families decrypt only their own records. The auditor sees agency totals only.
+- Families decrypt only their own records. The auditor sees agency totals only, apart from one [review](docs/PRIVACY.md#joint-programme) that a family's own desk asks for.
 - Record the amount the token contract reports as sent, even if it differs from the amount requested.
 - Never log, store or display decrypted values outside the authorised user's session.
 - Any new `FHE.allow` or public decryption requires a written reason in [PRIVACY](docs/PRIVACY.md) and a test proving who is denied.
