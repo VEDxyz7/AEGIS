@@ -1,3 +1,4 @@
+import { basename } from 'node:path';
 import { setTimeout as wait } from 'node:timers/promises';
 import { formatEther, formatUnits } from 'ethers';
 import { GAS_LIMIT } from './keeper.ts';
@@ -5,7 +6,7 @@ import { OperatorError } from './runtime.ts';
 
 export const CONFIRM_MS = 180_000;
 const RESUME = 'To continue safely, run the same command again. If it was full, add --resume.';
-type Kind = 'funds' | 'nonce' | 'reverted' | 'relayer' | 'network' | 'unknown';
+type Kind = 'funds' | 'nonce' | 'reverted' | 'relayer' | 'network' | 'refused' | 'file' | 'unknown';
 type Context = { role?: string; balance?: bigint; needed?: bigint; hash?: string; closed?: boolean };
 
 /** Marks a failure from Zama's encryption or decryption service. */
@@ -30,6 +31,8 @@ export function errorKind(error): Kind {
   if (/NONCE_EXPIRED|REPLACEMENT_UNDERPRICED|TRANSACTION_REPLACED|nonce (?:has already|too)|replacement transaction|already known/i.test(text)) return 'nonce';
   if (/CALL_EXCEPTION|revert/i.test(text)) return 'reverted';
   if (/TIMEOUT|NETWORK_ERROR|SERVER_ERROR|timed? ?out|ECONN|ENOTFOUND|EAI_AGAIN|fetch failed|socket|\b(?:429|50[234])\b/i.test(text)) return 'network';
+  if (/UNKNOWN_ERROR/.test(text)) return 'refused';
+  if (/ENOENT/.test(text)) return 'file';
   return 'unknown';
 }
 
@@ -46,6 +49,8 @@ export function describe(error, context: Context = {}): string {
     case 'reverted': return `Transaction reverted${hash ? `: ${hash}` : ' before it was mined'}. No state changed in that transaction. ${RESUME}`;
     case 'relayer': return `Zama relayer failure: encryption or decryption did not finish. Wait a minute. ${RESUME}`;
     case 'network': return `Network timeout: the BSC connection did not answer in time.${hash ? ` Transaction ${hash} may still confirm.` : ''} ${RESUME}`;
+    case 'refused': return `The BNB server refused a request. Wait a minute. ${RESUME}`;
+    case 'file': return `Missing file: ${basename(String(error.path))}. ${/\bartifacts\b/.test(error.path) ? 'Run npm run build, then try again.' : 'Check the path you gave.'}`;
     default: return `Unexpected failure${hash ? ` at ${hash}` : ''}. Details are hidden because they may contain private data. ${RESUME}`;
   }
 }

@@ -18,7 +18,9 @@ export const protocol = {
 } as const;
 
 export const bscRpc = () => process.env.AEGIS_BSC_RPC_URL || DEFAULT_RPC;
-export const bscLogsRpc = () => process.env.AEGIS_BSC_LOG_RPC_URL || 'https://bsc-testnet-rpc.publicnode.com';
+/** Where to look for old blocks, in order. Each public server deletes history at its own pace. */
+export const historyRpcs = () => [...new Set([process.env.AEGIS_BSC_LOG_RPC_URL || bscRpc(), bscRpc(),
+  'https://bsc-prebsc-dataseed.bnbchain.org', 'https://bsc-testnet-rpc.publicnode.com'])];
 export const localRpc = () => process.env.AEGIS_LOCAL_RPC_URL || 'http://127.0.0.1:8545';
 
 /** Fail after 30 seconds and never retry network detection forever. Callers check eth_chainId themselves. */
@@ -27,6 +29,8 @@ export function connect(url: string, chain: bigint, options = {}) {
   request.timeout = 30_000;
   return new JsonRpcProvider(request, Number(chain), { staticNetwork: true, cacheTimeout: -1, ...options });
 }
+
+export const historyServers = () => historyRpcs().map(url => connect(url, BSC_CHAIN, { batchMaxCount: 1 }));
 
 export async function checkNetwork(provider = connect(bscRpc(), BSC_CHAIN)) {
   const chainId = BigInt(await provider.send('eth_chainId', []));

@@ -5,7 +5,6 @@ import { join } from 'node:path';
 import { Transaction } from 'ethers';
 import { walletAt } from '../scripts/wallets.ts';
 import { resumeProvisioning } from '../scripts/provisioning.ts';
-import { readLogRanges } from '../scripts/log-ranges.ts';
 
 describe('Operator recovery', () => {
   it('resumes an accepted-but-unacknowledged provisioning step without repeating mint or wrap', async () => {
@@ -35,10 +34,5 @@ describe('Operator recovery', () => {
       await run(); await run();
       assert.equal(receipts.size, 3);
     } finally { await rm(dir, { recursive: true, force: true }); }
-  });
-
-  it('reads inclusive ranges from the saved start block, each at most ten thousand blocks', async () => {
-    const ranges = await readLogRanges(413, 20413, async (from, to) => [[from, to]]);
-    assert.deepEqual(ranges, [[413, 10412], [10413, 20412], [20413, 20413]]);
   });
 });

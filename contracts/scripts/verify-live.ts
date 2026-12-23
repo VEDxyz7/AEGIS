@@ -1,8 +1,8 @@
 import { readFile } from 'node:fs/promises';
 import { parseArgs } from 'node:util';
 import { Contract, formatEther, getAddress } from 'ethers';
-import { BSC_CHAIN, LOCAL_CHAIN, bscLogsRpc, bscRpc, connect, localRpc, protocol } from './networks.ts';
-import { readLogRanges } from './log-ranges.ts';
+import { eventsOf, programmeReceipts } from './history.ts';
+import { BSC_CHAIN, LOCAL_CHAIN, bscRpc, connect, historyServers, localRpc, protocol } from './networks.ts';
 import { expectedProgramme, main, small } from './programmes.ts';
 import { getAegis, OperatorError, runtime } from './runtime.ts';
 import { describe } from './transactions.ts';
@@ -19,7 +19,7 @@ async function cli() {
   const local = values.network === 'local';
   const rpc = local ? localRpc() : bscRpc();
   const provider = connect(rpc, local ? LOCAL_CHAIN : BSC_CHAIN);
-  const logProvider = local ? provider : connect(bscLogsRpc(), BSC_CHAIN, { batchMaxCount: 1 });
+  const servers = local ? [provider] : historyServers();
   try {
     const chain = Number(BigInt(await provider.send('eth_chainId', [])));
     if (chain !== (local ? 31337 : 97)) throw new OperatorError('RPC returned the wrong chain');
@@ -34,9 +34,6 @@ async function cli() {
     const demo = manifest.programme === 'small' ? small : main;
     const expected = expectedProgramme(demo);
     const aegis = await getAegis(manifest.address, provider);
-    const logAegis = await getAegis(manifest.address, logProvider);
-    if (Number(BigInt(await logProvider.send('eth_chainId', []))) !== chain) throw new OperatorError('Log RPC returned the wrong chain');
-    const endBlock = await logProvider.getBlockNumber();
     const address = await aegis.getAddress();
     const asset = await aegis.token();
     const localContext = local ? await runtime('local', false, demo) : undefined;
@@ -77,10 +74,10 @@ async function cli() {
       if (await aegis.householdCount() !== BigInt(demo.sizes.length) || !(await aegis.swept())) {
         throw new OperatorError('Programme is incomplete or its roster count differs');
       }
-      const token = new Contract(asset, tokenAbi, logProvider);
-      const balanceToken = token.connect(provider);
-      const events = await readLogRanges(manifest.block, endBlock,
-        (from, to) => token.queryFilter(token.filters.ConfidentialTransfer(address), from, to));
+      console.log(`Reading ${manifest.transactions.length} transactions.`);
+      const receipts = await programmeReceipts(manifest, aegis, servers);
+      const token = new Contract(asset, tokenAbi, provider);
+      const events = (await eventsOf(token, receipts)).filter(event => event.args.from === address);
       for (const [i, signer] of familySigners.entries()) {
         const wallet = await signer.getAddress();
         if (getAddress(await aegis.households(i)) !== getAddress(wallet)) throw new OperatorError('Roster differs from the derived test wallets');
@@ -88,7 +85,7 @@ async function cli() {
           aegis.householdSizeOf(i), aegis.limitOf(i), aegis.receivedOf(i), ...demo.rates.map((_, a) => aegis.coverageOf(i, a)),
         ]);
         const payments = events.filter(event => event.args.to === wallet).map(event => event.args.amount);
-        const privateHandles = [size, limit, total, ...coverage, await balanceToken.confidentialBalanceOf(wallet), ...payments];
+        const privateHandles = [size, limit, total, ...coverage, await token.confidentialBalanceOf(wallet), ...payments];
         const started = performance.now();
         try {
           const [openSize, openLimit, openTotal, ...receipts] = await open(signer, [{ handle: size, contract: address, bits: 8 },
@@ -135,16 +132,15 @@ async function cli() {
         const outcome = firstPayment ? await attemptForbidden(() => open(signer, [{ handle: firstPayment, contract: asset }])) : 'unverified';
         report(name, outcome === 'refused', outcome);
       }
-      const logs = await readLogRanges(manifest.block, endBlock,
-        (from, to) => logAegis.queryFilter(logAegis.filters.Processed(), from, to));
+      const processed = (await eventsOf(aegis, receipts)).filter(event => event.name === 'Processed');
       const sizes = new Map<string, number>();
-      for (const row of logs) sizes.set(row.transactionHash, (sizes.get(row.transactionHash) ?? 0) + 1);
+      for (const { receipt } of processed) sizes.set(receipt.hash, (sizes.get(receipt.hash) ?? 0) + 1);
       for (const agency of demo.rates.keys()) {
-        const rows = logs.filter(log => Number(log.args.agency) === agency);
+        const rows = processed.filter(row => Number(row.args.agency) === agency);
         const name = `Round ${agency + 1} gas`;
         // The main programme pays its first round six families at a time, so that round has no per-family figures.
         const mustMeasure = manifest.programme === 'small' || agency > 0;
-        if (rows.length !== demo.sizes.length || rows.some(row => sizes.get(row.transactionHash) !== 1)) {
+        if (rows.length !== demo.sizes.length || rows.some(row => sizes.get(row.receipt.hash) !== 1)) {
           console.log(`${name}: not measured. It needs one family per transaction.`);
           if (!local && mustMeasure) failed = true;
           continue;
@@ -153,7 +149,7 @@ async function cli() {
         for (const row of rows) {
           const i = Number(row.args.household);
           if (i === 0 || i === demo.sizes.length - 1) continue;
-          gas[Number(demo.coverage[i][agency])].push((await provider.getTransactionReceipt(row.transactionHash))!.gasUsed);
+          gas[Number(demo.coverage[i][agency])].push(row.receipt.gasUsed);
         }
         const { ok, comparison } = gasVerdict(manifest.programme, gas[1], gas[0]);
         console.log(`${name}, covered families: ${gas[1].join(' ')}`);
@@ -162,15 +158,12 @@ async function cli() {
         if (local) console.log(`${name}: ${ok ? 'within' : 'outside'} the live threshold. Local storage is not encrypted, so this is information only.`);
         else report(name, ok);
       }
-      const hashes = new Set<string>([...manifest.transactions.map(tx => tx.hash), ...logs.map(log => log.transactionHash)]);
       let gas = 0n, fees = 0n, hcu = 0n;
       let hcuRead = 0;
-      for (const hash of hashes) {
-        const receipt = await provider.getTransactionReceipt(hash);
-        if (!receipt) { failed = true; continue; }
+      for (const receipt of receipts) {
         gas += receipt.gasUsed; fees += receipt.fee;
-        if (localContext && sizes.has(hash)) {
-          const measurement = await localContext.computeHcu(hash).catch(() => null);
+        if (localContext && sizes.has(receipt.hash)) {
+          const measurement = await localContext.computeHcu(receipt.hash).catch(() => null);
           if (measurement) { hcu += BigInt(measurement.globalHCU); hcuRead++; }
         }
       }
@@ -185,7 +178,7 @@ async function cli() {
       await localContext?.close();
       localContext?.provider.destroy();
     }
-  } finally { provider.destroy(); if (!local) logProvider.destroy(); }
+  } finally { for (const server of new Set([provider, ...servers])) server.destroy(); }
 }
 
 await cli().catch(error => {

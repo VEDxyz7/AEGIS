@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -50,6 +50,18 @@ describe('Operator messages', function () {
     const failure = await relayer(async () => { throw new Error(`HTTP 503 ${secret}`); }).catch(error => error);
     assert.match(explain(failure), /^Zama relayer failure/);
     assert.ok(!explain(failure).includes(secret));
+  });
+
+  it('says when a server refuses a request, without repeating the request', () => {
+    const text = explain(makeError('could not coalesce error', 'UNKNOWN_ERROR', { error: { code: 4444, message: 'pruned history unavailable' }, payload: secret } as never));
+    assert.match(text, /^The BNB server refused a request/);
+    assert.ok(!text.includes(secret));
+  });
+
+  it('names a missing file and the way to fix it, without its folder', async () => {
+    const missing = async (path: string) => explain(await readFile(join('/private-folder', path)).catch(error => error));
+    assert.equal(await missing('testnet-main.json'), 'Missing file: testnet-main.json. Check the path you gave.');
+    assert.equal(await missing('artifacts/Aegis.json'), 'Missing file: Aegis.json. Run npm run build, then try again.');
   });
 
   it('hides an unrecognised error', () => {
