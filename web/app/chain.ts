@@ -26,6 +26,7 @@ export const abi = [
 ];
 export const tokenAbi = [
   'function setOperator(address,uint48)', 'function isOperator(address,address) view returns(bool)',
+  'function confidentialBalanceOf(address) view returns(bytes32)',
   'event ConfidentialTransfer(address indexed from,address indexed to,bytes32 indexed amount)',
 ];
 export const names = ['Amber Commons', 'Birch Relief', 'Cedar Table'];
@@ -55,7 +56,8 @@ export function memoryStorage() {
 
 type Signer = JsonRpcSigner | KeyWallet;
 export type Step = 'wallet' | 'encrypting' | 'opening' | 'confirming';
-type Connection = { rpc: string; chainId: number; progress?: (step: Step) => void };
+/** `timeout` limits one decryption. The family page allows more, because Nym is slower. */
+type Connection = { rpc: string; chainId: number; progress?: (step: Step) => void; timeout?: number };
 type Work<T> = (session: WalletSession) => Promise<T>;
 export type WalletSession = {
   signer: Signer;
@@ -103,7 +105,7 @@ export async function withDemoFamily<T>(connection: Connection, key: string, wor
   } finally { provider.destroy(); }
 }
 
-async function openSession<T>({ rpc, chainId, progress = () => {} }: Connection, signer: Signer, walletAddress: string,
+async function openSession<T>({ rpc, chainId, progress = () => {}, timeout = 90_000 }: Connection, signer: Signer, walletAddress: string,
   checkAccount: () => Promise<void>, work: Work<T>): Promise<T> {
   const send: WalletSession['send'] = async transaction => {
     progress('wallet');
@@ -141,7 +143,7 @@ async function openSession<T>({ rpc, chainId, progress = () => {} }: Connection,
       const addresses = [...new Set(values.map(value => value.contractAddress))];
       if (!addresses.length) throw new Error('unauthorised');
       await sdk.permits.grantPermit(addresses);
-      const result = await sdk.decryption.decryptValues(values, { timeout: 90_000 });
+      const result = await sdk.decryption.decryptValues(values, { timeout });
       await checkAccount();
       return result;
     }, proof: async handle => {

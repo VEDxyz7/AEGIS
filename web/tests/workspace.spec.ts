@@ -283,9 +283,12 @@ test('a judge opens the demo family without a wallet and is refused another fami
   const sent: string[] = [];
   page.on('request', request => { if (request.url().startsWith(data.rpc)) sent.push(request.postData() ?? ''); });
   try {
-    const before = await rpc.send('eth_getTransactionCount', [signers[9], 'pending']);
+    const before = await rpc.send('eth_getTransactionCount', [signers[50], 'pending']);
     await page.goto('/');
+    await expect(page.getByRole('link', { name: 'View as a demo family' })).toHaveAttribute('href', '/family?demo');
+    await select(page, 'Family');
     await page.getByRole('button', { name: 'View as a demo family' }).click();
+    await expect(page.getByText('Normal connection.', { exact: true })).toBeVisible();
     await expect(page.getByText('public test key for a synthetic family', { exact: false })).toBeVisible();
     const story = page.locator('.family-story');
     await expect(story).toBeVisible({ timeout: 60_000 });
@@ -301,11 +304,37 @@ test('a judge opens the demo family without a wallet and is refused another fami
       await saveScreenshot(page, `demo-family-${suffix}`);
     }
     expect(sent.join()).not.toMatch(/eth_send(Raw)?Transaction/);
-    expect(await rpc.send('eth_getTransactionCount', [signers[9], 'pending'])).toBe(before);
+    expect(await rpc.send('eth_getTransactionCount', [signers[50], 'pending'])).toBe(before);
     const stored = await page.evaluate(() => JSON.stringify([localStorage, sessionStorage, location.href]));
     expect(stored).not.toMatch(/10,?800|1,?500|12,?300/);
     await select(page, 'Activity');
     await expect(story).toHaveCount(0);
+  } finally { rpc.destroy(); }
+});
+
+test('the demo family opens over the private connection, and its collection is a dry run', async ({ page }) => {
+  const { data, rpc, signers } = await bridge(page);
+  const direct: string[] = [], tunnelled: string[] = [];
+  page.on('request', request => { if (request.url().startsWith(data.rpc)) direct.push(request.url()); });
+  page.on('websocket', socket => socket.on('framesent', ({ payload }) => {
+    const { url, body } = JSON.parse(String(payload));
+    if (url && body) for (const { method } of [JSON.parse(Buffer.from(body, 'base64').toString())].flat()) tunnelled.push(`${new URL(url).host} ${method}`);
+  }));
+  try {
+    const before = await rpc.send('eth_getTransactionCount', [signers[50], 'pending']);
+    await page.goto('/');
+    direct.length = 0;
+    await page.getByRole('link', { name: 'View as a demo family' }).click();
+    await page.waitForURL('**/family?demo');
+    direct.length = 0;
+    await expect(page.locator('.family-story dd')).toHaveText(['UAH 12,300', 'UAH 10,800', 'UAH 1,500', 'UAH 0', 'UAH 12,300'], { timeout: 60_000 });
+    await page.getByRole('button', { name: 'Get my cash' }).click();
+    await page.getByRole('button', { name: 'Yes, give it to Corner Shop (demo)' }).click();
+    await expect(page.getByText('This is a public demo family, so nothing was sent.')).toBeVisible({ timeout: 30_000 });
+    expect(tunnelled.some(call => call.endsWith('eth_estimateGas'))).toBe(true);
+    expect(tunnelled.join()).not.toMatch(/sponsor\.test|eth_send/);
+    expect(direct).toEqual([]);
+    expect(await rpc.send('eth_getTransactionCount', [signers[50], 'pending'])).toBe(before);
   } finally { rpc.destroy(); }
 });
 

@@ -4,6 +4,7 @@ import { Contract, formatEther, getAddress } from 'ethers';
 import { eventsOf, programmeReceipts } from './history.ts';
 import { BSC_CHAIN, LOCAL_CHAIN, bscRpc, connect, historyServers, localRpc, protocol } from './networks.ts';
 import { expectedProgramme, main, small } from './programmes.ts';
+import { reader } from './reader.ts';
 import { getAegis, OperatorError, runtime } from './runtime.ts';
 import { describe } from './transactions.ts';
 import { attemptForbidden, checkTransferControls, gasVerdict } from './verification.ts';
@@ -48,26 +49,7 @@ async function cli() {
       failed ||= !ok;
       console.log(`${name}: ${ok ? 'PASS' : 'FAIL'}${detail && ` (${detail})`}`);
     };
-    type Item = { handle: string; contract: string; bits?: 8 };
-    /** Decrypts as this wallet, through the same path a real user takes. */
-    const open = async (signer, items: Item[]): Promise<bigint[]> => {
-      const userAddress = await signer.getAddress();
-      if (localContext) {
-        return Promise.all(items.map(async ({ handle, contract: contractAddress, bits }) => BigInt(await (bits === 8
-          ? localContext.helpers.decryptUint8({ euint8: handle, contractAddress, userAddress })
-          : localContext.helpers.decryptUint64({ euint64: handle, contractAddress, userAddress })))));
-      }
-      const { liveSdk } = await import('./sdk.ts');
-      const sdk = liveSdk(rpc, signer);
-      try {
-        await sdk.permits.grantPermit([...new Set(items.map(item => item.contract))] as `0x${string}`[]);
-        const values = await sdk.decryption.decryptValues(items.map(({ handle, contract }) =>
-          ({ encryptedValue: handle as `0x${string}`, contractAddress: contract as `0x${string}` })));
-        return items.map(({ handle }) => BigInt(values[handle]));
-      } finally {
-        try { await sdk.permits.clear(); } finally { sdk.terminate(); }
-      }
-    };
+    const open = reader(rpc, localContext);
     try {
       const familySigners = await Promise.all(demo.sizes.map((_, i) => signerAt(familyStart + i)));
       const denied = await Promise.all([roles.indexOf('AUDITOR'), 5, 6, 7, strangerIndex].map(signerAt));
@@ -184,4 +166,4 @@ async function cli() {
 await cli().catch(error => {
   console.error(`FAIL: ${describe(error)}`);
   process.exitCode = 1;
-});
+}).finally(() => process.stdout.write('', () => process.exit()));

@@ -42,6 +42,24 @@ Installed versions from `npm ls --depth=0` were `@fhevm/solidity@0.11.1`, `@fhev
 
 Two agents work at the same time: `tasks/AGENT_1_NYM_CASH.md` and `tasks/AGENT_2_ZCASH_TEST.md`. After that come hosting, a real wallet test and the submission.
 
+## Nym and Get my cash
+
+23 December 2026, from `tasks/AGENT_1_NYM_CASH.md`. Tasks 1 to 5 are done. In Task 6, the first step is done. The measured visits wait, because the page may change first to make it faster.
+
+| Check | Result |
+| --- | --- |
+| `node scripts/nym-check.mjs` | PASS. All four services answered 5/5 through Nym, from a different address. |
+| Real Nym in Chrome, no family record | Four separate visits connected in 10.9 to 12.4 seconds and reached all four services. One of two simultaneous visits failed to connect. |
+| Demo record through real Nym in Chrome, one visit | Opened, with the planned figures. Connected at 8.9 seconds, record shown at 74.5 seconds, 36 requests. [Timings](NYM_REPORT.md#first-private-decryption-through-nym) |
+| `npm test` in `contracts/` | 59 passing |
+| `npm test` in `web/` | 14 passed, using the local stand-in for Nym and the fee sponsor |
+| `npm run build` in `web/` | Passed, including the check for test wallets and local-only code |
+
+- **Not tested:** the demo family's dry run through real Nym, the real fee sponsor accepting a transfer, and a collection on BSC testnet.
+- **Changed starter files:** `tunnel.ts` passes a fresh Nym identity on every page load. `cash.ts` works out the transaction hash before sending, so a lost reply can never lead to a second transfer, and it tolerates up to two failed lookups in a row while waiting.
+- **Test placement:** the demo family's dry run is tested in `workspace.spec.ts`, because it needs the small programme that file completes.
+- **Shared code:** the decryption helper in `verify-live.ts` moved to `reader.ts` so `verify-cash.ts` can use it. The local checks pass. It has not been run on testnet since the move.
+
 ## Website (TASKS.md Section B)
 
 23 December 2026. Seven browser tests passed in Chrome, and the production build passed its own check. Nothing was deployed.
@@ -164,6 +182,8 @@ Both new regression tests failed before the fixes. The contract now rejects conf
 
 - Baseline batches have little HCU headroom at nine families. Profile migrated costs before sizing the live keeper. Large batches are outside the first release's quality bar.
 - The browser checks cover desktop and 390-pixel Chrome layouts. Relayer latency in the browser and wallet-extension compatibility remain untested. Wallet recovery is outside the demo scope. See [known privacy and programme limits](PRIVACY.md#known-limits).
+
+- The family page is slow over Nym: single first requests took 5.6 to 27.3 seconds in Chrome. Each visit also leaves a small Nym entry in the browser's storage.
 
 ## Open questions
 

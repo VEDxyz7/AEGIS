@@ -2,7 +2,9 @@ import { Interface, type Provider } from 'ethers';
 import { abi, tokenAbi, type Programme } from './chain';
 
 export type PublicEvent = { name: string; args: Record<string, string>; block: number; hash: string; time?: number };
-export type SavedActivity = { chainId: number; address: string; startBlock: number; throughBlock: number; events: PublicEvent[] };
+/** The public, encrypted reference of one payment. Only the family can open the amount. */
+export type Payment = { household: string; hash: string; amount: `0x${string}` };
+export type SavedActivity = { chainId: number; address: string; token?: string; startBlock: number; throughBlock: number; events: PublicEvent[]; payments?: Payment[] };
 export type LogSource = { getBlockNumber(): Promise<number>;
   getLogs(filter: { address: string; fromBlock: number; toBlock: number }): Promise<readonly { topics: readonly string[]; data: string; blockNumber: number; transactionHash: string }[]> };
 
@@ -15,6 +17,8 @@ const tokenEvents = new Interface(tokenAbi);
 /** Public activity for one programme: the saved file first, then only the blocks that follow it. */
 export class ActivityLog {
   events: PublicEvent[] = [];
+  token?: string;
+  payments: Payment[] = [];
   private seen = new Set<string>();
   private next: number;
   private programme: Programme;
@@ -42,6 +46,8 @@ export class ActivityLog {
       || saved.address.toLowerCase() !== this.programme.address.toLowerCase() || saved.startBlock !== this.programme.block
       || !Number.isSafeInteger(saved.throughBlock) || saved.throughBlock < saved.startBlock) return false;
     for (const event of saved.events) this.add(event);
+    this.token = saved.token;
+    this.payments = saved.payments ?? [];
     this.next = saved.throughBlock + 1;
     return true;
   }

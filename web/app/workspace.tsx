@@ -14,7 +14,7 @@ type Fixed = { close: bigint; sweep: bigint; cancel: bigint; cap: bigint; asset:
 type ProgrammeState = Fixed & { count: number; locked: boolean; now: bigint; active: number; rounds: Round[] };
 const tabs: View[] = ['Home', 'Activity', 'Registrar', 'Agency', 'Family'];
 const REFRESH_MS = 10_000;
-const DEMO_PROGRAMME = 1;
+const DEMO_PROGRAMME = 0;
 const stepText: Record<Step, string> = {
   wallet: 'Check your wallet and approve the transaction.',
   encrypting: 'Encrypting on this device. This usually takes 10 to 20 seconds.',
@@ -340,7 +340,7 @@ export default function Workspace({ chainId, rpc, logRpc, programmes, demoKey }:
     </nav><button className="outline connect" onClick={() => { if (account) { clear(); setAccount(''); } else void connect(); }}>
       {account ? 'Hide wallet' : 'Connect wallet'}</button></div></header>
     <main id="content" className="workspace">
-      {view === 'Home' ? <Home contractUrl={contractUrl} onActivity={() => selectView('Activity')} onDemo={demoReady ? viewDemo : undefined}/> : <>
+      {view === 'Home' ? <Home contractUrl={contractUrl} onActivity={() => selectView('Activity')} demo={demoReady}/> : <>
       <div className="scope"><label>Programme <select aria-label="Programme" value={selection} onChange={e => selectProgramme(Number(e.target.value))}>
         {programmes.map((p, i) => <option key={p.label} value={i}>{p.label}</option>)}</select></label>
         <span>{chainId === 97 ? 'BSC testnet' : 'Local rehearsal'}</span>{account && <span className="wallet">Wallet {account.slice(0, 6)}…{account.slice(-4)}</span>}
@@ -422,11 +422,13 @@ export default function Workspace({ chainId, rpc, logRpc, programmes, demoKey }:
       </section>}
 
       {view === 'Family' && <section><h1>Your support</h1><p className="intro">See what this programme has paid your family and how much of your limit remains.</p>
-        {demo && <p className="notice">You are viewing a demo family. This page uses a public test key for a synthetic family, so anyone can open this one record. A real family’s key stays in its own wallet.</p>}
+        {demo && <p className="notice"><b>Normal connection.</b> You are viewing a demo family. This page uses a public test key for a synthetic family, so anyone can open this one record. A real family’s key stays in its own wallet.</p>}
         {!demo && (!connected ? <div className="empty"><p>Connect the wallet you enrolled with.</p>
           <p>Your payments are stored encrypted. Only your wallet can open them, and only on this screen. You will see what you received earlier, what you received now, your total and your limit.</p>
           <p>No agency can open your record, and you cannot open another family’s.</p>
-          {demoReady && <><button onClick={viewDemo} disabled={!!busy}>View as a demo family</button><p className="small">No wallet needed. It uses a public test key for a synthetic family.</p></>}</div>
+          {demoReady && <><h2>Demo family</h2><p>No wallet needed. It uses a public test key for a synthetic family.</p>
+            <p><a href="/family?demo">Open it over a private connection</a></p>
+            <button className="outline" onClick={viewDemo} disabled={!!busy}>View as a demo family</button><p className="small">Normal connection. The servers that answer can see your internet address. It is here for comparison.</p></>}</div>
           : !ready || !role ? <p role="status">Checking wallet access…</p> : !role.enrolled ? <p>This wallet is not enrolled in the selected programme.</p>
           : !family && <button disabled={!!busy} onClick={revealFamily}>View my payments</button>)}
         {demo && !family && !busy && <button onClick={viewDemo}>View as a demo family</button>}

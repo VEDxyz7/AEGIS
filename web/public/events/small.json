@@ -1,8 +1,9 @@
 {
   "chainId": 97,
   "address": "0x0FF73a07cE50d254C39d69a141E0dc9c3B122062",
+  "token": "0xbD875FBC6048461f703691793049Da082CeF9e78",
   "startBlock": 150089840,
-  "throughBlock": 150099549,
+  "throughBlock": 150133168,
   "events": [
     {
       "name": "Enrolled",
@@ -296,6 +297,68 @@
       "block": 150096099,
       "hash": "0xe0c23cc89243e649eb13dffbd25230eb1eeb59758e06110a724a298775340928",
       "time": 1798003777
+    }
+  ],
+  "payments": [
+    {
+      "household": "0",
+      "hash": "0x51f9119154cd48bfa8496fe174dba77d3417b580a31149187a95bce270a2dc08",
+      "amount": "0xb48c33741d50a3260c56b94b8088a14676c797ee3eff00000000000000610500"
+    },
+    {
+      "household": "1",
+      "hash": "0x78455a0de8427cd74104fd73d6e7eca00d5e6a74bcdebf08aba18165be93bfc7",
+      "amount": "0x209ef1414346ba7a29f5c1e662efeffd83d307e89cff00000000000000610500"
+    },
+    {
+      "household": "2",
+      "hash": "0x7c33f68de367a8b781fc7d06a919dec0c1f2ff01b1008139545ba7ff6b262014",
+      "amount": "0xa3b6f158f5ce4e81c5493617108d8fe4330785c7f2ff00000000000000610500"
+    },
+    {
+      "household": "3",
+      "hash": "0x34f1de18451278bcdc88aeaec5be0e682ae0cec8aed6df592a62f30b738282db",
+      "amount": "0x2d6dbc19824a72ddfb577ff3dd47656aa387c169c4ff00000000000000610500"
+    },
+    {
+      "household": "0",
+      "hash": "0x49270ded8a834fe161001af798dd7f7c32eee5bb0c82efbab0308393ef60cf7f",
+      "amount": "0x023a7046080d15be47945b31c81b14abd2a90a6c79ff00000000000000610500"
+    },
+    {
+      "household": "1",
+      "hash": "0x7ca9aa62d02915cc2f0ef5b59114d37ea9e7a90c0c0e2ee6bd4a46d669af7ae1",
+      "amount": "0x96a6b3cae41d18b8fd6b9a87af7bbf783b2a9f2230ff00000000000000610500"
+    },
+    {
+      "household": "2",
+      "hash": "0xf092b44c5039c9fc8e44a97c84d531a4ab54095aab87384a3f798b215c90a78d",
+      "amount": "0xb5a0c2c9e7d05a8ee2d92215ee80010d9df4ce8984ff00000000000000610500"
+    },
+    {
+      "household": "3",
+      "hash": "0x983c8f588991d99b25ce7742cf1323c21288211545ed6252aa326f3552a74101",
+      "amount": "0x69c3f53b89d4712c7ec3a919fcb33553b0712b17f7ff00000000000000610500"
+    },
+    {
+      "household": "0",
+      "hash": "0x194a54a87686b0ad32e778a34894500db6c80cb8c85f82e8579e8b6bcd0762ee",
+      "amount": "0x545e958bbfb19432bf192ce87a05506726b089c3d6ff00000000000000610500"
+    },
+    {
+      "household": "1",
+      "hash": "0xdc3697f91b29455825e0459676acadc4a58a63fad108e630b9f2f055a8aa2c0f",
+      "amount": "0x772e315778e6171151cecee789574b942b0caaf688ff00000000000000610500"
+    },
+    {
+      "household": "2",
+      "hash": "0x03f05379521ee119d018bc753272c2c7d259612c2bd9ce7aa7f8edd3352fe124",
+      "amount": "0xe412af9911d645b1a925d2485673782358273e0688ff00000000000000610500"
+    },
+    {
+      "household": "3",
+      "hash": "0xfa54b0c4e4585cb1e7d000ddbbcafbcc91023ee796cd4dfb71b2f172963a3cd3",
+      "amount": "0x90ad760881ca9574a4b1fd56df81bdd745c18a2631ff00000000000000610500"
     }
   ]
 }

@@ -1,6 +1,6 @@
 # Review bundle contents
 
-`aegis-review.zip` contains 115 files, including contracts, the offline simulation, the Next.js app, both reference snapshots and twelve screenshots. It excludes dependencies, Git metadata, build products, deployment journals, fixture exports and local environment files. Both environment templates contain empty values. The ZIP passed CRC, filename allow-list and secret-pattern checks.
+`aegis-review.zip` contains 148 files, including contracts, the offline simulation, the Next.js app, both reference snapshots and twelve screenshots. It excludes dependencies, Git metadata, build products, the separate Zcash test, deployment journals, fixture exports and local environment files. Both environment templates contain empty values. The ZIP passed CRC, filename allow-list and secret-pattern checks.
 
 ```text
 .gitignore
@@ -10,31 +10,38 @@ contracts/.env.example
 contracts/contracts/Aegis.sol
 contracts/contracts/MockCUSD.sol
 contracts/contracts/test/CallbackProbeToken.sol
+contracts/deployments/testnet-main.json
+contracts/deployments/testnet-small.json
 contracts/hardhat.config.ts
 contracts/package-lock.json
 contracts/package.json
 contracts/scripts/aegis.ts
 contracts/scripts/deployment-record.ts
 contracts/scripts/export-events.ts
+contracts/scripts/history.ts
 contracts/scripts/keeper.ts
 contracts/scripts/local-node.ts
 contracts/scripts/local-web-fixture.ts
-contracts/scripts/log-ranges.ts
 contracts/scripts/networks.ts
 contracts/scripts/preflight.ts
 contracts/scripts/programmes.ts
 contracts/scripts/provisioning.ts
+contracts/scripts/reader.ts
 contracts/scripts/run-programme.ts
 contracts/scripts/runtime.ts
 contracts/scripts/sdk.ts
 contracts/scripts/transactions.ts
 contracts/scripts/verification.ts
+contracts/scripts/verify-cash.ts
 contracts/scripts/verify-live.ts
 contracts/scripts/wallet-cli.ts
 contracts/scripts/wallets.ts
 contracts/test/Aegis.test.ts
 contracts/test/Cancellation.test.ts
+contracts/test/CashCommands.test.ts
+contracts/test/CashHandover.test.ts
 contracts/test/DrainedWallets.test.ts
+contracts/test/History.test.ts
 contracts/test/OperatorErrors.test.ts
 contracts/test/OperatorResume.test.ts
 contracts/test/PerPerson.test.ts
@@ -49,6 +56,7 @@ contracts/test/helpers/node.ts
 docs/ARCHITECTURE.md
 docs/DATA.md
 docs/MIGRATION.md
+docs/NYM_REPORT.md
 docs/PLAN.md
 docs/PRIVACY.md
 docs/PRODUCT.md
@@ -95,12 +103,31 @@ simulation/src/calibration.ts
 simulation/src/model.ts
 simulation/src/run.ts
 simulation/test/calibration.test.ts
+tasks/AGENT_1_NYM_CASH.md
+tasks/AGENT_2_ZCASH_TEST.md
+tasks/starter/contracts/test/CashHandover.test.ts
+tasks/starter/web/app/family/cash.ts
+tasks/starter/web/app/family/gate.ts
+tasks/starter/web/app/family/stand-in.ts
+tasks/starter/web/app/family/tunnel.ts
+tasks/starter/web/next.config.ts
+tasks/starter/web/scripts/nym-check.mjs
+tasks/starter/web/tests/tunnel-server.mjs
 web/.env.example
 web/AGENTS.md
 web/app/OFL.txt
 web/app/activity.ts
 web/app/chain.ts
+web/app/config.ts
 web/app/family.ts
+web/app/family/card.ts
+web/app/family/cash.ts
+web/app/family/family-page.tsx
+web/app/family/gate.ts
+web/app/family/page.tsx
+web/app/family/record.ts
+web/app/family/stand-in.ts
+web/app/family/tunnel.ts
 web/app/font.css
 web/app/home.tsx
 web/app/layout.tsx
@@ -113,9 +140,15 @@ web/next.config.ts
 web/package-lock.json
 web/package.json
 web/playwright.config.ts
+web/public/events/main.json
+web/public/events/small.json
 web/scripts/check-build.mjs
+web/scripts/nym-check.mjs
+web/scripts/nym-report.mjs
 web/scripts/sync-simulation.mjs
+web/tests/family.spec.ts
 web/tests/start-local.mjs
+web/tests/tunnel-server.mjs
 web/tests/workspace.spec.ts
 web/tsconfig.json
 ```

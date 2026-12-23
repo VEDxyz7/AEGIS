@@ -5,6 +5,7 @@ import { join } from 'node:path';
 const banned = {
   // This gateway number appears only in app/local-cleartext.ts. The Zama SDK ships its own unused local preset.
   'the local test client': /100733346448153|0x5b9dcf550319/i,
+  'the test tunnel': /aegis-stand-in/,
   'a development wallet key': /ac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80/i,
   'a development phrase': /(?:test ){11}junk/,
   'an operator setting': /AEGIS_[A-Z_0-9]*(?:KEY|MNEMONIC)/,

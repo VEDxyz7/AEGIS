@@ -20,7 +20,7 @@ async function inGroups<T, R>(items: T[], work: (item: T) => Promise<R>) {
   return done;
 }
 
-const readReceipts = (servers, hashes: Iterable<string>) => inGroups([...hashes], hash =>
+export const readReceipts = (servers, hashes: Iterable<string>) => inGroups([...hashes], hash =>
   fromAny(servers, server => server.getTransactionReceipt(hash), `transaction ${hash}`));
 
 /** The time of each block in these receipts. Reading by block hash rules out an answer about another block. */

@@ -16,14 +16,15 @@ const access = [
 ];
 const share = (amount: number) => `${amount / (FIRST + LIMIT) * 100}%`;
 
-export function Home({ contractUrl, onActivity, onDemo }: { contractUrl?: string; onActivity: () => void; onDemo?: () => void }) {
+export function Home({ contractUrl, onActivity, demo }: { contractUrl?: string; onActivity: () => void; demo: boolean }) {
   return <div className="home">
     <section className="lead">
       <h1>Duplicate checks stop the second payment. AEGIS gets it right.</h1>
       <p className="claim">Overlap is a proven, multi-million-dollar problem. Today’s fix exposes families’ records and can cut off people who are still owed money. AEGIS stops the overlap without doing either.</p>
       <div className="actions">
-        {onDemo && <button onClick={onDemo}>View as a demo family</button>}
-        <button className={onDemo ? 'outline' : undefined} onClick={onActivity}>See live activity</button>
+        {/* A plain link, because the family page's browser rules start with a full page load. */}
+        {demo && <a className="button" href="/family?demo">View as a demo family</a>}
+        <button className={demo ? 'outline' : undefined} onClick={onActivity}>See live activity</button>
         {contractUrl && <a href={contractUrl} target="_blank" rel="noreferrer">Public contract</a>}
       </div>
     </section>

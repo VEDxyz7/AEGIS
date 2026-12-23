@@ -3,7 +3,7 @@ import { mkdtemp, readFile, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Wallet } from 'ethers';
-import { small } from '../scripts/programmes.ts';
+import { main, small } from '../scripts/programmes.ts';
 import { demoFamilyKey, shareGas, writeWalletFiles } from '../scripts/wallets.ts';
 
 describe('Operator wallet files', () => {
@@ -25,9 +25,10 @@ describe('Operator wallet files', () => {
       assert.ok(!JSON.stringify(identities).includes(fixture));
       // The public demo key opens one family wallet and never an operator wallet.
       const demo = new Wallet(demoFamilyKey(fixture)).address;
-      assert.equal(demo, identities.families[1]);
+      assert.equal(demo, identities.families[42]);
       assert.ok(!Object.values(identities.roles).includes(demo));
-      assert.deepEqual([small.sizes[1], small.coverage[1]], [1, [true, false, true]]);
+      // One person, paid 10,800 and then 1,500, and never paid by the small programme into the same wallet.
+      assert.deepEqual([main.sizes[42], main.coverage[42], small.sizes[42]], [1, [true, true, false], undefined]);
       await assert.rejects(writeWalletFiles(31337n, env, roster, () => fixture), /already exists/);
       assert.deepEqual(await readFile(env), before);
     } finally { await rm(dir, { recursive: true, force: true }); }

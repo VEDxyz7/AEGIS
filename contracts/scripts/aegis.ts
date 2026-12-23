@@ -117,7 +117,8 @@ async function cli() {
   }
 }
 
+// Zama's SDK keeps threads alive after encrypting, so end the process once the output is written.
 cli().catch(error => {
   console.error(describe(error));
   process.exitCode = 1;
-});
+}).finally(() => process.stdout.write('', () => process.exit()));

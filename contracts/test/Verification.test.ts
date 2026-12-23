@@ -64,8 +64,11 @@ describe('Live verification metrics', () => {
             const out = join(dir, 'events.json');
             assert.equal((await command('scripts/aegis.ts', 'export-events', '--record', record, '--out', out)).code, 0);
             const exported = JSON.parse(await readFile(out, 'utf8'));
-            assert.deepEqual(Object.keys(exported), ['chainId', 'address', 'startBlock', 'throughBlock', 'events']);
+            assert.deepEqual(Object.keys(exported), ['chainId', 'address', 'token', 'startBlock', 'throughBlock', 'events', 'payments']);
             assert.equal(exported.events.at(-1).name, 'Swept');
+            const visits = exported.events.filter(event => event.name === 'Processed').map(({ hash, args }) => `${hash} ${args.household}`);
+            assert.deepEqual(exported.payments.map(({ hash, household }) => `${hash} ${household}`), visits);
+            for (const { amount } of exported.payments) assert.match(amount, /^0x[0-9a-f]{64}$/);
             for (const event of exported.events) {
               assert.deepEqual(Object.keys(event), ['name', 'args', 'block', 'hash', 'time']);
               assert.ok(Number.isSafeInteger(event.time) && event.time > 1_700_000_000);

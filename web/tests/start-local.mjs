@@ -4,15 +4,18 @@ import { writeFileSync, rmSync } from 'node:fs';
 import { createInterface } from 'node:readline';
 import { resolve } from 'node:path';
 import { HDNodeWallet } from 'ethers';
+import { startTunnelServer } from './tunnel-server.mjs';
 const testExports = resolve('public/test-events');
 const fixture = spawn(process.execPath, ['scripts/local-web-fixture.ts'], { cwd: '../contracts',
   env: { ...process.env, AEGIS_WEB_FIXTURE_EXPORTS: testExports }, stdio: ['ignore', 'pipe', 'inherit'] });
-let app;
+let app, tunnel;
+const tunnelUrl = 'ws://127.0.0.1:3998';
 // The one-person family, from the public development phrase every local Hardhat node uses.
-const demoKey = HDNodeWallet.fromPhrase('test '.repeat(11) + 'junk', undefined, "m/44'/60'/0'/0/9").privateKey;
+const local = index => HDNodeWallet.fromPhrase('test '.repeat(11) + 'junk', undefined, `m/44'/60'/0'/0/${index}`);
+const demoKey = local(50).privateKey;
 const settingsPath = '.playwright-fixture.json';
 function stop() {
-  app?.kill(); fixture.kill(); rmSync(settingsPath, { force: true });
+  app?.kill(); fixture.kill(); void tunnel?.close(); rmSync(settingsPath, { force: true });
   rmSync(testExports, { force: true, recursive: true });
 }
 process.once('SIGTERM', stop);
@@ -21,9 +24,12 @@ try {
   const lines = createInterface({ input: fixture.stdout });
   const ready = new Promise(resolve => lines.on('line', line => { if (line.startsWith('{"rpc":')) resolve(JSON.parse(line)); }));
   const settings = await Promise.race([ready, once(fixture, 'exit').then(() => { throw Error('Local node exited during setup'); })]);
+  settings.agent = local(70).address;
   writeFileSync(settingsPath, JSON.stringify(settings));
+  tunnel = startTunnelServer({ port: 3998, rpc: settings.rpc, sponsorHost: 'sponsor.test' });
   app = spawn(process.execPath, ['node_modules/next/dist/bin/next', 'dev', '--webpack', '--hostname', '127.0.0.1', '--port', '3022'], {
     env: { ...process.env, NEXT_TELEMETRY_DISABLED: '1', NEXT_PUBLIC_CHAIN_ID: '31337', NEXT_PUBLIC_RPC_URL: settings.rpc,
+      NEXT_PUBLIC_TEST_TUNNEL: tunnelUrl, FAMILY_TEST_TUNNEL: tunnelUrl, NEXT_PUBLIC_SPONSOR_RPC_URL: 'http://sponsor.test', NEXT_PUBLIC_CASH_AGENT: settings.agent,
       NEXT_PUBLIC_DEMO_FAMILY_KEY: demoKey, NEXT_PUBLIC_EVENTS_BASE: '/test-events', NEXT_PUBLIC_MAIN_ADDRESS: settings.main, NEXT_PUBLIC_SMALL_ADDRESS: settings.small,
       NEXT_PUBLIC_MAIN_BLOCK: String(settings.mainBlock), NEXT_PUBLIC_SMALL_BLOCK: String(settings.smallBlock) }, stdio: 'inherit',
   });

@@ -112,7 +112,7 @@ For manual use, start the [local operator rehearsal](TESTNET_RUNBOOK.md#rehearse
 - Activity shows the saved file from `web/public/events/` before any network call.
 - When that file includes the final sweep, the site never scans logs for that programme. It reads its public details once and does not refresh.
 - Otherwise one request per 5,000 blocks covers every event type. The site remembers the last block, then refreshes every 10 seconds with one log request. It pauses while the tab is hidden.
-- Family payments and agency refunds are read from the receipts of known transactions.
+- The saved file also holds the public, encrypted reference of every payment. Only payments made after the export, and agency refunds, are read from the receipts of known transactions.
 - The main server is BNB Chain's `bsc-testnet.bnbchain.org`. When it has no answer for an old block, the site asks BNB Chain's second server, `bsc-prebsc-dataseed.bnbchain.org`, which accepts up to 5,000 blocks per log request. Do not go back to PublicNode: from India it had already deleted blocks that were a few hours old.
 
 | 400,000 blocks after the saved file | Before (calculated) | After (measured in Chrome) |
@@ -124,13 +124,29 @@ A finished programme needed 15 requests in total. Development mode can repeat a 
 
 ## View as a demo family
 
-This optional feature lets anyone open one synthetic family’s record without a wallet. It uses the family with one person, whose payments are 10,800 and then 1,500 in the small programme. The key is public by design, so treat that wallet as public and never send it money.
+This optional feature lets anyone open one synthetic family’s record without a wallet. It uses the family with one person, whose payments are 10,800 and then 1,500 in the main programme. It is family 43, because the wallets of families 1 to 4 also hold money from the small programme. The key is public by design, so treat that wallet as public and never send it money.
 
 - The key can only sign decryption requests. The code refuses transactions, messages and any other signature.
-- A hosted build stops if the key does not belong to a family in `web/public/events/small.json`, so an operator key cannot be published by mistake.
+- A hosted build stops if the key does not belong to a family in `web/public/events/main.json`, so an operator key cannot be published by mistake.
 - “Try to open another family’s payment” sends a real request. Only an access refusal counts as refused. A slow or failed connection is reported as unfinished.
 
 With no key set, the feature does not appear.
+
+## The private family page
+
+`/family` is a separate page. It reaches outside services through Nym or not at all. [Privacy](PRIVACY.md#the-family-page) · [Routing report](NYM_REPORT.md)
+
+| Address | Opens |
+| --- | --- |
+| `/family` | An explanation and the demo link |
+| `/family#card=` plus the key | That family's record, and "Get my cash" once the programme closes |
+| `/family?demo` | The demo family. "Get my cash" is a dry run and sends nothing. |
+
+- **Browser rules.** `web/next.config.ts` sets a strict content security policy for this route. Link to and from it with a plain `<a href>`, because the rules and the gate belong to a full page load.
+- **Never add** encryption, analytics, outside links, remote fonts or another `WebSocket` to this page.
+- **Speed.** Nym adds 4 to 7 MB to the first visit, depending on how the host compresses it. Connecting took about 11 seconds in Chrome, and each request takes seconds. So the page asks for everything at once: `combine.ts` sends questions asked together as one request, `ahead.ts` asks Zama's own checks early, and the record and the wallet open in one decryption. Opening a record takes about 12 requests. It was 42 before.
+- **Comparison.** The Family tab keeps the older demo, labelled "Normal connection".
+- **Local tests** use a stand-in for Nym and for the fee sponsor. They do not test either service.
 
 ## Host on Vercel
 
@@ -147,7 +163,10 @@ Do this after both live programmes are checked and their files are exported and 
 | `NEXT_PUBLIC_DEMO_FAMILY_KEY` | Optional | Turns on the demo family. |
 | `NEXT_PUBLIC_CHAIN_ID` | No | Hosted builds use 97, BSC testnet. |
 | `NEXT_PUBLIC_RPC_URL` | No | Address for reading state. Defaults to `https://bsc-testnet.bnbchain.org`. |
-| `NEXT_PUBLIC_LOG_RPC_URL` | No | Address for reading events. Defaults to PublicNode. |
+| `NEXT_PUBLIC_LOG_RPC_URL` | No | Address for reading events. Defaults to `https://bsc-prebsc-dataseed.bnbchain.org`. |
+| `NEXT_PUBLIC_CASH_AGENT` | For "Get my cash" | The cash agent's address. Without it the page says collection is not set up. |
+| `NEXT_PUBLIC_SPONSOR_RPC_URL` | No | The fee sponsor. Defaults to `https://bsc-megafuel-testnet.nodereal.io`. |
+| `NEXT_PUBLIC_EXAMPLE_COLLECTION` | Optional | Hash of a real collection, shown after the demo's dry run. |
 | `NEXT_PUBLIC_MAIN_ADDRESS`, `NEXT_PUBLIC_SMALL_ADDRESS` | No | Contract addresses. Read from the saved event files. |
 | `NEXT_PUBLIC_MAIN_BLOCK`, `NEXT_PUBLIC_SMALL_BLOCK` | No | Deployment blocks. Read from the saved event files. |
 | `NEXT_PUBLIC_EVENTS_BASE` | No | Folder of the saved event files. Defaults to `/events`. |

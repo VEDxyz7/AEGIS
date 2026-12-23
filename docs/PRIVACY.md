@@ -21,6 +21,18 @@ Member, agency, registrar, auditor and treasury addresses are distinct within th
 
 The website can publish the key of one synthetic family so judges can see a real decryption without a wallet. That family's record is public by choice. No new on-chain access is granted, and every other family stays closed to that key. The key signs decryption requests only. [Details](WEB_APP.md#view-as-a-demo-family)
 
+## The family page
+
+`/family` opens one record, using the key on the family's card. The card link holds the key after `#`. The page removes it from the address bar at once and keeps it in memory only.
+
+- **Hidden by Nym:** the family's internet address, from the BNB servers, Zama and the fee sponsor. There is no option to continue without Nym. [Routing report](NYM_REPORT.md)
+- **Still visible:** the website's host sees a visit, and Nym's directory and entry gateway see that this address uses Nym. The browser rules allow any secure WebSocket address, because Nym picks its entry point while running.
+- **Get my cash is a public step.** Anyone can see the wallet, the cash agent, the time and the fact that the wallet collected. The amount stays encrypted.
+- **The cash agent learns the amount.** The confidential token gives the receiver of a transfer access to it. This adds no `FHE.allow` in AEGIS. Tests prove that a stranger and the auditor are refused.
+- **Same steps for everyone.** Every enrolled family gets the button, paid or not. It opens only after the programme closes, and all families use one agent address. This keeps collection from showing who was paid, by which agency, or in which area.
+- **The page never encrypts.** Zama's encryption worker would go around the gate.
+- **The public demo family never sends.** Its key signs decryption requests only.
+
 ## Public decryption
 
 The funding yes/no is the sole approved public decryption. Only after `FHE.checkSignatures` verifies the result for the current funding handle may the clear result drive the round state or its funding event. It activates fully funded rounds and allows an underfunded agency to retry. Deposit amounts, offers, other values used to compute the result and family records retain their access restrictions. Document the purpose and intended audience for each new grant and test denials, including denial of the underlying values when publishing a result.

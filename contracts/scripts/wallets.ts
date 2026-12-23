@@ -10,6 +10,10 @@ import { write } from './transactions.ts';
 export const roles = ['DEPLOYER', 'REGISTRAR', 'KEEPER', 'AUDITOR', 'TREASURY', 'AGENCY_1', 'AGENCY_2', 'AGENCY_3'];
 export const familyStart = roles.length;
 export const strangerIndex = familyStart + 50;
+/** One cash agent serves every family, so its address cannot show where a family lives. */
+export const cashAgentIndex = strangerIndex + 1;
+/** This family's key is published as the demo key. Only the main programme paid it, so its wallet holds exactly what its record shows. */
+const DEMO_FAMILY = 43;
 // Expected gas across both programmes.
 export const gasByRole = { REGISTRAR: 120_000_000n, KEEPER: 270_000_000n, AGENCY_1: 6_000_000n,
   AGENCY_2: 6_000_000n, AGENCY_3: 6_000_000n };
@@ -88,20 +92,47 @@ export async function shareGas(target: string, confirm: boolean) {
   } finally { provider.destroy(); }
 }
 
+/** Families are numbered 1 to 50, as in the reports. */
+export function familyNumber(value: string | undefined) {
+  const family = /^[1-9]\d?$/.test(value ?? '') ? Number(value) : 0;
+  if (family < 1 || family > 50) throw new OperatorError('Pass --family with a number from 1 to 50');
+  return family;
+}
+const familyWallet = (phrase: string, family: number) => walletAt(phrase, familyStart + family - 1);
+
+/** The private link on a family's card. The key follows #, which browsers never send to the website. */
+export function cardLink(phrase: string, family: number, site: string) {
+  if (family === DEMO_FAMILY) throw new OperatorError(`Family ${DEMO_FAMILY} is the public demo family. Its key is public, so it has no card.`);
+  let url: URL;
+  try { url = new URL('/family', site); } catch { throw new OperatorError('Pass --site with the website address, such as http://localhost:3000'); }
+  if (url.protocol !== 'https:' && !(url.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(url.hostname))) {
+    throw new OperatorError('A card link needs an https website, or localhost for a test');
+  }
+  return `${url.origin}/family#card=${familyWallet(phrase, family).privateKey.slice(2)}`;
+}
+
 /** The one-person family whose payments are 10,800 and then 1,500. It holds synthetic test money only. */
-export const demoFamilyKey = (phrase: string) => walletAt(phrase, familyStart + 1).privateKey;
+export const demoFamilyKey = (phrase: string) => familyWallet(phrase, DEMO_FAMILY).privateKey;
+
+function savedPhrase() {
+  if (!process.env.AEGIS_TEST_MNEMONIC) throw new OperatorError('Run wallets create first');
+  return process.env.AEGIS_TEST_MNEMONIC;
+}
 
 export async function walletCommand() {
   const { positionals: [command], values } = parseArgs({ allowPositionals: true, options: {
     'chain-id': { type: 'string' }, network: { type: 'string', default: 'local' },
-    'confirm-testnet': { type: 'boolean', default: false },
+    'confirm-testnet': { type: 'boolean', default: false }, family: { type: 'string' }, site: { type: 'string' },
   } });
   if (command === 'create' && ['97', '31337'].includes(values['chain-id'] ?? '')) {
     console.log(JSON.stringify(await writeWalletFiles(BigInt(values['chain-id']!)), null, 2));
   } else if (command === 'share') await shareGas(values.network!, values['confirm-testnet']);
   else if (command === 'demo-key') {
-    if (!process.env.AEGIS_TEST_MNEMONIC) throw new OperatorError('Run wallets create first');
-    console.log(`Public demo key for one synthetic family. Never send this wallet money.\n${demoFamilyKey(process.env.AEGIS_TEST_MNEMONIC)}`);
+    console.log(`Public demo key for one synthetic family. Never send this wallet money.\n${demoFamilyKey(savedPhrase())}`);
+  } else if (command === 'cash-agent') console.log(walletAt(savedPhrase(), cashAgentIndex).address);
+  else if (command === 'card') {
+    const link = cardLink(savedPhrase(), familyNumber(values.family), values.site ?? '');
+    console.log(`This link holds the family's key. Do not share it, post it or show it on screen.\n${link}`);
   }
-  else throw new OperatorError('Use wallets create --chain-id 97|31337, wallets demo-key or wallets share --network local|testnet');
+  else throw new OperatorError('Use wallets create --chain-id 97|31337, demo-key, cash-agent, card --family 10 --site http://localhost:3000, or share --network local|testnet');
 }
