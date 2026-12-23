@@ -2,10 +2,8 @@ import { ZeroHash, computeAddress, type JsonRpcProvider } from 'ethers';
 import { ActivityLog, type SavedActivity } from '../activity';
 import { contract, money, token, withDemoFamily, type Address, type Programme } from '../chain';
 import { readFamily, type FamilyData } from '../family';
-import { askAhead } from './ahead';
+import { DECRYPT_MS, askAhead } from './ahead';
 
-/** Nym is slower than a normal connection, so one decryption may take up to four minutes here. */
-const DECRYPT_MS = 240_000;
 export type Place = { programme: Programme; log: ActivityLog };
 export type Statement = Omit<FamilyData, 'wallet'> & { wallet?: bigint; closed: boolean };
 type Chain = { rpc: string; chainId: number; provider: JsonRpcProvider; logProvider: JsonRpcProvider };

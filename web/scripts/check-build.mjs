@@ -6,6 +6,7 @@ const banned = {
   // This gateway number appears only in app/local-cleartext.ts. The Zama SDK ships its own unused local preset.
   'the local test client': /100733346448153|0x5b9dcf550319/i,
   'the test tunnel': /aegis-stand-in/,
+  'the encryption test page': /aegis-encrypt-test/,
   'a development wallet key': /ac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80/i,
   'a development phrase': /(?:test ){11}junk/,
   'an operator setting': /AEGIS_[A-Z_0-9]*(?:KEY|MNEMONIC)/,
@@ -13,6 +14,7 @@ const banned = {
 const problems = [];
 if (process.env.NEXT_PUBLIC_CHAIN_ID !== '31337') {
   if (existsSync('public/test-events')) problems.push('public/test-events holds local activity. Delete that folder and build again.');
+  if (existsSync('.next/server/app/encrypt-test') || existsSync('.next/server/app/encrypt-test.html')) problems.push('The build contains the encryption test page. Build again without NEXT_PUBLIC_ENCRYPT_TEST.');
   for (const root of ['.next/static', '.next/server/app']) {
     for (const file of readdirSync(root, { recursive: true, encoding: 'utf8' })) {
       // Server scripts stay on the host. Everything else here is sent to visitors.
@@ -24,4 +26,4 @@ if (process.env.NEXT_PUBLIC_CHAIN_ID !== '31337') {
   }
 }
 if (problems.length) { console.error(problems.join('\n')); process.exit(1); }
-console.log('Build check passed: no test wallets, local-only code or operator settings.');
+console.log('Build check passed: no test wallets, test pages, local-only code or operator settings.');

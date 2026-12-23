@@ -7,7 +7,7 @@ AEGIS lets aid agencies share one confidential limit per family. A later payment
 | Any task | This file and [PROGRESS](docs/PROGRESS.md) |
 | Product, UX, judging or public claims | [PRODUCT](docs/PRODUCT.md) |
 | Web screens, demo copy or session privacy | [WEB_APP](docs/WEB_APP.md) |
-| Family page, Nym routing or cash collection | [NYM_REPORT](docs/NYM_REPORT.md) and [PRIVACY](docs/PRIVACY.md#the-family-page) |
+| Family page, gift check, Nym routing or cash collection | [NYM_REPORT](docs/NYM_REPORT.md) and [PRIVACY](docs/PRIVACY.md#the-family-page) |
 | Contracts, keeper, network or integration | [ARCHITECTURE](docs/ARCHITECTURE.md) |
 | Private gifts and Zcash | [GIFTS](docs/GIFTS.md) |
 | Joint enrolment, fair split or donor report | [PRIVACY](docs/PRIVACY.md#joint-programme) and [Agent 2's task](tasks/AGENT_2_JOINT_PROGRAMME.md) |

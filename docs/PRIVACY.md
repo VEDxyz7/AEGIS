@@ -40,8 +40,28 @@ What others can see:
 - **Get my cash is a public step.** Anyone can see the wallet, the cash agent, the time and the fact that the wallet collected. The amount stays encrypted.
 - **The cash agent learns the amount.** The confidential token gives the receiver of a transfer access to it. This adds no `FHE.allow` in AEGIS. Tests prove that a stranger and the auditor are refused.
 - **Same steps for everyone.** Every enrolled family gets the button, paid or not. It opens only after the programme closes, and all families use one agent address. This keeps collection from showing who was paid, by which agency, or in which area.
-- **The page never encrypts.** Zama's encryption worker would go around the gate.
+- **The page never encrypts.** Zama's encryption worker would go around the gate. A [test](NYM_REPORT.md#can-the-page-encrypt-over-nym) checked whether that can change.
 - **The public demo family never sends.** Its key signs decryption requests only.
+
+## The gift check
+
+`/gifts/check` opens one gift with the donor's 16-letter receipt code. It uses the same gate, tunnel, browser rules, repeated reads and single reload as the family page, and has no option to continue without Nym. `/gifts` shows only public facts, over a normal connection.
+
+- **Why Nym:** without it, BNB's server and Zama's server would see the donor's internet address beside that exact gift.
+- **What the receipt can do:** its key can read one amount. On this page the code refuses every other signature. It holds no money.
+- **What the page keeps:** nothing. The code stays in the input, never in the page's HTML, the address bar, browser storage, a log or an error text. The input is emptied as soon as the donor presses the button. The key exists only while the gift opens. The result clears when the donor leaves.
+- **After a reload** the donor types the code again, because the page does not save it.
+- **The example receipt** is public by choice. Anyone can open that one test gift.
+
+| Who | What they see during a check |
+| --- | --- |
+| BNB's server | The receipt's address and a request about it, from a Nym exit and not from the donor. Receipt addresses are already public on the chain |
+| Zama | A decryption request signed by that receipt's key, also from a Nym exit. The amount travels encrypted for this page |
+| The website's host | That this internet address opened `/gifts/check`. Not the code, the receipt or the amount |
+| Nym's directory and entry gateway | That this internet address uses Nym |
+| Someone who later uses the same tab | Nothing from the check. The browser's history still lists the page itself |
+
+A donor who mistypes one letter usually gets another valid code, so the page then says "not counted yet". It also asks the donor to check for a mistake.
 
 ## Public decryption
 

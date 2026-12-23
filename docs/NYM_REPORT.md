@@ -1,6 +1,6 @@
 # Nym routing report
 
-This report covers the AEGIS family page, `/family`. On 23 December 2026 the demo family's record opened through real Nym in Chrome in 8 of 10 visits, with a median of 52.7 seconds from opening the page. The first visit ever measured took 74.5 seconds. The demo family is family 43, in the main programme. The "before" visit used family 2.
+This report covers the AEGIS family page, `/family`, the gift check, `/gifts/check`, and a [test of encryption over Nym](#can-the-page-encrypt-over-nym). On 23 December 2026 the demo family's record opened through real Nym in Chrome in 8 of 10 visits, with a median of 52.7 seconds from opening the page. The first visit ever measured took 74.5 seconds. The demo family is family 43, in the main programme. The "before" visit used family 2.
 
 | Item | Value |
 | --- | --- |
@@ -19,6 +19,8 @@ This report covers the AEGIS family page, `/family`. On 23 December 2026 the dem
 | Fee sponsor, `bsc-megafuel-testnet.nodereal.io` | Nym | |
 | Page files and saved activity | Direct to the website's host | The page has to load before Nym can start. The host sees a visit, but not which family: the encrypted card follows `#` in the link, and browsers never send that part. |
 | Nym's directory, `validator.nymtech.net`, and its entry gateway | Direct | They are the way into Nym. They see that this internet address uses Nym. |
+| Gift check: BNB state and Zama decryption | Nym | |
+| Public gift result, `/gifts`: BNB state | Direct | It shows only public facts and asks about no single gift. |
 | Agency and registrar pages | Direct | Staff use a wallet extension. Encryption runs in a separate worker and downloads a public key of about 50 MB. |
 | Ethereum Sepolia server used by Zama's SDK when agencies encrypt | Direct | It is part of the same staff-only encryption step. |
 
@@ -107,6 +109,62 @@ A later fix cleared the card from the address bar a second time. It came after t
 - Visit 5 connected, then the page said the record could not be opened.
 - These visits came before the PIN was added. The demo family does not use a PIN. On the next build, two of three more visits opened, at 52.0 and 48.5 seconds from opening the page. The third could not connect. The time for the "before" visit, counted the same way, was 74.5 seconds.
 - On that build, a throwaway card that belongs to no family connected in 18.4 seconds. While the page waited for the PIN it had sent one request to BNB and one to Zama.
+
+## The gift check
+
+`/gifts/check` uses the family page's own gate, tunnel, repeated reads and single reload, from one shared file.
+
+**All three visits over real Nym opened the gift**, on 23 December 2026, after the live round was finished. This was a production build in Chrome on this computer, with the public example receipt on BSC testnet: `node scripts/nym-report.mjs --gift --runs 3`, one visit after another. No transaction was sent.
+
+| Visit | Connect | Open the gift | Total | Repeats, reloads and failures | Requests through Nym | Same reads without Nym |
+| ---: | ---: | ---: | ---: | --- | --- | ---: |
+| 1 | 8.9 s | 20.2 s | 29.1 s | None | BNB 4, Zama 3 | 6.3 s |
+| 2 | 13.4 s | 22.7 s | 36.1 s | None | BNB 4, Zama 3 | 4.3 s |
+| 3 | 12.4 s | 32.7 s | 45.2 s | One BNB read repeated after 20 s with no answer. No reload, no failure | BNB 5, Zama 3 | 4.6 s |
+| Median | 12.4 s | 22.7 s | 36.1 s | | | 4.6 s |
+
+- **Outside Nym:** only Nym's own directory, in every visit.
+- **Without Nym** means from Node, because the page has no way around Nym. The browser's own work is not part of that time.
+- **Same answer:** both ways showed the same amount each time. The script compares them and never prints the amount.
+- **Nym blocked:** with Nym's directory and entry points cut, a production build loaded itself again once, then showed the error with "Try again". A direct `fetch` threw.
+
+To repeat it, set `NEXT_PUBLIC_EXAMPLE_RECEIPT` and run:
+
+```sh
+npm run build && npx next start
+node scripts/nym-report.mjs --gift --runs 3
+```
+
+## Can the page encrypt over Nym?
+
+**Go. Yash decided this on 23 December 2026, because a wait of one to three minutes is acceptable.** The first rule was stricter: all three visits encrypt within two minutes of the connection, with nothing outside Nym. Visit 3 missed it by about 30 seconds. All three encrypted and nothing went outside Nym. In visit 3 the first Nym route died, the page loaded itself again, and the result came about 150 seconds after the first connection. Counted from the connection that did the work, every visit took 60 to 64 seconds.
+
+23 December 2026, a production build in Chrome on this computer, `node scripts/nym-report.mjs --encrypt --runs 3`, one visit after another. Each visit encrypted one `euint64` of value 1 for the confidential test token with the demo family's address. No transaction was sent.
+
+| Visit | First connection | Encrypted, from the last connection | From the first connection | Repeats and failures | Longest freeze |
+| ---: | ---: | ---: | ---: | --- | ---: |
+| 1 | 31.9 s | 61.2 s | 61.2 s | None | 3.64 s |
+| 2 | 17.4 s | 64.3 s | 64.3 s | Two BNB reads repeated after 20 s | 3.64 s |
+| 3 | 11.9 s | 60.2 s | **About 150 s** | Two BNB reads and one Zama read repeated after 20 s. The Zama read failed after 72 s. The tunnel then reported `exit_silent`, and the page reloaded once | 3.62 s |
+
+The 150 seconds is worked out from the start and end times of the whole run. The script did not print it then, and now it does. One trial visit just before these three encrypted in 62.7 seconds, with nothing repeated.
+
+| Check | Result |
+| --- | --- |
+| Requests outside Nym | None, except Nym's own directory |
+| Blocked by the browser rules | Nothing |
+| Requests to Zama | 3 on the final load of each visit, all in the gate's own count |
+| Workers | Zama's encryption worker did not start. The library did start one very small worker, 262 characters long, that only adds " world!" to a word to see if workers are possible. It sends nothing. Nym runs its own worker, as on every private page. |
+| Freeze | The page could not react for about 3.6 seconds, on this computer. A phone was not tested and may be slower. |
+
+What a family page would need:
+
+- `web({ offloadEncrypt: false })` and `runtime: { singleThread: true }`, so the page does the work itself.
+- The two public files from our own site, 33,018 and 4,571,368 bytes. `scripts/save-encryption-files.mjs` checks them.
+- **One more service than expected.** Zama's library checks the public key against a contract on Ethereum Sepolia before it encrypts. That server, `ethereum-sepolia-rpc.publicnode.com`, has to be on the gate's list. It took 4 requests, all through Nym.
+- The network given as a provider object. With a plain address the library stops waiting for a read after 10 seconds, which is too short for Nym.
+
+**Next.** Private spending has not been started. A contract and a task file come first. The weak part is Nym's reliability, which the family page already has.
 
 ## Before the page was made faster: the first private decryption through Nym
 

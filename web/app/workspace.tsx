@@ -377,6 +377,7 @@ export default function Workspace({ chainId, rpc, logRpc, programmes, demoKey }:
             </li>)}
           </ul></details>}
         </>}
+        <p><a href="/gifts">See the private gifts</a></p>
       </section>}
 
       {view === 'Registrar' && <section><h1>Enrol families</h1><p className="intro">Add the wallets approved for this programme, then lock the roster.</p>

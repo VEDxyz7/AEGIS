@@ -1,17 +1,18 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Wallet, isAddress } from 'ethers';
+import { cleanCode } from './gifts/receipt';
 
 const chainId = Number(process.env.NEXT_PUBLIC_CHAIN_ID);
 const live = chainId === 97;
+const eventsBase = process.env.NEXT_PUBLIC_EVENTS_BASE || '/events';
 
 /** The saved activity file already names its contract and first block, so hosting needs no settings for them. */
 function programme(label: string, name: 'main' | 'small', address?: string, block?: string) {
-  const base = process.env.NEXT_PUBLIC_EVENTS_BASE || '/events';
   let saved: { chainId?: number; address?: string; startBlock?: number } = {};
   try { saved = JSON.parse(readFileSync(join(process.cwd(), 'public/events', `${name}.json`), 'utf8')); } catch { /* Not exported yet. */ }
   if (saved.chainId !== chainId) saved = {};
-  return { label, address: address || saved.address || '', block: Number(block || saved.startBlock || 0), exported: `${base}/${name}.json` };
+  return { label, address: address || saved.address || '', block: Number(block || saved.startBlock || 0), exported: `${eventsBase}/${name}.json` };
 }
 
 /** Refuses to publish any key except one belonging to an enrolled synthetic family. */
@@ -45,4 +46,11 @@ export function cashSettings() {
   if (example && !/^0x[0-9a-f]{64}$/i.test(example)) throw new Error('NEXT_PUBLIC_EXAMPLE_COLLECTION must be a transaction hash');
   return { agent: agent || undefined, example: example || undefined,
     sponsorRpc: process.env.NEXT_PUBLIC_SPONSOR_RPC_URL || 'https://bsc-megafuel-testnet.nodereal.io' };
+}
+
+/** The example receipt is public on purpose: anyone can open that one test gift. A mistake must stop the build, not reach the site. */
+export function giftSettings() {
+  const example = process.env.NEXT_PUBLIC_EXAMPLE_RECEIPT;
+  if (example) try { cleanCode(example); } catch { throw new Error('NEXT_PUBLIC_EXAMPLE_RECEIPT must be a receipt code with 16 letters and digits. Remove it or fix it.'); }
+  return { file: `${eventsBase}/gifts.json`, example: example || undefined };
 }

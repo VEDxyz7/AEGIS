@@ -1,4 +1,4 @@
-import { chromium, expect, test, type Page, type WebSocketRoute } from '@playwright/test';
+import { chromium, expect, test, type Page } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
 import { createCipheriv, randomBytes } from 'node:crypto';
 import { mkdtempSync, readFileSync, readdirSync, rmSync, statSync } from 'node:fs';
@@ -7,8 +7,8 @@ import { join } from 'node:path';
 import { Contract, HDNodeWallet, Interface, JsonRpcProvider, getBytes, scrypt, toUtf8Bytes } from 'ethers';
 import { combine } from '../app/family/combine';
 import { repeatReads } from '../app/family/repeat';
+import { ask, fixtures, slowly, watch } from './watch';
 
-const fixtures = () => JSON.parse(readFileSync('.playwright-fixture.json', 'utf8'));
 // The public development phrase every local Hardhat node uses.
 const wallet = (index: number) => HDNodeWallet.fromPhrase('test '.repeat(11) + 'junk', undefined, `m/44'/60'/0'/0/${index}`);
 const PIN = '04291735';
@@ -30,55 +30,12 @@ async function enter(page: Page, pin = PIN) {
 }
 async function openCard(page: Page, index: number) { await page.goto(await cardLink(index)); await enter(page); }
 const values = (page: Page) => page.locator('.family-story dd');
-type Call = { host: string; method: string };
-type Question = { id: number; method: string };
-
-/** What a test can do to a message: replace the reply, lose the request, stay silent, or deliver it and lose only the reply. */
-type Fate = object | 'lost' | 'silent' | 'reply lost' | 'reply silent' | undefined;
-/** Watches the stand-in tunnel. One message can hold several calls. `connect` may refuse or delay the nth connection. The stand-in is not Nym. */
-async function watch(page: Page, answer: (call: Call) => Fate = () => undefined, connect: (attempt: number) => boolean | Promise<boolean> = () => true) {
-  const { rpc } = fixtures();
-  const calls: Call[] = [], messages: Call[][] = [], direct: string[] = [];
-  const tunnel: { socket?: WebSocketRoute; attempts: number } = { attempts: 0 };
-  page.on('request', request => { if (!/^(http:\/\/127\.0\.0\.1:3022\/|data:|blob:)/.test(request.url())) direct.push(request.url()); });
-  await page.routeWebSocket('ws://127.0.0.1:3998', async socket => {
-    tunnel.socket = socket;
-    if (!await connect(++tunnel.attempts)) { void socket.close(); return; }
-    const server = socket.connectToServer(), dropped = new Set<number>();
-    server.onMessage(message => { if (!dropped.has(JSON.parse(String(message)).id)) socket.send(message); });
-    socket.onMessage(message => {
-      const { id, url, body } = JSON.parse(String(message));
-      const request = JSON.parse(Buffer.from(body, 'base64').toString()) as Question | Question[];
-      const list = [request].flat().map(({ method }) => ({ host: new URL(url).host, method }));
-      calls.push(...list); messages.push(list);
-      const replies = list.map(answer), fate = replies.find(reply => typeof reply === 'string');
-      if (fate) {
-        if (fate.startsWith('reply')) { dropped.add(id); server.send(message); }
-        if (fate.endsWith('lost')) socket.send(JSON.stringify({ id, error: 'pooled connection failed' }));
-        return;
-      }
-      if (!replies.some(Boolean)) { server.send(message); return; }
-      const answers = [request].flat().map((question, i) => ({ jsonrpc: '2.0', id: question.id, ...(replies[i] as object ?? { error: { code: -32000, message: 'no answer' } }) }));
-      socket.send(JSON.stringify({ id, status: 200, headers: [['content-type', 'application/json']],
-        body: Buffer.from(JSON.stringify(Array.isArray(request) ? answers : answers[0])).toString('base64') }));
-    });
-  });
-  return { rpc, calls, messages, direct, tunnel, sent: () => calls.filter(call => call.method === 'eth_sendRawTransaction') };
-}
-
 /** All tests share one chain, so each change is undone at the end. */
 async function onChain(work: (chain: JsonRpcProvider) => Promise<void>) {
   const chain = new JsonRpcProvider(fixtures().rpc, 31337, { staticNetwork: true });
   const snapshot = await chain.send('evm_snapshot', []);
   try { await work(chain); } finally { await chain.send('evm_revert', [snapshot]); chain.destroy(); }
 }
-
-const ask = (page: Page, url: string) => page.evaluate(async target => {
-  try {
-    const reply = await fetch(target, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'eth_chainId', params: [] }) });
-    return (await reply.json()).result as string;
-  } catch (error) { return `threw ${(error as Error).message}`; }
-}, url);
 
 test('nothing leaves the page except through the tunnel', async ({ page }) => {
   const { rpc, direct } = await watch(page);
@@ -184,8 +141,6 @@ test('Chrome keeps the encrypted link in its history, and never the key', async 
   } finally { rmSync(profile, { recursive: true, force: true }); }
 });
 
-/** Slow enough for the message about a new route to be seen. */
-const slowly = () => new Promise<boolean>(resolve => setTimeout(() => resolve(true), 1_500));
 const RECORD = ['UAH 12,300', 'UAH 10,800', 'UAH 1,500', 'UAH 0', 'UAH 12,300'];
 const asked = (page: Page) => page.getByLabel('Enter the PIN for your card');
 

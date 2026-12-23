@@ -154,6 +154,34 @@ With no key set, the feature does not appear.
 - **Comparison.** The Family tab keeps the older demo, labelled "Normal connection".
 - **Local tests** use a stand-in for Nym and for the fee sponsor. They do not test either service.
 
+## Private gifts
+
+[What the gifts contract proves](GIFTS.md) · [Privacy of the check](PRIVACY.md#the-gift-check)
+
+| Address | Shows |
+| --- | --- |
+| `/gifts` | The claim, the public result of the round and how giving works. No donation address and no pay button |
+| `/gifts/check` | Connects to Nym, asks for the receipt code, then shows that one amount and the public answer |
+
+- **Addresses.** `scripts/sync-gifts.mjs` copies the chain, the programme, the gifts contract and the first block from `contracts/deployments/testnet-gifts.json` to `web/public/events/gifts.json`. It runs before every dev, test and build command. With no file, both pages say "No gift round is live yet."
+- **Receipt code.** `app/gifts/receipt.ts` is an exact copy of `contracts/scripts/receipt.ts`. A test fails if they differ.
+- **Shared connection.** `app/family/connection.tsx` installs the gate and holds the connection, the single reload and the "What this page contacted" table for every private page. Do not write a second version.
+- **Never add** an outside font, script, image, link or analytics to `/gifts/check`.
+
+### Encryption test page
+
+`/encrypt-test` exists only in a build made with `NEXT_PUBLIC_ENCRYPT_TEST=1`. `npm run build` then ends with an error on purpose, so that build cannot be hosted by mistake. The finished files still work for a local test.
+
+```sh
+cd web
+node scripts/save-encryption-files.mjs
+NEXT_PUBLIC_ENCRYPT_TEST=1 npm run build   # ends with "The build contains the encryption test page"
+npx next start
+node scripts/nym-report.mjs --encrypt --runs 3
+```
+
+The first command saves two public files, 33 KB and 4.6 MB, in `web/public/encryption/`. It fails if Zama's list names other files, or if their content changed.
+
 ## Host on Vercel
 
 Do this after both live programmes are checked and their files are exported and pushed to GitHub.
@@ -173,13 +201,14 @@ Do this after both live programmes are checked and their files are exported and 
 | `NEXT_PUBLIC_CASH_AGENT` | For "Get my cash" | The cash agent's address. Without it the page says collection is not set up. |
 | `NEXT_PUBLIC_SPONSOR_RPC_URL` | No | The fee sponsor. Defaults to `https://bsc-megafuel-testnet.nodereal.io`. |
 | `NEXT_PUBLIC_EXAMPLE_COLLECTION` | Optional | Hash of a real collection, shown after the demo's dry run. |
+| `NEXT_PUBLIC_EXAMPLE_RECEIPT` | Optional | A receipt code that anyone may use. Shows "Try an example receipt". The build stops if it is not a valid code. Never use a real donor's code. |
 | `NEXT_PUBLIC_MAIN_ADDRESS`, `NEXT_PUBLIC_SMALL_ADDRESS` | No | Contract addresses. Read from the saved event files. |
 | `NEXT_PUBLIC_MAIN_BLOCK`, `NEXT_PUBLIC_SMALL_BLOCK` | No | Deployment blocks. Read from the saved event files. |
 | `NEXT_PUBLIC_EVENTS_BASE` | No | Folder of the saved event files. Defaults to `/events`. |
 
 Every `NEXT_PUBLIC_` value is visible to visitors. Never put an operator key or phrase in Vercel. After changing a setting or an event file, deploy again.
 
-`web/` builds without the rest of the project. The simulation figures are copied into `web/app/simulation.json`, and refreshed from `simulation/results.json` when that file is present. Each hosted build then checks itself for development wallets, local-only code and operator settings, and fails if it finds any.
+`web/` builds without the rest of the project. The simulation figures are copied into `web/app/simulation.json`, and refreshed from `simulation/results.json` when that file is present. Each hosted build then checks itself for development wallets, test pages, local-only code and operator settings, and fails if it finds any.
 
 The site sends the two headers that let Chrome encrypt on several threads. Independent testing measured 9 to 12 seconds with them and 14 to 18 without, on a two-core computer.
 

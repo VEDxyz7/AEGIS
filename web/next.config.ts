@@ -1,8 +1,8 @@
 import type { NextConfig } from 'next';
 
 const development = process.env.NODE_ENV !== 'production';
-/** The family page may open connections only to this site and to Nym's entry points. The browser enforces it. */
-const familyPolicy = [
+/** The private pages may open connections only to this site and to Nym's entry points. The browser enforces it. */
+const privatePolicy = [
   "default-src 'self'", "base-uri 'none'", "object-src 'none'", "form-action 'none'", "frame-ancestors 'none'",
   `script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'${development ? " 'unsafe-eval'" : ''}`,
   "style-src 'self' 'unsafe-inline'", "img-src 'self' data:", "font-src 'self' data:", "worker-src 'self' blob:",
@@ -11,6 +11,8 @@ const familyPolicy = [
 ].join('; ');
 
 const config: NextConfig = {
+  // The encryption test is a page only in a build made with NEXT_PUBLIC_ENCRYPT_TEST=1. Never host that build.
+  pageExtensions: ['tsx', 'ts', ...(process.env.NEXT_PUBLIC_ENCRYPT_TEST === '1' ? ['flag.tsx'] : [])],
   devIndicators: false,
   poweredByHeader: false,
   // Hosted builds use BSC testnet unless told otherwise. Development uses the local node.
@@ -22,10 +24,10 @@ const config: NextConfig = {
         { key: 'Cross-Origin-Opener-Policy', value: 'same-origin' },
         { key: 'Cross-Origin-Embedder-Policy', value: 'require-corp' },
       ] },
-      { source: '/family', headers: [
-        { key: 'Content-Security-Policy', value: familyPolicy },
+      ...['/family', '/gifts/check', '/encrypt-test'].map(source => ({ source, headers: [
+        { key: 'Content-Security-Policy', value: privatePolicy },
         { key: 'Referrer-Policy', value: 'no-referrer' },
-      ] },
+      ] })),
     ];
   },
   webpack(webpackConfig) {

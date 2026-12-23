@@ -1,6 +1,6 @@
 # Review bundle contents
 
-`aegis-review.zip` contains 150 files, including contracts, the offline simulation, the Next.js app, both reference snapshots and twelve screenshots. It excludes dependencies, Git metadata, build products, Agent 2's private gifts and Zcash work, deployment journals, fixture exports and local environment files. Both environment templates contain empty values. `contracts/scripts/runtime.ts` is left out while Agent 2 is changing it, so most contract commands and several contract tests will not run from this ZIP alone. The ZIP passed CRC, filename allow-list and secret-pattern checks.
+`aegis-review.zip` contains 168 files, including contracts, the offline simulation, the Next.js app, both reference snapshots and twelve screenshots. It excludes dependencies, Git metadata, build products, the two public encryption files, Agent 2's private gifts, joint programme and Zcash work, deployment journals, fixture exports and local environment files. Both environment templates contain empty values. `contracts/scripts/runtime.ts` and the gift commands are among the files left out, so most contract commands, several contract tests and the browser tests will not run from this ZIP alone. The website builds from it. The ZIP passed CRC, filename allow-list and secret-pattern checks.
 
 ```text
 .gitignore
@@ -102,6 +102,8 @@ simulation/src/calibration.ts
 simulation/src/model.ts
 simulation/src/run.ts
 simulation/test/calibration.test.ts
+simulation/test/fair.test.ts
+tasks/AGENT_1_GIFT_CHECK.md
 tasks/AGENT_1_NYM_CASH.md
 tasks/starter/contracts/test/CashHandover.test.ts
 tasks/starter/web/app/family/cash.ts
@@ -117,11 +119,15 @@ web/app/OFL.txt
 web/app/activity.ts
 web/app/chain.ts
 web/app/config.ts
+web/app/encrypt-test/encrypt-test.tsx
+web/app/encrypt-test/files.json
+web/app/encrypt-test/page.flag.tsx
 web/app/family.ts
 web/app/family/ahead.ts
 web/app/family/card.ts
 web/app/family/cash.ts
 web/app/family/combine.ts
+web/app/family/connection.tsx
 web/app/family/family-page.tsx
 web/app/family/gate.ts
 web/app/family/note.ts
@@ -131,6 +137,13 @@ web/app/family/repeat.ts
 web/app/family/stand-in.ts
 web/app/family/tunnel.ts
 web/app/font.css
+web/app/gifts/check/check-page.tsx
+web/app/gifts/check/page.tsx
+web/app/gifts/gifts-page.tsx
+web/app/gifts/open.ts
+web/app/gifts/page.tsx
+web/app/gifts/receipt.ts
+web/app/gifts/round.ts
 web/app/home.tsx
 web/app/layout.tsx
 web/app/local-cleartext.ts
@@ -142,15 +155,20 @@ web/next.config.ts
 web/package-lock.json
 web/package.json
 web/playwright.config.ts
+web/public/events/gifts.json
 web/public/events/main.json
 web/public/events/small.json
 web/scripts/check-build.mjs
 web/scripts/nym-check.mjs
 web/scripts/nym-report.mjs
+web/scripts/save-encryption-files.mjs
+web/scripts/sync-gifts.mjs
 web/scripts/sync-simulation.mjs
 web/tests/family.spec.ts
+web/tests/gifts.spec.ts
 web/tests/start-local.mjs
 web/tests/tunnel-server.mjs
+web/tests/watch.ts
 web/tests/workspace.spec.ts
 web/tsconfig.json
 ```

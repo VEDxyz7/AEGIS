@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "sync": "node scripts/sync-simulation.mjs",
+    "sync": "node scripts/sync-simulation.mjs && node scripts/sync-gifts.mjs",
     "dev": "npm run -s sync && next dev --webpack",
     "build": "npm run -s sync && next build --webpack && node scripts/check-build.mjs",
     "test": "npm run -s sync && playwright test"

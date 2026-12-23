@@ -4,33 +4,17 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } fro
 import { Wallet, computeAddress, isHexString } from 'ethers';
 import { contract, money, rpcProvider, type Programme } from '../chain';
 import { collect, confirm, prepare, type Order } from './cash';
-import { clearLink, loadAgain, openCard, takeCard, takeSecondTry } from './card';
-import { combine } from './combine';
-import { closeGate, installGate, openGate, type Send } from './gate';
+import { clearLink, loadAgain, openCard, takeCard } from './card';
+import { ConnectionStatus, Contacted, secondTry, usePrivateConnection } from './connection';
 import { note } from './note';
 import { explain, findPlace, openBalance, openStatement, savedPlaces, type Place, type Statement } from './record';
-import { repeatReads } from './repeat';
-import { startTunnel } from './tunnel';
 
-const ZAMA = 'https://relayer.testnet.zama.org';
 const SHOP = 'Corner Shop (demo)';
 
-// The gate must exist before any other code on this page can use fetch, so it is installed here and not in an effect.
-const contacted = new Map<string, number>();
-let showContacted = () => {};
-if (typeof window !== 'undefined') installGate();
-/** Counts the requests that really leave through the tunnel. */
-const counted = (send: Send): Send => (input, init) => {
-  const { host } = new URL(input instanceof Request ? input.url : String(input));
-  contacted.set(host, (contacted.get(host) ?? 0) + 1); showContacted();
-  return send(input, init);
-};
-const secondTry = typeof window !== 'undefined' && takeSecondTry();
 const card = typeof window === 'undefined' ? undefined : takeCard();
 const PIN_DIGITS = 8;
 
 type Props = { chainId: number; rpc: string; logRpc: string; sponsorRpc: string; programmes: Programme[]; demoKey?: string; agent?: string; example?: string };
-type Phase = 'starting' | 'none' | 'refused' | 'connecting' | 'ready' | 'failed';
 type Cash = { step: 'start' | 'ask' | 'sending' | 'waiting' | 'done' | 'demo' } | { step: 'error'; text: string };
 const cashErrors: Record<string, string> = {
   'never-paid': 'There is no money in this wallet.',
@@ -40,8 +24,6 @@ const cashErrors: Record<string, string> = {
 const codeOf = (hash: string) => hash.slice(2, 10);
 
 export default function FamilyPage({ chainId, rpc, logRpc, sponsorRpc, programmes, demoKey, agent, example }: Props) {
-  const [phase, setPhase] = useState<Phase>('starting');
-  const [newRoute, setNewRoute] = useState(false);
   const [demo, setDemo] = useState(false);
   const [key, setKey] = useState<string>();
   const [pin, setPin] = useState('');
@@ -50,46 +32,25 @@ export default function FamilyPage({ chainId, rpc, logRpc, sponsorRpc, programme
   const [problem, setProblem] = useState('');
   const [cash, setCash] = useState<Cash>({ step: 'start' });
   const [hash, setHash] = useState('');
-  const [hosts, setHosts] = useState<[string, number][]>([]);
   const place = useRef<Place>(undefined);
   const reading = useRef('');
-  const connecting = useRef<Promise<boolean>>(undefined);
   const pinInput = useRef<HTMLInputElement>(null);
   const busy = useRef(false);
   const maybeSent = useRef(false);
   const opened = useRef(false);
   const chain = useMemo(() => ({ rpc, chainId, provider: rpcProvider(rpc, chainId), logProvider: rpcProvider(logRpc, chainId) }), [rpc, logRpc, chainId]);
 
-  /** A connection cannot restart, so the page loads itself again, once. After the record has opened it only says so, and it never reloads over a transfer. */
-  const lost = useCallback(() => {
-    closeGate();
-    if (secondTry || opened.current || maybeSent.current) { setPhase('failed'); return; }
-    note({ what: 'reload' });
-    setNewRoute(true); setPhase('connecting');
-    loadAgain(card, true);
-  }, []);
-  /** Connects once per page load. Nothing it sends depends on the family. */
-  const connect = useCallback(() => connecting.current ??= (async () => {
-    try {
-      const send = await startTunnel(lost);
-      openGate([rpc, logRpc, ZAMA, sponsorRpc], combine(repeatReads(counted(send), ZAMA), rpc));
-    } catch { lost(); return false; }
-    setPhase('ready');
-    // The first contact with a service is slow over Nym, so meet both servers before the record needs them.
-    void chain.provider.send('eth_blockNumber', []).catch(() => {});
-    if (chainId === 97) void fetch(`${ZAMA}/v2/keyurl`).catch(() => {});
-    return true;
-  })(), [chain, chainId, logRpc, lost, rpc, sponsorRpc]);
+  // After the record has opened a lost connection is only reported, and the page never reloads over a transfer.
+  const { phase, setPhase, newRoute, connect } = usePrivateConnection({ rpc, chainId, provider: chain.provider, others: [logRpc, sponsorRpc], card,
+    mayReload: () => !opened.current && !maybeSent.current });
 
   useEffect(() => {
-    showContacted = () => setHosts([...contacted]);
-    showContacted();
     // A second link opened in this tab changes only the part after #. A full load takes the new card and starts a new connection.
     const newLink = () => { if (location.hash.startsWith('#card=')) location.reload(); };
     const start = () => {
       const wantsDemo = !card && new URLSearchParams(location.search).has('demo');
       const chosen = wantsDemo && isHexString(demoKey, 32) ? demoKey : undefined;
-      setNewRoute(secondTry); setDemo(!!chosen); setKey(chosen); setPhase(card === 'refused' ? 'refused' : card || chosen ? 'connecting' : 'none');
+      setDemo(!!chosen); setKey(chosen); setPhase(card === 'refused' ? 'refused' : card || chosen ? 'connecting' : 'none');
       // A card's key stays locked until the PIN is entered. Connecting needs no key, so start now.
       if (card && card !== 'refused') void connect();
     };
@@ -97,8 +58,8 @@ export default function FamilyPage({ chainId, rpc, logRpc, sponsorRpc, programme
     // Next.js is ready only after this effect, so clear the link in the next step.
     const clear = card && setTimeout(clearLink);
     window.addEventListener('hashchange', newLink);
-    return () => { clearTimeout(clear); window.removeEventListener('hashchange', newLink); showContacted = () => {}; };
-  }, [demoKey, connect]);
+    return () => { clearTimeout(clear); window.removeEventListener('hashchange', newLink); };
+  }, [demoKey, connect, setPhase]);
 
   const read = useCallback(async (secret: string, isDemo: boolean) => {
     if (reading.current === secret) return;
@@ -182,8 +143,7 @@ export default function FamilyPage({ chainId, rpc, logRpc, sponsorRpc, programme
         <p>The private connection uses Nym. It hides your internet address from the services that look up your record.</p>
         {isHexString(demoKey, 32) && <p><a className="button" href="/family?demo">View as a demo family</a></p>}</div>}
       {phase === 'refused' && <p className="error" role="alert">This card link can’t be used. Ask for a new card with a PIN.</p>}
-      {phase === 'connecting' && <p className="connection" role="status">{newRoute ? 'Trying another private route.' : 'Connecting privately.'} This can take up to a minute.</p>}
-      {phase === 'ready' && <p className="connection on" role="status">Private connection on{local && ' (local test, not Nym)'}</p>}
+      <ConnectionStatus phase={phase} newRoute={newRoute} local={local}/>
       {phase === 'failed' && <p className="error" role="alert">{cash.step === 'done' ? 'The private connection has ended. Your transfer is complete.'
         : hash ? 'The private connection failed after your transfer was sent. It may have gone through, and it cannot be paid twice. Open the link on your card again and check the money in your wallet.'
         : <>The private connection failed. Nothing was sent. <button className="text" onClick={() => loadAgain(card, false)}>Try again</button></>}</p>}
@@ -222,10 +182,7 @@ export default function FamilyPage({ chainId, rpc, logRpc, sponsorRpc, programme
             </>}
         </section>
       </>}
-      {phase !== 'starting' && (key || (card && card !== 'refused')) && <details><summary>What this page contacted</summary>
-        <p className="small">Every request below went through the {local ? 'local test tunnel' : 'Nym tunnel'}. The page files came from this website.</p>
-        {hosts.length ? <table className="plain"><thead><tr><th scope="col">Service</th><th scope="col">Requests</th></tr></thead>
-          <tbody>{hosts.map(([host, count]) => <tr key={host}><th scope="row">{host}</th><td>{count}</td></tr>)}</tbody></table> : <p className="small">Nothing yet.</p>}</details>}
+      {phase !== 'starting' && (key || (card && card !== 'refused')) && <Contacted local={local}/>}
     </main>
   </>;
 }

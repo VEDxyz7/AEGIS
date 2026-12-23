@@ -1,6 +1,8 @@
 import { Interface, type JsonRpcProvider } from 'ethers';
 import type { WalletSession } from '../chain';
 
+/** Nym is slower than a normal connection, so one decryption may take up to four minutes here. */
+export const DECRYPT_MS = 240_000;
 const checks = new Interface(['function getVersion() view returns(string)', 'function getCurrentKmsContextId() view returns(uint256)',
   'function persistAllowed(bytes32,address) view returns(bool)']);
 

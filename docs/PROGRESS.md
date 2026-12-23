@@ -40,7 +40,26 @@ Installed versions from `npm ls --depth=0` were `@fhevm/solidity@0.11.1`, `@fhev
 
 ## Next step
 
-Two agents work at the same time: `tasks/AGENT_1_NYM_CASH.md` and `tasks/AGENT_2_ZCASH_TEST.md`. After that come hosting, a real wallet test and the submission.
+Two agents work at the same time: `tasks/AGENT_1_GIFT_CHECK.md`, which is done, and `tasks/AGENT_2_JOINT_PROGRAMME.md`. The order after that is in the [plan](PLAN.md#later-stages).
+
+The live gift round is finished. Waiting for Yash: the contract and the task file for private spending.
+
+## Gift check and encryption test
+
+23 December 2026, from `tasks/AGENT_1_GIFT_CHECK.md`. No transaction was sent.
+
+| Check | Result |
+| --- | --- |
+| `/gifts` and `/gifts/check` | Built. The public page reads the finished live round: 6 gifts counted, counting closed, answer Yes |
+| Gift check over real Nym | 3 of 3 visits opened the example gift, in 29.1, 36.1 and 45.2 seconds. One read was repeated in visit 3. No reload or failure. [Result](NYM_REPORT.md#the-gift-check) |
+| Browser tests | 42 passed: 19 family, 15 gifts, 8 workspace. Run in three parts at the same time, with the local stand-in for Nym |
+| Contract tests | 116 passed, in four parts at the same time. Agent 2's two unfinished `Joint` files ran separately: 3 passed and 1 failed, on a new `deskFees` step |
+| `npm run build` | Passed. With `NEXT_PUBLIC_ENCRYPT_TEST=1` it fails on purpose |
+| Family page after its connection code moved to a shared file | One demo visit over real Nym opened in 38.3 seconds. One throwaway card connected in 15.9 seconds, and the address bar was clear |
+| Encryption over Nym | Go, decided by Yash, who accepts a wait of one to three minutes. All three visits encrypted. One took about 150 seconds because of a reload. [Result](NYM_REPORT.md#can-the-page-encrypt-over-nym) |
+
+- **Not tested:** the gift check and encryption on a phone.
+- **Known limit:** Zama's library starts one very small test worker, even when encryption runs on the page.
 
 ## Nym and Get my cash
 
@@ -62,7 +81,7 @@ Two agents work at the same time: `tasks/AGENT_1_NYM_CASH.md` and `tasks/AGENT_2
 - **Card PIN:** Chrome saves the full card link in its history. The link now holds the key encrypted with an 8-digit PIN. A test with a real Chrome profile found the encrypted card in the History file and the key nowhere in the profile. [Limits](PRIVACY.md#the-family-page)
 - **Address bar fault, fixed:** in a production build, Next.js put the encrypted card back into the address bar after the page had cleared it. The browser tests run in development mode and missed it. The page now clears it again once Next.js has started, and `nym-report.mjs --probe` checks it on a production build.
 - **Known problem:** Nym sometimes does not connect for several minutes. The page then shows an error after about two and a half minutes.
-- **Not tested:** a real family's card through real Nym, the real fee sponsor accepting a transfer, and a collection on BSC testnet.
+- **Real collection:** Yash reports that one worked on BSC testnet after this work was committed. No measurement of it is recorded here.
 - **Changed starter files:** `tunnel.ts` passes a fresh Nym identity on every page load. `cash.ts` works out the transaction hash before sending, so a lost reply can never lead to a second transfer, and it tolerates up to two failed lookups in a row while waiting.
 - **Test placement:** the demo family's dry run is tested in `workspace.spec.ts`, beside the other demo family test.
 - **Shared code:** the decryption helper in `verify-live.ts` moved to `reader.ts` so `verify-cash.ts` can use it. The local checks pass. It has not been run on testnet since the move.
