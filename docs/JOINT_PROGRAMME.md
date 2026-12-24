@@ -31,7 +31,7 @@ Interior single-card calls cost the same for paid and unpaid cards: **633,309 ga
 
 ## Budget and recovery
 
-Testnet planning uses **650,000 per registration**, **125,000 per comparison**, and **3,500,000 per card for sending plus three payment rounds**. The old 380,000 registration estimate could exhaust a desk with 81 cards. Local mock estimates stay higher. At 0.1 gwei, full budgets including 30% and spare gas limits are **0.03876 test BNB small / 0.43602 large**.
+Testnet planning uses **650,000 per registration**, **125,000 per comparison**, and **3,500,000 per card for sending plus three payment rounds**. The old 380,000 registration estimate could exhaust a desk with 81 cards. Local mock estimates stay higher. An agency needs **3,000,000**: in the small run each paid at most 1,606,137. At 0.1 gwei, full budgets including 30% and spare gas limits are **0.03374 test BNB small / 0.43100 large**, of which about **0.00207 in each agency's wallet**.
 
 Before a fresh `start` saves a deadline or sends any deployment, it checks the deployer's deployment reserve plus all desk/keeper deficits and transfer fees; agency fee wallets must also cover their budgets. A shortage prints the exact missing test BNB and sends nothing. `budget` prints the combined deployer pool needed. Once funded, `start` tops up desks. Before any of its writes, `enrol` rechecks remaining desk/keeper deficits, transfer fees and deployer reserve, then tops up both roles. Completed work lowers the target; an interrupted mined top-up is not repeated. Avoid concurrent signing commands. A missed enrolment deadline requires a new run.
 

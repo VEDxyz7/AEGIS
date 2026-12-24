@@ -255,7 +255,7 @@ This file does not name the private amounts of 4.5 and 4.8. `npm run verify-live
 
 | Cost of step 5.3 | Test BNB |
 | --- | ---: |
-| Needed in the wallet, because the site sets a high gas limit. MetaMask may show about this much | About 0.0017 |
+| Needed in the wallet, because the site sets a gas limit of 500,000. MetaMask may show about this much | About 0.00005 |
 | Really paid, as for Agency 1's report: 116,200 gas at 0.1 gwei | About 0.000012 |
 
 On 24 December 2026, Agency 2 and Agency 3 each held about 0.0025 test BNB, which is enough. Test BNB has no value.

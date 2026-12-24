@@ -7,7 +7,8 @@ import { withNode, withLaggingServer } from './helpers/node.ts';
 import { jointRead, jointRuntime, loadJoint, saveJoint } from '../scripts/joint.ts';
 import { fullProgramme } from '../scripts/run-programme.ts';
 import { small, expectedProgramme } from '../scripts/programmes.ts';
-import { shopsCommand, localShopPayment, shopsAt, sponsorCheck, tokenInterface } from '../scripts/shops.ts';
+import { shopsCommand, localShopPayment, shopsAt, shopsHistory, sponsorCheck, tokenInterface } from '../scripts/shops.ts';
+import { familyLedger } from '../scripts/shops-ledger.ts';
 import { verifyShops, assessShops, labels } from '../scripts/verify-shops.ts';
 import { hiddenPayment } from '../scripts/shopcode.ts';
 import { artifact } from '../scripts/runtime.ts';
@@ -24,6 +25,9 @@ describe('Spending commands and independent verification', function () {
     assert.deepEqual(assessShops({ ...actual, from: 'FaMiLy', to: 'ToKeN' }, expected), labels.map(() => true), 'Address casing is not an identity change');
     const changes = [{ family: 'wrong' }, { shop: 4 }, { receipt: 9988n }, { shop: 2 }, { denied: false }, { publicHandles: true }, { balance: 1017n }];
     for (const [i, change] of changes.entries()) assert.equal(assessShops(actual, { ...expected, ...change })[i], false);
+    // The change must be exactly the shop number, also when every other amount fits together.
+    const wrongChange = { ...actual, change: 4n, net: 9983n, parts: actual.parts.map(part => part && 9983n) };
+    assert.deepEqual(assessShops(wrongChange, expected), labels.map((_, i) => i !== 2));
   });
 
   it('rejects public writes before loading keys or connecting', async () => {
@@ -70,7 +74,9 @@ describe('Spending commands and independent verification', function () {
             await run('open', '--shop', '3', '--payment', '1');
             await run('open', '--shop', '6', '--payment', '1');
             assert.deepEqual(lines.splice(0), ['Payment 1: UAH 250.0 for shop 3.', 'This payment was not for shop 6.']);
-            assert.deepEqual(windows, [[1n, 20n, 20], [1n, 20n, 20]], 'Both shops read the whole fixed group');
+            await run('open', '--shop', '6', '--payment', '2');
+            assert.deepEqual(lines.splice(0), ['Payment 2: UAH 250.0 for shop 6.']);
+            assert.deepEqual(windows, Array(3).fill([1n, 20n, 20]), 'Every question asks for the same fixed group, whichever payment it is about');
             await run('pay-out');
             const after = await ctx.provider.send('eth_blockNumber', []);
             await run('pay-out');
@@ -116,6 +122,12 @@ describe('Spending commands and independent verification', function () {
             assert.equal(await verifyShops(['--network', 'local', '--record', file, '--payment', '1', '--family', '1', '--shop', '3'],
               { log: l => rejected.push(l), expected: e => ({ ...e, balance: e.balance + 1n }) }), false);
             assert.deepEqual(rejected.filter(l => l.endsWith(': FAIL')), [`${labels[6]}: FAIL`]);
+            // The contract's own receipts must also fit the public history: the right time, and a link to the payment before.
+            const history = await shopsHistory(ctx.provider, loadJoint(file));
+            const altered = change => ({ ...history, c: { lastPaymentOf: (...a) => history.c.lastPaymentOf(...a),
+              paymentOf: async (...a) => ({ ...(await history.c.paymentOf(...a)).toObject(), ...change }) } });
+            for (const [change, fits] of [[{}, true], [{ time: 1n }, false], [{ previous: 9n }, false]] as const)
+              assert.equal((await familyLedger(ctx, state, altered(change), wallet, [ctx.provider])).checked, fits);
             const allOutput = [...ordinaryOutput, ...lines].join('\n');
             for (const i of [0, 2, 8, 80, 81, 82, 83, 84, 85, 86, 87]) assert.equal(allOutput.includes(ctx.derived(i).privateKey), false);
             // Public transaction hashes may contain the synthetic price's digits. They are not decrypted prices.

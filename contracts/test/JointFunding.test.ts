@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { mkdtemp, rm, access } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { jointCommand, jointGasBudget, jointRuntime, loadJoint } from '../scripts/joint.ts';
+import { holdingFor, jointCommand, jointGasBudget, jointRuntime, loadJoint } from '../scripts/joint.ts';
 import { joint, jointSmall } from '../scripts/programmes.ts';
 import { withNode } from './helpers/node.ts';
 import { fundingFor } from '../scripts/wallets.ts';
@@ -20,6 +20,13 @@ describe('Joint funding preflight', function () {
       plan.gasByRole.KEEPER,
       BigInt(plan.comparisons) * 125_000n + BigInt(joint.rows.length) * 3_500_000n + 8_000_000n
     );
+  });
+  it('asks an agency for the gas of the small testnet run and one full transaction limit, not for more', () => {
+    // Agency 1 paid 1,606,137 gas in ten transactions, and none may reserve more than the limit of one transaction.
+    const price = 100_000_000n, held = holdingFor('AGENCY_1', jointGasBudget(joint, false).gasByRole.AGENCY_1, price);
+    assert.ok(held >= (1_606_137n + 16_777_216n) * price);
+    assert.ok(held < 2_300_000_000_000_000n, 'What each agency wallet still held after that run must be enough');
+    assert.equal(holdingFor('KEEPER', 5n, price), fundingFor(5n, price));
   });
   it('checks the whole run before deployments or the closing clock start, including the keeper', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'aegis-joint-before-start-'));

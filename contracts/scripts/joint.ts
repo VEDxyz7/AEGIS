@@ -205,9 +205,10 @@ export function jointGasBudget(demo: JointDemo, local = true) {
       BigInt(demo.rows.length) * (rate.send + rate.pay) +
       3n * (rate.confirmation + rate.settlement) +
       rate.sweep,
-    AGENCY_1: 12_000_000n,
-    AGENCY_2: 12_000_000n,
-    AGENCY_3: 12_000_000n,
+    // The small testnet run took each agency 1.6 million gas. The local mock costs more.
+    AGENCY_1: local ? 12_000_000n : 3_000_000n,
+    AGENCY_2: local ? 12_000_000n : 3_000_000n,
+    AGENCY_3: local ? 12_000_000n : 3_000_000n,
     DESK_1: 0n,
     DESK_2: 0n,
     DESK_3: 0n,
@@ -216,6 +217,9 @@ export function jointGasBudget(demo: JointDemo, local = true) {
     gasByRole[`DESK_${d + 1}`] = BigInt(demo.rows.filter((row) => row.desk === d).length) * rate.register + 100_000n;
   return { comparisons, gasByRole };
 }
+/** What a role must hold before a fresh run. An agency's spare transaction limit is only held and never spent, so it gets no extra 30%. */
+export const holdingFor = (role: string, needed: bigint, price: bigint) => role.startsWith('AGENCY')
+  ? (needed * 130n / 100n + BigInt(GAS_LIMIT)) * price : fundingFor(needed, price);
 function jointDeployerPool(plan, balances, price: bigint) {
   let deficits = 0n, transfers = 0n;
   for (const role of ['KEEPER', 'DESK_1', 'DESK_2', 'DESK_3']) {
@@ -233,7 +237,7 @@ async function requireWholeJointFunding(ctx, demo: JointDemo) {
   const required = jointDeployerPool(plan, balances, price);
   if (balances.DEPLOYER < required) throw new OperatorError(`Deployer is short by ${formatEther(required - balances.DEPLOYER)} test BNB for the whole run (deployments, desks and keeper). No deployment or top-up sent; closing time has not started.`);
   for (const role of ['AGENCY_1', 'AGENCY_2', 'AGENCY_3']) {
-    const required = fundingFor(plan[role], price);
+    const required = holdingFor(role, plan[role], price);
     if (balances[role] < required) throw new OperatorError(`${role} is short by ${formatEther(required - balances[role])} test BNB for the whole run. Fund that role before starting. No deployment or top-up sent; closing time has not started.`);
   }
 }
@@ -311,7 +315,7 @@ export async function jointBudget(
   let total = 0n;
   for (const [role, amount] of Object.entries(plan)) {
     const balance = await provider.getBalance(addresses[role]),
-      required = fundingFor(amount, price);
+      required = holdingFor(role, amount, price);
     const short = required > balance ? required - balance : 0n;
     total += required;
     balances[role] = balance;
