@@ -216,6 +216,27 @@ export function jointGasBudget(demo: JointDemo, local = true) {
     gasByRole[`DESK_${d + 1}`] = BigInt(demo.rows.filter((row) => row.desk === d).length) * rate.register + 100_000n;
   return { comparisons, gasByRole };
 }
+function jointDeployerPool(plan, balances, price: bigint) {
+  let deficits = 0n, transfers = 0n;
+  for (const role of ['KEEPER', 'DESK_1', 'DESK_2', 'DESK_3']) {
+    const needed = fundingFor(plan[role], price), balance = balances[role];
+    if (balance < needed) { deficits += needed - balance; transfers++; }
+  }
+  return fundingFor(plan.DEPLOYER, price) + deficits + transfers * 21_000n * price;
+}
+/** Fresh-run check happens before saving a deadline or sending the first deployment. It transfers nothing. */
+async function requireWholeJointFunding(ctx, demo: JointDemo) {
+  const plan = jointGasBudget(demo, ctx.local).gasByRole, price = BigInt(await ctx.provider.send('eth_gasPrice', []));
+  const roles = publicAddresses(ctx);
+  const balances = Object.fromEntries(await Promise.all(Object.entries(roles).map(async ([role, address]) =>
+    [role, await ctx.provider.getBalance(address)])));
+  const required = jointDeployerPool(plan, balances, price);
+  if (balances.DEPLOYER < required) throw new OperatorError(`Deployer is short by ${formatEther(required - balances.DEPLOYER)} test BNB for the whole run (deployments, desks and keeper). No deployment or top-up sent; closing time has not started.`);
+  for (const role of ['AGENCY_1', 'AGENCY_2', 'AGENCY_3']) {
+    const required = fundingFor(plan[role], price);
+    if (balances[role] < required) throw new OperatorError(`${role} is short by ${formatEther(required - balances[role])} test BNB for the whole run. Fund that role before starting. No deployment or top-up sent; closing time has not started.`);
+  }
+}
 /** Plan all role transfers before sending any. Progress reduces the target, so an interrupted run never buys the same gas twice. */
 async function topUpJointFees(ctx, demo: JointDemo, en, aegis, existing: number, includeKeeper: boolean, send) {
   const rate = costs(ctx.local),
@@ -286,18 +307,22 @@ export async function jointBudget(
   local = true
 ) {
   const price = BigInt(await provider.send('eth_gasPrice', []));
+  const plan = jointGasBudget(demo, local).gasByRole, balances = {};
   let total = 0n;
-  for (const [role, amount] of Object.entries(jointGasBudget(demo, local).gasByRole)) {
+  for (const [role, amount] of Object.entries(plan)) {
     const balance = await provider.getBalance(addresses[role]),
       required = fundingFor(amount, price);
     const short = required > balance ? required - balance : 0n;
     total += required;
+    balances[role] = balance;
     log(
       `${role} ${addresses[role]}: balance ${formatEther(balance)}, budget ${formatEther(
         required
       )}, short ${formatEther(short)} test BNB`
     );
   }
+  const pool = jointDeployerPool(plan, balances, price);
+  log(`Before a fresh start, the deployer needs ${formatEther(pool)} test BNB including role top-ups; short ${formatEther(pool > balances.DEPLOYER ? pool - balances.DEPLOYER : 0n)} test BNB. Agencies must separately cover their budgets above.`);
   log(`Conservative total budget: ${formatEther(total)} test BNB at ${price} wei/gas. Read-only.`);
 }
 function publicAddresses(ctx) {
@@ -431,6 +456,7 @@ export async function jointCommand(args = process.argv.slice(2), hooks: any = {}
         values['close-in'] === undefined ? (demo.name === 'joint' ? 18000 : 7200) : Number(values['close-in']);
       if (!Number.isSafeInteger(closeIn) || closeIn < 2100)
         throw new OperatorError('Closing time must allow at least 35 minutes');
+      await requireWholeJointFunding(ctx, demo);
       const startTime = Number(await now(ctx));
       state = {
         chainId: chain,

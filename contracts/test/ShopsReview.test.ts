@@ -21,7 +21,7 @@ describe('Spending adversarial regressions', function () {
     await assert.rejects(transfer(c.other));
     assert.equal(await c.shops.payments(), 3n);
     await (await c.shops.payOut(gas)).wait();
-    assert.equal(await decrypt64(await c.token.confidentialBalanceOf(c.wallets[2].address), c.tk, c.wallets[2]) === value, true);
+    assert.equal(await decrypt64(await c.token.confidentialBalanceOf(c.wallets[2].address), c.tk, c.wallets[2]) === value - 3n, true);
   });
   it('many tiny payments do not increase payout work, and a contract shop cannot block the other seven', async () => {
     const c = await fixture();

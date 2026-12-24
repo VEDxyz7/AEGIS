@@ -3,24 +3,28 @@ import { pathToFileURL } from 'node:url';
 import { Contract } from 'ethers';
 import { jointRead, jointRuntime, loadJoint, LOCAL_ACL } from './joint.ts';
 import { protocol, historyServers } from './networks.ts';
-import { familyNumber, familyStart, shopStart, strangerIndex } from './wallets.ts';
+import { familyNumber, familyStart, shopStart, strangerIndex, cashAgentIndex } from './wallets.ts';
 import { OperatorError } from './runtime.ts';
 import { attemptForbidden } from './verification.ts';
 import { askAcl } from './verify-joint.ts';
 import { readPayment } from './shopcode.ts';
-import { shopsHistory, tokenInterface, validateShops } from './shops.ts';
+import { shopsHistory, tokenInterface, validateShops, readShopWindow } from './shops.ts';
+import { familyLedger, paymentFlows } from './shops-ledger.ts';
 
 export const labels = ['One successful fee-free family transaction', 'Family receipt names the expected shop',
-  'Receipt matches the token amount actually sent', 'All eight shops open exactly their own part',
-  'Forbidden roles are denied every private handle', 'No private handle is publicly decryptable'];
+  'Receipt, change and refund match the actual transfers', 'All eight shops open exactly their own part',
+  'Forbidden roles are denied every private handle', 'No private handle is publicly decryptable',
+  'Family balance fits all its payments and other transfers'];
 /** Deliberately separate from the command producer. Expected values never come from its journal. */
 export function assessShops(actual, expected) {
   const sameAddress = (a, b) => typeof a === 'string' && typeof b === 'string' && a.toLowerCase() === b.toLowerCase();
   return [actual.success && sameAddress(actual.from, expected.family) && sameAddress(actual.to, expected.token) && actual.gasPrice === expected.gasPrice && actual.oneCall,
     actual.positive && actual.chosen === expected.shop,
-    actual.receipt === actual.net && actual.net > 0n && actual.receipt === expected.receipt,
-    actual.parts.length === 8 && actual.parts.every((value, i) => value === (i + 1 === expected.shop ? actual.receipt : 0n)),
-    actual.denied === expected.denied, actual.publicHandles === expected.publicHandles];
+    actual.receipt === actual.sent && actual.change === BigInt(actual.chosen) && actual.refund === 0n
+      && actual.net === actual.sent - actual.change - actual.refund && actual.net > 0n && actual.receipt === expected.receipt,
+    actual.parts.length === 8 && actual.parts.every((value, i) => value === (i + 1 === expected.shop ? actual.net : 0n)),
+    actual.denied === expected.denied, actual.publicHandles === expected.publicHandles,
+    actual.ledgerChecked && actual.closing === expected.balance];
 }
 
 export async function verifyShops(args = process.argv.slice(2), hooks: any = {}) {
@@ -47,24 +51,24 @@ export async function verifyShops(args = process.argv.slice(2), hooks: any = {})
     const c = history.c, kept = await c.paymentOf(payment);
     const tokenLogs = receipt.logs.filter(l => l.address.toLowerCase() === state.token.toLowerCase())
       .map(l => { try { return tokenInterface.parseLog(l); } catch { return null; } }).filter(l => l?.name === 'ConfidentialTransfer');
-    const sent = tokenLogs.find(l => l.args.from === wallet.address && l.args.to.toLowerCase() === state.address.toLowerCase());
-    const refund = tokenLogs.find(l => l.args.to === wallet.address && l.args.from.toLowerCase() === state.address.toLowerCase());
+    const flow = paymentFlows(state, wallet.address, receipt, found.index);
     const decoded = transaction ? tokenInterface.parseTransaction({ data: transaction.data }) : null;
     const raw = (await jointRead(ctx, wallet, [{ handle: kept.paid, contract: state.address }]))[0];
-    const amounts = sent && refund ? await jointRead(ctx, wallet,
-      [sent.args.amount, refund.args.amount].map(handle => ({ handle, contract: state.token }))) : [0n, 0n];
+    const amounts = flow.length === 3 ? await jointRead(ctx, wallet,
+      flow.map(l => ({ handle: l.amount, contract: state.token }))) : [0n, 0n, 0n];
     const partHandles = await Promise.all(shops.map((_, i) => c.partOf(payment, i + 1)));
     const totals = await Promise.all(shops.map((_, i) => c.totalOf(i + 1)));
     const parts: bigint[] = [];
-    for (let i = 0; i < 8; i++) parts.push((await jointRead(ctx, shops[i], [{ handle: partHandles[i], contract: state.address }]))[0]);
+    for (let i = 0; i < 8; i++) parts.push(await readShopWindow(ctx, c, state.address, payment, i + 1));
+    const ledger = await familyLedger(ctx, state, history, wallet, servers);
     const acl = new Contract(ctx.local ? LOCAL_ACL : protocol.acl, [
       'function persistAllowed(bytes32,address) view returns(bool)', 'function isAllowedForDecryption(bytes32) view returns(bool)'], ctx.provider);
     // Every prohibited role/value pair is checked on chain. An actual decryption refusal is also required for every role.
     const pairs: unknown[][] = [], probes: { who: any; items: any[] }[] = [];
-    const outsiders = [...ctx.agencies, ctx.auditor, ctx.derived(strangerIndex), ctx.derived(familyStart + (family % 50))];
+    const outsiders = [...ctx.agencies, ctx.auditor, ctx.derived(strangerIndex), ctx.derived(cashAgentIndex), ctx.derived(familyStart + (family % 50))];
     for (const who of [...outsiders, ...shops]) {
-      const forbidden = [{ handle: kept.paid, contract: state.address }, ...(sent ? [{ handle: sent.args.amount, contract: state.token }] : []),
-        ...(refund ? [{ handle: refund.args.amount, contract: state.token }] : [])];
+      const forbidden = [{ handle: kept.paid, contract: state.address },
+        ...[...flow.map(l => l.amount), ...ledger.balanceHandles].map(handle => ({ handle, contract: state.token }))];
       for (let i = 0; i < 8; i++) if (who.address !== shops[i].address) forbidden.push(
         { handle: partHandles[i], contract: state.address }, { handle: totals[i], contract: state.address });
       // A family owns its receipt, but no shop's part or aggregate.
@@ -75,17 +79,19 @@ export async function verifyShops(args = process.argv.slice(2), hooks: any = {})
     const rights = await askAcl(ctx, acl, 'persistAllowed', pairs);
     let realDenials = true;
     for (const probe of probes) if (await attemptForbidden(() => jointRead(ctx, probe.who, probe.items)) !== 'refused') realDenials = false;
-    const handles = [kept.paid, ...partHandles, ...totals, ...(sent ? [sent.args.amount] : []), ...(refund ? [refund.args.amount] : [])];
+    const handles = [kept.paid, ...partHandles, ...totals, ...flow.map(l => l.amount), ...ledger.balanceHandles];
     const publicRights = await askAcl(ctx, acl, 'isAllowedForDecryption', handles.map(h => [h]));
     const actual = {
       success: receipt.status === 1, from: receipt.from, to: receipt.to, gasPrice: receipt.gasPrice,
-      oneCall: !!decoded && decoded.name === 'confidentialTransferAndCall' && decoded.args[0].toLowerCase() === state.address.toLowerCase()
+      oneCall: tokenLogs.length === 3 && flow.length === 3 && !!decoded && decoded.name === 'confidentialTransferAndCall' && decoded.args[0].toLowerCase() === state.address.toLowerCase()
         && decoded.args[3] === '0x' && found.event.args.from === wallet.address && kept.from === wallet.address
         && history.paid.filter(x => x.receipt.hash === receipt.hash).length === 1,
-      positive: raw > 0n, chosen: readPayment(raw).shop, receipt: raw, net: amounts[0] - amounts[1], parts,
+      positive: raw > 0n, chosen: readPayment(raw).shop, receipt: raw, sent: amounts[0], change: amounts[1], refund: amounts[2],
+      net: amounts[0] - amounts[1] - amounts[2], parts,
       denied: rights.every(v => !v) && realDenials, publicHandles: publicRights.some(Boolean),
+      closing: ledger.closing, ledgerChecked: ledger.checked,
     };
-    const expected = { family: wallet.address, token: state.token, gasPrice: 0n, shop, receipt: amounts[0] - amounts[1], denied: true, publicHandles: false };
+    const expected = { family: wallet.address, token: state.token, gasPrice: 0n, shop, receipt: amounts[0], denied: true, publicHandles: false, balance: ledger.expected };
     const checks = assessShops(actual, hooks.expected ? hooks.expected(expected) : expected);
     checks.forEach((ok, i) => log(`${labels[i]}: ${ok ? 'PASS' : 'FAIL'}`));
     return checks.every(Boolean);

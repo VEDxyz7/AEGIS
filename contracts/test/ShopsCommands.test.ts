@@ -10,16 +10,19 @@ import { small, expectedProgramme } from '../scripts/programmes.ts';
 import { shopsCommand, localShopPayment, shopsAt, sponsorCheck, tokenInterface } from '../scripts/shops.ts';
 import { verifyShops, assessShops, labels } from '../scripts/verify-shops.ts';
 import { hiddenPayment } from '../scripts/shopcode.ts';
+import { artifact } from '../scripts/runtime.ts';
+import { reflected } from '../scripts/transactions.ts';
 
 describe('Spending commands and independent verification', function () {
   this.timeout(300_000);
   it('can fail each independent verdict when one expected value is altered', () => {
     const actual = { success: true, from: 'family', to: 'token', gasPrice: 0n, oneCall: true,
-      positive: true, chosen: 3, receipt: 100n, net: 100n, parts: [0n, 0n, 100n, 0n, 0n, 0n, 0n, 0n], denied: true, publicHandles: false };
-    const expected = { family: 'family', token: 'token', gasPrice: 0n, shop: 3, receipt: 100n, denied: true, publicHandles: false };
+      positive: true, chosen: 3, receipt: 9987n, sent: 9987n, change: 3n, refund: 0n, net: 9984n,
+      parts: [0n, 0n, 9984n, 0n, 0n, 0n, 0n, 0n], denied: true, publicHandles: false, closing: 1016n, ledgerChecked: true };
+    const expected = { family: 'family', token: 'token', gasPrice: 0n, shop: 3, receipt: 9987n, denied: true, publicHandles: false, balance: 1016n };
     assert.deepEqual(assessShops(actual, expected), labels.map(() => true));
     assert.deepEqual(assessShops({ ...actual, from: 'FaMiLy', to: 'ToKeN' }, expected), labels.map(() => true), 'Address casing is not an identity change');
-    const changes = [{ family: 'wrong' }, { shop: 4 }, { receipt: 101n }, { shop: 2 }, { denied: false }, { publicHandles: true }];
+    const changes = [{ family: 'wrong' }, { shop: 4 }, { receipt: 9988n }, { shop: 2 }, { denied: false }, { publicHandles: true }, { balance: 1017n }];
     for (const [i, change] of changes.entries()) assert.equal(assessShops(actual, { ...expected, ...change })[i], false);
   });
 
@@ -31,11 +34,11 @@ describe('Spending commands and independent verification', function () {
     const provider = { send: async () => '0x64', getBalance: async () => 100n };
     const result = await sponsorCheck(provider, 'family', 'token', async request => {
       assert.equal(request.from, 'family'); assert.equal(request.to, 'token');
-      assert.equal(request.gas, '0x2ab980'); assert.equal(request.data.slice(0, 10), '0xde642119');
+      assert.equal(request.gas, '0x3d0900'); assert.equal(request.data.slice(0, 10), '0xde642119');
       assert.equal(tokenInterface.parseTransaction({ data: request.data }).args[3], '0x');
       return { sponsorable: false };
     });
-    assert.deepEqual(result, { approved: false, shortfall: 279_999_900n });
+    assert.deepEqual(result, { approved: false, shortfall: 399_999_900n });
     await assert.rejects(sponsorCheck(provider, 'family', 'token', async () => { throw new Error('network'); }), /network/);
     await assert.rejects(sponsorCheck(provider, 'family', 'token', async () => ({})), /unrecognised/);
   });
@@ -46,9 +49,10 @@ describe('Spending commands and independent verification', function () {
       await withNode(async url => {
         let begun = false, lateAnswers = 0;
         const work = async () => {
-          const ctx = await jointRuntime('local', false), lines: string[] = [];
+          const ctx = await jointRuntime('local', false), lines: string[] = [], windows: any[] = [];
           const log = line => lines.push(line), file = join(dir, 'shops.json');
-          const run = (cmd, ...args) => shopsCommand([cmd, '--network', 'local', '--record', file, ...args], { log });
+          const run = (cmd, ...args) => shopsCommand([cmd, '--network', 'local', '--record', file, ...args],
+            { log, window: (first, last, handles) => windows.push([first, last, handles.length]) });
           try {
             const { aegis } = await fullProgramme(ctx, small, { closeIn: 3600, sweepDelay: 120, cancelDelay: 120 },
               { onReceipt: () => { begun = true; } });
@@ -66,6 +70,7 @@ describe('Spending commands and independent verification', function () {
             await run('open', '--shop', '3', '--payment', '1');
             await run('open', '--shop', '6', '--payment', '1');
             assert.deepEqual(lines.splice(0), ['Payment 1: UAH 250.0 for shop 3.', 'This payment was not for shop 6.']);
+            assert.deepEqual(windows, [[1n, 20n, 20], [1n, 20n, 20]], 'Both shops read the whole fixed group');
             await run('pay-out');
             const after = await ctx.provider.send('eth_blockNumber', []);
             await run('pay-out');
@@ -85,13 +90,32 @@ describe('Spending commands and independent verification', function () {
               const wallet = ctx.derived(80 + i);
               const values = await jointRead(ctx, wallet, [{ handle: await asset.confidentialBalanceOf(wallet.address), contract: token },
                 { handle: await c.totalOf(i + 1), contract: state.address }]);
-              const want = [3, 6].includes(i + 1) ? hiddenPayment(250_000_000n, i + 1) : 0n;
+              const want = [3, 6].includes(i + 1) ? 250_000_000n - 16n : 0n;
               assert.equal(values[0] === want && values[1] === 0n, true, 'Exact balances and cleared shop totals');
               received += values[0];
             }
             const wallet = ctx.derived(8);
             const [left] = await jointRead(ctx, wallet, [{ handle: await asset.confidentialBalanceOf(wallet.address), contract: token }]);
             assert.equal(left + received === expectedProgramme(small).families[0], true, 'Aid is conserved');
+            // These transfers are deliberately absent from the Shops journal. The verifier must discover them.
+            const mock = new Contract(token, (await artifact('MockCUSD')).abi, ctx.deployer);
+            const minted = await (await mock.mint(wallet.address, 7_000_000n, { gasLimit: 16_777_216 })).wait();
+            await reflected(ctx.provider, minted.blockNumber);
+            const owned = mock.connect(wallet);
+            const self = await (await owned['confidentialTransfer(address,bytes32)'](wallet.address,
+              await owned.confidentialBalanceOf(wallet.address), { gasLimit: 16_777_216 })).wait();
+            await reflected(ctx.provider, self.blockNumber);
+            assert.equal(await verifyShops(['--network', 'local', '--record', file, '--payment', '1', '--family', '1', '--shop', '3'], { log }), true,
+              'Balance reconciliation includes later income and a self-transfer');
+            const cash = await (await owned['confidentialTransfer(address,bytes32)'](ctx.derived(59).address,
+              await owned.confidentialBalanceOf(wallet.address), { gasLimit: 16_777_216 })).wait();
+            await reflected(ctx.provider, cash.blockNumber);
+            assert.equal(await verifyShops(['--network', 'local', '--record', file, '--payment', '1', '--family', '1', '--shop', '3'], { log }), true,
+              'Balance reconciliation includes a later cash collection');
+            const rejected: string[] = [];
+            assert.equal(await verifyShops(['--network', 'local', '--record', file, '--payment', '1', '--family', '1', '--shop', '3'],
+              { log: l => rejected.push(l), expected: e => ({ ...e, balance: e.balance + 1n }) }), false);
+            assert.deepEqual(rejected.filter(l => l.endsWith(': FAIL')), [`${labels[6]}: FAIL`]);
             const allOutput = [...ordinaryOutput, ...lines].join('\n');
             for (const i of [0, 2, 8, 80, 81, 82, 83, 84, 85, 86, 87]) assert.equal(allOutput.includes(ctx.derived(i).privateKey), false);
             // Public transaction hashes may contain the synthetic price's digits. They are not decrypted prices.
@@ -156,7 +180,7 @@ describe('Spending commands and independent verification', function () {
           for (const shop of [3, 6]) {
             const wallet = ctx.derived(79 + shop), asset = new Contract(token, tokenInterface, ctx.provider);
             const [balance] = await jointRead(ctx, wallet, [{ handle: await asset.confidentialBalanceOf(wallet.address), contract: token }]);
-            assert.equal(balance === hiddenPayment(100_000_000n, shop), true, 'Interrupted payout did not pay twice');
+            assert.equal(balance === 100_000_000n - 16n, true, 'Interrupted payout did not pay twice');
           }
         } finally { await ctx.close?.(); ctx.provider.destroy(); }
       });

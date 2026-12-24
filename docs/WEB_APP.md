@@ -116,7 +116,9 @@ npm --prefix web test
 npm --prefix web run build
 ```
 
-For manual use, start the [local operator rehearsal](TESTNET_RUNBOOK.md#rehearse-on-the-local-cleartext-host), then set the values from its two public deployment records in `web/.env.local`. Use the fields in [the configuration template](../web/.env.example). Set the chain to 31337, the RPC to the loopback node and each programme’s address and saved deployment block. Run `npm --prefix web run dev` and connect the correct local development wallet. Start with a freshly deployed unlocked programme to exercise enrolment and funding.
+To try the site with your own MetaMask, follow the [MetaMask test](METAMASK_TEST.md). One command starts a local chain and the site, and it asks only for public addresses.
+
+For other manual use, start the [local operator rehearsal](TESTNET_RUNBOOK.md#rehearse-on-this-computer), then set the values from its two public deployment records in `web/.env.local`. Use the fields in [the configuration template](../web/.env.example). Set the chain to 31337, the RPC to the loopback node and each programme’s address and saved deployment block. Run `npm --prefix web run dev` and connect the correct local development wallet. Start with a freshly deployed unlocked programme to exercise enrolment and funding.
 
 ## How the site reads the chain
 
@@ -150,20 +152,69 @@ With no key set, the feature does not appear.
 | Address | Opens |
 | --- | --- |
 | `/family` | An explanation and the demo link |
-| `/family#card=` plus the encrypted card | Asks for the 8-digit PIN, then shows that family's record, and "Get my cash" once the programme closes |
-| `/family?demo` | The demo family. "Get my cash" is a dry run and sends nothing. |
+| `/family#card=` plus the encrypted card | Asks for the 8-digit PIN, then shows that family's record, with "Get my cash" and "Pay a shop" once the programme closes |
+| `/family?demo` | The demo family. "Get my cash" and "Pay a shop" are dry runs and send nothing. |
 
 - **Cards.** In `contracts/`, `npm run -s wallets -- card --family 10 --site http://localhost:3000` prints a link and a PIN, shown as two groups of four. Each run makes a new PIN, and older cards for that family still open.
 - **Card format.** The hex after `#card=` is a 16-byte salt, a 12-byte nonce and the AES-GCM ciphertext. The AES-256 key comes from the PIN through scrypt (N 131072, r 8, p 1).
 - **Browser rules.** `web/next.config.ts` sets a strict content security policy for this route. Link to and from it with a plain `<a href>`, because the rules and the gate belong to a full page load.
-- **Never add** encryption, analytics, outside links, remote fonts or another `WebSocket` to this page.
-- **Speed.** Nym adds 4 to 7 MB to the first visit, depending on how the host compresses it. Connecting took about 11 seconds in Chrome, and each request takes seconds. So the page asks for everything at once: `combine.ts` sends questions asked together as one request, `ahead.ts` asks Zama's own checks early, and the record and the wallet open in one decryption. Opening a record and doing the dry run took 11 requests in the measured visits. Opening alone took 36 before. Expect some visits to fail: [measurements](NYM_REPORT.md#all-18-demo-visits).
+- **Encryption.** The page encrypts one number when a family pays a shop. `encrypt.ts` does this on the page itself, because Zama's own worker would go around Nym. Never encrypt here in any other way.
+- **Never add** analytics, outside links, remote fonts or another `WebSocket` to this page.
+- **Speed.** Nym adds 4 to 7 MB to the first visit, depending on how the host compresses it. Connecting took about 11 seconds in Chrome, and each request takes seconds. So the page asks for everything at once: `combine.ts` sends questions asked together as one request, `ahead.ts` asks Zama's own checks early, and the record and the wallet open in one decryption. Opening a record and doing the dry run took 11 requests in the measured visits. Opening alone took 36 before. These counts are from before the page could pay a shop. Every visit now also prepares for encryption, which adds requests. Expect some visits to fail: [measurements](NYM_REPORT.md#all-18-demo-visits).
 - **Address bar.** In a production build, Next.js writes the link back after the page has cleared it, so the page clears it twice. The browser tests run in development mode, which does not do this. After any change here, run `node scripts/nym-report.mjs --probe` against a production build and look for `addressCleared: true`.
 - **Lost reads.** `repeat.ts` sends one more copy of a listed read: at once if it fails, or after 20 seconds of silence. It gives up after 90 seconds. Anything not on its list, above all `eth_sendRawTransaction`, is sent exactly once. Never add a method that changes something.
 - **Failed connections.** Nym starts only once per page load, so `card.ts` loads the page again by itself, one time, and the page says "Trying another private route". After that the family gets a "Try again" button. Once a transfer may have been sent, the page never reloads itself.
 - **Diagnostics.** `note.ts` raises an event inside the page that only `scripts/nym-report.mjs` listens to. It carries a service name, a time and the Nym library's error text.
 - **Comparison.** The Family tab keeps the older demo, labelled "Normal connection".
 - **Local tests** use a stand-in for Nym and for the fee sponsor. They do not test either service.
+
+## Paying a shop
+
+A family pays one of eight made-up shops. Other people see only that its wallet paid one of them. [Who learns what](PRIVACY.md#paying-a-shop) · [Contract and commands](SPENDING.md)
+
+**Nobody has paid a shop on BSC testnet yet.** The contract is not deployed there, so `/family` says "Paying a shop is not set up yet." and `/shop` says "No shops are set up yet." It is still open whether the fee sponsor accepts these payments. [Sponsor check](SPENDING.md)
+
+### "Pay a shop" on `/family`
+
+1. The section opens when the programme closes, like "Get my cash". Before that, the timing could show which agency paid.
+2. The family chooses a shop and types an amount with at most two decimals. The page checks it against the money in the wallet before anything is encrypted or sent.
+3. The page asks once more, then encrypts one number that holds the amount and the shop. Over Nym this takes one to three minutes.
+4. The card's key signs one transfer to the shared contract. The fee sponsor pays the fee. The gas limit is the estimate plus a fifth.
+5. The page opens the family's own receipt and shows the payment number, which the family tells the shop.
+
+| Case | What the page does |
+| --- | --- |
+| The wallet holds too little when the payment arrives | "Nobody was paid, because the wallet did not hold enough money." |
+| The answer is lost | Offers only "Check again". It asks about the same transfer and never signs a second one. |
+| The private connection ends after sending | Says that the payment may have gone through. The next visit shows it under "Your payments". |
+| The sponsor refuses | "The fee sponsor did not accept this request. Nothing was sent." |
+| A cash collection or another payment is still running | Both buttons wait, because they move the same money. |
+
+- **Your payments** lists the last five, opened together with the record.
+- **Small rest.** Each payment leaves 16 millionths in the wallet, whichever shop it was. The page rounds the balance down to whole cents.
+- **What the family types** stays in the two fields. It never enters the page's HTML, the address bar, browser storage or a log.
+
+### The till at `/shop`
+
+A shop connects its own wallet extension, or a visitor opens one of the two demo shops. The till uses a normal connection, not Nym, and never sends a transaction.
+
+| Button | Result |
+| --- | --- |
+| Check this payment | For one payment number: the amount, "This payment was not for your shop." or "There is no payment with this number yet." |
+| Show my payments | This shop's payments among the latest 20 to all shops, and the money waiting for the next pay-out |
+
+- **Always 20 together.** The till opens its part of 20 payments in a row, even to check one. Never ask about a single payment: the question alone would tell the servers that it was probably for this shop.
+- **Changing the account or the network** closes the till and clears its amounts.
+
+### Files and settings
+
+- **`shops.json`.** `scripts/sync-shops.mjs` copies the chain, the two contracts, the first block, and each shop's name and address from `contracts/deployments/testnet-shops.json` to `web/public/events/shops.json`. It runs before every dev, test and build command. Commit the copy, because a hosted build uses it.
+- **`/family` checks it.** With no file, or with one for another network or token, nobody can pay. The rest of the page still works.
+- **`NEXT_PUBLIC_DEMO_SHOP_KEYS`** holds the keys of two demo shops, with a comma between them. They are public by choice, so anyone can read what those two shops receive. Never send these wallets money of value. The build stops unless they belong to two different shops in `shops.json`, and it does not print them.
+- **Two encryption files.** `scripts/save-encryption-files.mjs` saves Zama's public key (33 KB) and its proof data (4.6 MB) in `web/public/encryption/`. It also runs before every dev, test and build command. The files are not in Git, so the first build on each computer or host downloads them from Zama and checks their content.
+- **When Zama changes a file,** the build stops. Check the new file, then update `app/family/encryption-files.json`.
+- **Every visit to `/family` loads both files,** so the website's host cannot tell who is about to pay. Browsers may keep them, because each file is named after its content.
+- **Shop code.** `app/shopcode.ts` is an exact copy of `contracts/scripts/shopcode.ts`. A test fails if they differ.
 
 ## Private gifts
 
@@ -191,7 +242,7 @@ npx next start
 node scripts/nym-report.mjs --encrypt --runs 3
 ```
 
-The first command saves two public files, 33 KB and 4.6 MB, in `web/public/encryption/`. It fails if Zama's list names other files, or if their content changed.
+The first command saves the same [two encryption files](#files-and-settings) that `/family` uses.
 
 ## Host on Vercel
 
@@ -201,7 +252,10 @@ Do this after both live programmes are checked and their files are exported and 
 2. Set **Root Directory** to `web`. Vercel then detects Next.js. Leave the build, output and install settings as they are.
 3. Under **Settings → General**, set **Node.js Version** to 24.x.
 4. To offer the demo family, run `npm run -s wallets -- demo-key` in `contracts/` on your computer. It prints a public test key. Add it in Vercel as the environment variable `NEXT_PUBLIC_DEMO_FAMILY_KEY`. Copy no other key.
-5. Choose **Deploy**. When it finishes, open the site and check Activity, the demo family and the refused request.
+5. To offer the two demo shops, first deploy the shops contract and commit `web/public/events/shops.json`. Then add the two demo shop keys as `NEXT_PUBLIC_DEMO_SHOP_KEYS`.
+6. Choose **Deploy**. When it finishes, open the site and check Activity, the demo family and the refused request. Once the shops are set up, also check `/shop` and the dry run of "Pay a shop" on `/family?demo`.
+
+The build needs internet access to Zama, because it downloads the two encryption files.
 
 | Setting | Needed? | Meaning |
 | --- | --- | --- |
@@ -209,8 +263,9 @@ Do this after both live programmes are checked and their files are exported and 
 | `NEXT_PUBLIC_CHAIN_ID` | No | Hosted builds use 97, BSC testnet. |
 | `NEXT_PUBLIC_RPC_URL` | No | Address for reading state. Defaults to `https://bsc-testnet.bnbchain.org`. |
 | `NEXT_PUBLIC_LOG_RPC_URL` | No | Address for reading events. Defaults to `https://bsc-prebsc-dataseed.bnbchain.org`. |
+| `NEXT_PUBLIC_DEMO_SHOP_KEYS` | Optional | Turns on two demo shops at `/shop`. The keys of two different shops, with a comma between them. The build stops if they are wrong. |
 | `NEXT_PUBLIC_CASH_AGENT` | For "Get my cash" | The cash agent's address. Without it the page says collection is not set up. |
-| `NEXT_PUBLIC_SPONSOR_RPC_URL` | No | The fee sponsor. Defaults to `https://bsc-megafuel-testnet.nodereal.io`. |
+| `NEXT_PUBLIC_SPONSOR_RPC_URL` | No | The fee sponsor for "Get my cash" and "Pay a shop". Defaults to `https://bsc-megafuel-testnet.nodereal.io`. |
 | `NEXT_PUBLIC_EXAMPLE_COLLECTION` | Optional | Hash of a real collection, shown after the demo's dry run. |
 | `NEXT_PUBLIC_EXAMPLE_RECEIPT` | Optional | A receipt code that anyone may use. Shows "Try an example receipt". The build stops if it is not a valid code. Never use a real donor's code. |
 | `NEXT_PUBLIC_MAIN_ADDRESS`, `NEXT_PUBLIC_SMALL_ADDRESS` | No | Contract addresses. Read from the saved event files. |
@@ -223,7 +278,7 @@ Every `NEXT_PUBLIC_` value is visible to visitors. Never put an operator key or 
 
 The site sends the two headers that let Chrome encrypt on several threads. Independent testing measured 9 to 12 seconds with them and 14 to 18 without, on a two-core computer.
 
-Private actions request access to named contracts only, for one day, which is the shortest the SDK allows. The access is discarded after each action. Revealed values clear after five minutes, or at once when the wallet, network, programme or tab changes. Wallet prompts and authorised decryption on chain 97 are not tested yet.
+Private actions request access to named contracts only, for one day, which is the shortest the SDK allows. The access is discarded after each action. Revealed values clear after five minutes, or at once when the wallet, network, programme or tab changes. One authorised decryption on chain 97 worked with a real MetaMask. An agency's wallet and a transaction from the site on chain 97 are not tested yet. [MetaMask test](METAMASK_TEST.md)
 
 ## Review screenshots
 

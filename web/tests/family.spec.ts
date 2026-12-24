@@ -265,10 +265,15 @@ test('collection is closed to a family until its programme closes', async ({ pag
       const { encryptedValues, inputProof } = await session.encrypt([{ type: 'euint8', value: 2n }, ...[true, true, false].map(value => ({ type: 'ebool' as const, value }))], small);
       await (await aegis.enrol(wallet(75).address, encryptedValues[0], encryptedValues.slice(1), inputProof, { gasLimit: 16_000_000 })).wait();
     });
+    // The shops take this programme's money too, so only the closing time keeps the family from paying.
+    const token = await new Contract(small, ['function token() view returns(address)'], chain).token();
+    await page.route('**/test-events/shops.json', async route => route.fulfill({ json: { ...await (await route.fetch()).json(), token } }));
     await openCard(page, 75);
     await expect(page.getByText('No payment has been added for you in this programme.', { exact: false })).toBeVisible({ timeout: 60_000 });
     await expect(page.getByText('Collection opens when the programme closes, so the timing cannot show which agency paid you.')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Get my cash' })).toBeDisabled();
+    await expect(page.getByText('Paying a shop opens when the programme closes, so the timing cannot show which agency paid you.')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Pay', exact: true })).toBeDisabled();
   });
 });
 

@@ -157,6 +157,9 @@ test('a family pays twice, down to its last money, and a new visit shows both pa
     await openCard(page, FAMILY);
     await canSpend(page, '12,300');
     await pay(page, 'Corner Bakery', '99.99');
+    // Until the wallet has been read again, the page never shows the old amount.
+    const meanwhile = await page.waitForFunction(() => document.body.innerText.includes('Opening your receipt.') && document.querySelector('.family-story .total dd')!.textContent, undefined, { timeout: 60_000 });
+    expect(await meanwhile.jsonValue()).toBe('Checking');
     await receipt(page, 'UAH 99.99 to Corner Bakery (demo)');
     await button(page, 'Make another payment').click();
     await canSpend(page, '12,200.01');

@@ -44,6 +44,20 @@ Two agents work at the same time: `tasks/AGENT_1_GIFT_CHECK.md`, which is done, 
 
 The live gift round is finished. Waiting for Yash: the contract and the task file for private spending.
 
+## MetaMask test and shop documents
+
+24 December 2026. No code in `web/app` or `contracts/` was changed, no transaction went to a public network, and nothing was committed.
+
+| Check | Result |
+| --- | --- |
+| [MetaMask test](METAMASK_TEST.md), Part A | Local. Steps 4 to 11 passed with MetaMask 13.61.1 and a throwaway wallet in an invisible browser. Step 5.3 and the end of 6.3 ran only with a simulated wallet |
+| Part B, on BSC testnet | One private read with the public demo family's wallet opened in about 5 seconds. The wrong network, the wrong wallet and the till without shops showed the right texts |
+| `web/scripts/metamask-local.mjs` | New. One command starts the local chain and site, and asks only for public addresses. It started and stopped cleanly |
+| `npm run build` in `web/` | Passed |
+
+- **[Paying a shop](WEB_APP.md#paying-a-shop)** is now described for the website, with its files and hosting settings.
+- **Not tested:** an agency's or the registrar's wallet on BSC testnet, publishing a report there, a normal Chrome window, and paying a shop on BSC testnet. The browser tests were not run again, because the website's code did not change.
+
 ## Joint programme on the website
 
 24 December 2026. Plain screens only. Nothing was sent to a public network, and nothing was committed.

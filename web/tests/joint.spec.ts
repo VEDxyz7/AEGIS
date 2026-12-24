@@ -209,6 +209,12 @@ test('an agency sees when its report is public already or held back, and nobody 
     await use(card(0));
     await expect(page.getByText('This wallet is not an agency in the selected programme.')).toBeVisible();
     await expect(page.getByRole('button', { name: /report/ })).toHaveCount(0);
+    // The older contract has no report, so a settled agency there gets only its refund.
+    await page.getByLabel('Programme', { exact: true }).selectOption({ label: 'Main programme' });
+    await use(5);
+    await expect(page.getByRole('button', { name: 'Reveal my refund' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'My report' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /report/ })).toHaveCount(0);
     expect(sent).toEqual([]);
   } finally { end(); }
 });

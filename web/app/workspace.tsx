@@ -345,7 +345,8 @@ export default function Workspace({ chainId, rpc, logRpc, programmes, demoKey }:
     }, setReport);
   }
   function publishReport() {
-    void action(session => session.send(() => new Contract(programme.address, jointAbi, session.signer).openReport(gas)),
+    // It takes about 116,000 gas on testnet. With the usual limit, a wallet would ask for more test BNB than an agency keeps.
+    void action(session => session.send(() => new Contract(programme.address, jointAbi, session.signer).openReport({ gasLimit: 500_000 })),
       () => { setPublishing(false); setReport(current => current && { ...current, open: true }); }, 'Your report is public now.');
   }
 

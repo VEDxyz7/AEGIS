@@ -33,7 +33,7 @@ Interior single-card calls cost the same for paid and unpaid cards: **633,309 ga
 
 Testnet planning uses **650,000 per registration**, **125,000 per comparison**, and **3,500,000 per card for sending plus three payment rounds**. The old 380,000 registration estimate could exhaust a desk with 81 cards. Local mock estimates stay higher. At 0.1 gwei, full budgets including 30% and spare gas limits are **0.03876 test BNB small / 0.43602 large**.
 
-`start` tops up desks. Before any of its writes, `enrol` checks remaining desk/keeper deficits, transfer fees and deployer reserve, reports the exact shortage if insufficient, then tops up both roles. Completed work lowers the target; an interrupted mined top-up is not repeated. Avoid concurrent signing commands. A missed enrolment deadline requires a new run.
+Before a fresh `start` saves a deadline or sends any deployment, it checks the deployer's deployment reserve plus all desk/keeper deficits and transfer fees; agency fee wallets must also cover their budgets. A shortage prints the exact missing test BNB and sends nothing. `budget` prints the combined deployer pool needed. Once funded, `start` tops up desks. Before any of its writes, `enrol` rechecks remaining desk/keeper deficits, transfer fees and deployer reserve, then tops up both roles. Completed work lowers the target; an interrupted mined top-up is not repeated. Avoid concurrent signing commands. A missed enrolment deadline requires a new run.
 
 ## Live commands — Yash only
 
@@ -73,7 +73,7 @@ The read-only export writes [joint-small.json](../web/public/events/joint-small.
 
 ## Checks and limits
 
-**138 contract tests (6m) and 7 simulation tests passed**, including fee recovery, lagging-server behaviour and export privacy. [Details](../tasks/AGENT_2_SHOPS.md#handover) The earlier 200-person/230-card local rehearsal stayed below 20M HCU and 16,777,216 gas. Large testnet execution and the new live keeper top-up are **not tested**.
+See the [current handover](../tasks/AGENT_2_SHOPS.md#handover) for the final contract/simulation counts, including fresh-start funding rejection, fee recovery, lagging-server behaviour and export privacy. The earlier 200-person/230-card local rehearsal stayed below 20M HCU and 16,777,216 gas. Large testnet execution and the new live keeper top-up are **not tested**.
 
 - Desks must use the same ID kind. Wrong/different IDs get another limit; same-desk repeats are checked off-chain.
 - Desks must check people. A dishonest desk can invent a family or enrol someone else's number first. A family with no limit requests review through its desk; only the auditor learns the earlier card.

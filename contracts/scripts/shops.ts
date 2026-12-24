@@ -18,6 +18,8 @@ export const tokenInterface = new Interface([
   'event ConfidentialTransfer(address indexed from,address indexed to,bytes32 indexed amount)',
 ]);
 const cap = 16_777_216n;
+/** Whole payment including input-proof verification. Local plaintext storage has a different gas cost. */
+export const SHOP_GAS_BUDGET = 4_000_000n;
 export const shopsAt = async (address, runner) => new Contract(address, (await artifact('Shops')).abi, runner);
 export function validateShops(state, chain) {
   if (state.chainId !== Number(chain) || !state.address || !state.token || state.shops?.length !== 8)
@@ -62,7 +64,19 @@ export async function shopsHistory(provider, state, servers = [provider]) {
     if (x.event.name === 'Paid') n = x.event.args.payment;
     if (x.event.name === 'PaidOut') { lastPaidOut = x.receipt; watermark = n; }
   }
-  return { c, paid, receipts, lastPaidOut, watermark, count: BigInt(paid.length) };
+  return { c, paid, receipts, lastPaidOut, watermark, count: BigInt(paid.length), head };
+}
+
+/** A till reads one fixed group of twenty, never a single chosen customer's payment. */
+export async function readShopWindow(ctx, c, at, payment: bigint, shop: number, hooks: any = {}) {
+  const first = (payment - 1n) / 20n * 20n + 1n;
+  const handles = await Promise.all(Array.from({ length: 20 }, (_, i) => c.partOf(first + BigInt(i), shop)));
+  hooks.window?.(first, first + 19n, handles);
+  const items = handles.map(handle => ({ handle, contract: at })).filter(item => item.handle !== ZeroHash);
+  const values = await jointRead(ctx, ctx.derived(shopStart + shop - 1), items);
+  const selected = handles[Number(payment - first)];
+  if (selected === ZeroHash) throw new OperatorError('Payment part is not available yet');
+  return values[items.findIndex(item => item.handle === selected)];
 }
 
 /** Reserve a signed transaction before broadcast. A lost RPC answer is retried with the same hash, never a new nonce. */
@@ -73,7 +87,7 @@ async function durableWrite(ctx, state, file, stage, signer, transaction, landed
     await quiet(ctx.provider, [signer.address]);
     const nonce = transaction.nonce ?? await ctx.provider.getTransactionCount(signer.address, 'pending');
     const raw = await signer.signTransaction({ ...transaction, nonce, chainId: state.chainId, type: 0,
-      gasLimit: transaction.gasLimit ?? cap, gasPrice: BigInt(await ctx.provider.send('eth_gasPrice', [])) });
+      gasLimit: transaction.gasLimit ?? (ctx.local ? cap : SHOP_GAS_BUDGET), gasPrice: BigInt(await ctx.provider.send('eth_gasPrice', [])) });
     state.pending = { stage, raw, hash: keccak256(raw) };
     saveJoint(file, state);
   }
@@ -104,10 +118,10 @@ export async function sponsorCheck(provider, family, asset, ask = async request 
   return result.result;
 }) {
   const data = tokenInterface.encodeFunctionData('confidentialTransferAndCall', [ZeroAddress, ZeroHash, '0x', '0x']);
-  const result = await ask({ from: family, to: asset, value: '0x0', data, gas: toQuantity(2_800_000) });
+  const result = await ask({ from: family, to: asset, value: '0x0', data, gas: toQuantity(SHOP_GAS_BUDGET) });
   const approved = result?.sponsorable ?? result?.Sponsorable;
   if (typeof approved !== 'boolean') throw new OperatorError('Fee sponsor returned an unrecognised answer');
-  const need = 2_800_000n * BigInt(await provider.send('eth_gasPrice', []));
+  const need = SHOP_GAS_BUDGET * BigInt(await provider.send('eth_gasPrice', []));
   const balance = await provider.getBalance(family);
   return { approved, shortfall: balance >= need ? 0n : need - balance };
 }
@@ -193,8 +207,9 @@ export async function shopsCommand(args = process.argv.slice(2), hooks: any = {}
       if (!Number.isInteger(shop) || shop < 1 || shop > 8 || payment < 1n || payment > await c.payments()) throw new OperatorError('Unknown shop or payment');
       const wallet = ctx.derived(shopStart + shop - 1);
       if (wallet.address.toLowerCase() !== state.shops[shop - 1].address.toLowerCase()) throw new OperatorError('Shop wallet differs from the deployment');
-      const [raw] = await jointRead(ctx, wallet, [{ handle: await c.partOf(payment, shop), contract: state.address }]);
+      const raw = await readShopWindow(ctx, c, state.address, payment, shop, hooks);
       const decoded = readPayment(raw);
+      if (decoded.shop !== 0) throw new OperatorError('This part has the old tagged format; check the deployment');
       log(raw === 0n ? `This payment was not for shop ${shop}.` : `Payment ${payment}: UAH ${formatUnits(decoded.amount, 6)} for shop ${shop}.`);
       return;
     }

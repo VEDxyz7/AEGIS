@@ -7,7 +7,7 @@
 
 ## Private spending in short
 
-On a public chain, a payment shows the shop's address, and that can show where a family lives or that someone is ill. So eight shops share one contract. The family encrypts one number: the amount, with the shop number in its last four bits. The contract gives every shop its own hidden number for each payment. It is the amount for the right shop and zero for the other seven.
+On a public chain, a payment shows the shop's address, and that can show where a family lives or that someone is ill. So eight shops share one contract. The family encrypts one number: the amount, with the shop number in its last four bits. The contract gives every shop its own hidden number for each payment. It is the untagged amount minus 16 millionths for the right shop and zero for the other seven. The shop tag returns to the family as change; its own receipt retains the tag.
 
 | Question | Answer |
 | --- | --- |
@@ -21,13 +21,13 @@ On a public chain, a payment shows the shop's address, and that can show where a
 | --- | --- |
 | `contracts/contracts/Shops.sol` | Receives payments through the token's `confidentialTransferAndCall`, keeps a private receipt for the family, and pays all shops at once with `payOut()` |
 | `contracts/scripts/shopcode.ts` | The amount and shop in one number, and the eight made-up names |
-| `contracts/test/Shops.test.ts` | 11 tests. The bugs put into the contract on purpose were caught |
+| `contracts/test/Shops.test.ts` | 13 tests. The bugs put into the contract on purpose were caught |
 | `contracts/scripts/wallets.ts` | `shopStart` = 80: the shops are wallets 80 to 87 |
 
 | Cost with 8 shops | Testnet, simulated with the real token |
 | --- | --- |
 | Deploy | 2.0 million gas |
-| One payment | 2.3 million gas |
+| One complete payment, including proof checking | About 3.1 million gas; plan 4 million |
 | One pay-out to all shops | 3.2 million gas |
 
 The reviewer also changed `joint.ts`, `verify-joint.ts`, `keeper.ts` and `run-programme.ts`:
@@ -61,9 +61,9 @@ The reviewer also changed `joint.ts`, `verify-joint.ts`, `keeper.ts` and `run-pr
 
 ## Step 1. Try to break `Shops.sol`
 
-Check marks mean the attack attempts are complete, not that the attack succeeded. See the continuation handover for the open loss finding.
+Check marks mean attack attempts were completed, not that an attack succeeded. The revised-flow review and unchanged unsupported-transfer limit are recorded below.
 
-Spend at most 30 minutes. If you reach a goal, write the failing test first, then tell Yash.
+Review the changed lines for about 15 minutes. If you reach a goal, write the failing test first, then tell Yash.
 
 - [x] Learn which shop was paid, as another shop, another family, an observer, or by choosing when to call `payOut()`. Compare events, counters, handles, access rights and HCU.
 - [x] Take money that belongs to a shop, or leave money in the contract that nobody can claim.
@@ -85,7 +85,7 @@ Write `contracts/scripts/shops.ts` and add `"shops"` to `package.json`. Follow `
 | `open --shop 3 --payment 37` | That shop | "Payment 37: UAH 250 for shop 3." or "This payment was not for shop 3." |
 | `sponsor --family 33` | Nobody | Asks the fee sponsor whether it would pay for this family's payment, and prints what Yash has to add if not |
 
-For `sponsor`, send `pm_isSponsorable` to `https://bsc-megafuel-testnet.nodereal.io` with the family's address, the token, the method `0xde642119` with empty values, and a gas limit of 2.8 million. The reviewer's question on 23 December was refused for this method, and accepted for the cash method with the same gas.
+For `sponsor`, send `pm_isSponsorable` to `https://bsc-megafuel-testnet.nodereal.io` with the family's address, the token, the method `0xde642119` with empty values, and a gas limit of 4 million. All public Shops transaction limits/budgets use 4 million. The reviewer reports acceptance; Agent 2's current read-only probe still declines. See SPENDING.md; do not label a policy probe as a completed sponsored payment.
 
 ## Step 3. An independent check
 
@@ -93,9 +93,11 @@ Write `contracts/scripts/verify-shops.ts --payment 37 --family 33 --shop 3`. It 
 
 - [x] The payment was one transaction from that family's wallet to the token. It succeeded, and its gas price was zero.
 - [x] The family's receipt names this shop and is above zero.
-- [x] This shop opens the same number. Each of the other seven opens zero.
+- [x] This shop opens the actual net debit (nominal amount minus 16 millionths), without a shop tag. Each other shop opens zero.
 - [x] An agency, the auditor, a stranger and the other shops cannot open the receipt, this shop's number or its total.
-- [x] Nothing about the payment is public.
+- [x] No private value is publicly decryptable. Payer, time, payment number and receipt links remain public.
+- [x] Receipt time and all three token transfers match. The family balance fits every purchase and all subsequent inflows/outflows at the checked block.
+- [x] Shop reads use fixed groups of 20, not a selected customer alone.
 - [x] Each PASS line can fail. Prove it by changing one expected value at a time in a test.
 
 ## Step 4. Rehearse
@@ -148,80 +150,86 @@ No Solidity changes. `exportEvents(path, output?)` retains its signature and exi
 
 ## Handover
 
-24 December 2026. This turn completed **Step 5** and its joint-documentation changes. Private spending Steps 1–4 and `docs/SPENDING.md` were not part of this turn; they remain unchecked.
+24 December 2026. **Steps 1–4 and 6 updated for the revised Shops contract.** Step 5 remains complete; its live result and commands are in [JOINT_PROGRAMME](../docs/JOINT_PROGRAMME.md). The four protected files (`Shops.sol`, `shopcode.ts`, `Shops.test.ts`, and `PRIVACY.md`) retain their initial SHA-256 hashes. No dependency version, `.env`, public deployment record or Agent 1 file changed. No public transaction, commit or push.
 
-- `joint.ts`: live-derived gas rates; desk/keeper fee preflight with an exact deployer shortage; restart-safe keeper top-up; guarded `joint repeats` using only the approved thresholded public handle. Publication retries use an observed handle and wait for the write to be reflected.
-- `export-events.ts`: joint-small/joint records, public enrolment metadata and optional agency reports. Opened values come from Zama public decryption, never `expectedJoint()`. Reports opened outside the operator record are found with bounded public log scans. Private family values are never decrypted by the exporter.
-- `JointFunding.test.ts`: estimates, no-write shortage failure, and a mined keeper top-up interrupted before journalling then resumed without repetition.
-- `JointWebsite.test.ts`: null-before-opening, public-after-opening, idempotent repeats, write guard, read-only export and absence of IDs/tags/sizes/keys.
-- `web/public/events/joint-small.json`: refreshed by a read-only live export; 95 programme events and 60 ciphertext payment references. Repeats are null, agency 0's report is public, agencies 1/2 remain null. No large testnet file was fabricated.
-- `docs/JOINT_PROGRAMME.md`: small live evidence, rates, top-up behaviour, one-hour small-run command, large batch size nine, public export commands and limits.
+### Review
 
-Observed checks: targeted funding tests **3 passing (7s)**; website/history/lagging/recovery tests **11 passing (2m)**; simulation suite **7 passing (2.60s)**. Final `cd contracts && npm test`: **138 passing (6m)**. `cd simulation && npm test`: **7 passing (2.60s)**. The budget regression failed before the rate update, and the export regression failed before joint-record support was added.
+The changed-line review ran about 15 minutes (approximately 06:32–06:48 UTC). Five new regression tests cover different shop histories followed by cash collection; maximum valid uint64 prices; tag-only/invalid/short inputs; operator-versus-family change routing and denied reuse; and five/ten-shop boundaries. No new bug was found in the revised supported flow under the configured token's standard transfer behaviour.
 
-Read-only live receipt audit confirmed 103 calls to the two contracts and zero failures, registration gas 634,788–682,146, and interior payment gas 633,309 / 607,920 / 607,920. Yash reports all 17 private/live checks passed; Agent 2 did not rerun private live decryption. All public values in the exported file were read from the chain/Zama.
+Four faults in isolated temporary contract copies were caught by `ShopsChange.test.ts` (the equal-history/cash regression): omitted change, crediting tagged money, sending change to the token, and omitting receipt time. Each copy produced a failing test; the original protected source was never edited. Copies were removed.
 
-No Solidity contract, pinned package, `.env` or deployment record changed. No public transaction, commit or push. Agent 1's app files were left alone. Large-programme testnet execution, live keeper top-up and private spending were not tested. Progress is recorded here under the task's file-ownership rule.
+For an actual incoming amount S, a valid tag returns S mod 16 and credits S minus that tag. An invalid tag credits zero, returns no change and leaves the full amount available to the token's refund. Thus the standard token leaves custody equal to its prior liability plus the new untagged price; cash sees no shop-dependent residue. Ordinary outgoing transfers invoke no recipient callback in the installed token. A refusing/malicious/upgraded token is outside that guarantee; live behaviour must still be checked.
 
-Next: Yash may run `joint repeats --network testnet --confirm-testnet` to publish the thresholded count, then rerun the read-only export. Agent 2 has not run that transaction. The independent private-spending job remains next in this task file.
+The old manual plain-transfer probe was rerun and still failed conservation (0 passing / 1 failing). It was retired during the requested `contracts/review/` cleanup, not fixed or counted as a passing test. Ordinary `confidentialTransfer` to Shops remains an unsupported route that strands uncredited tokens. The removed probe never belonged to the default suite; no regression assertion was deleted to make that suite pass.
 
+### Commands and verifier
 
-## Spending completion handover — 24 December 2026
+- `shops.ts`: same five commands; 4M public gas limit and sponsor quote, explicit local cap; `open` reads a fixed 20-payment group and rejects a legacy tagged shop part. Only `open` prints private purchase details. Durable signed transaction/address recovery remains intact.
+- `verify-shops.ts` plus `shops-ledger.ts`: seven PASS/FAIL verdicts. Distinguish payment, change and empty refund around the public Paid event; tagged receipt equals actual gross payment, selected shop part equals net debit, all other parts are zero. Check receipt time and the entire family receipt chain. Agencies, auditor, stranger, cash agent, other family and shops are denied prohibited receipt/flow/balance/part/total handles; no handle is publicly decryptable.
+- Balance reconciliation opens a pre-deployment balance and a closing balance at one fixed block, then sums actual token transfer events from deployment through that block. Self-transfers count on both sides. Later aid, minting and cash collection are included; neither a synthetic expected programme nor a journal supplies the private answer. Missing history/decryption errors fail closed. Values stay only in the family's session memory. Historical reads depend on an RPC retaining that history.
+- `joint.ts`: before a fresh start saves a closing deadline or deploys anything, require deployer reserve plus all desk/keeper deficits and transfer fees. Agencies must separately have their own fee budgets. `joint budget` prints the combined deployer pool and individual shortages. Existing runs retain progress-aware enrolment/top-up recovery. This changes no aid gas rates: 4M is the Shops budget; joint registration/comparison/card rates remain based on its live run.
 
-This continuation completes Steps 1–4 and the spending part of Step 6. The earlier Step 5 handover above records the preceding work. No Solidity source, pinned version, reference file, deployment record or Agent 1 file changed in this continuation. No public transaction, commit or push. Task progress is recorded here under the file-ownership rule.
+### Local rehearsals and results
 
-### Files changed in this continuation
+The paying family's balance and all eight shop balances match untagged actual net transfers. Each purchase emits exactly three token transfer events; family receipt time matches the block. Normal and lagging-server flows run through aid, two purchases, both open answers, payout and verification. Later income, a self-transfer and full cash collection also reconcile. Altering the expected balance produces only the balance FAIL line. All seven verdicts have negative expected-value tests. Captured output/journals expose no private values or keys except authorised `open` output. All new spending writes resume after a mined-before-journal interruption with no duplicate transfer. Existing aid recovery includes an OS process kill; a new Shops-process OS kill is not tested.
 
-1. `contracts/scripts/shops.ts` — `start`, `check`, `pay-out`, `open`, `sponsor`; signed transaction journal before broadcast, reserved deployment address, same-hash recovery, confirmed-state waits, bounded public history and duplicate-payout avoidance. Public readers construct no signer. Only `open` prints a private amount/selection. The ready record includes Agent 1's `contract` field; it is not published before confirmation.
-2. `contracts/scripts/verify-shops.ts` — independent, read-only six-verdict check. It reads the transaction, actual token transfer/refund, family receipt, eight private shop parts and ACL. All agency keys configured for the programme, the auditor, stranger, other family and shops are checked against prohibited handles. Real refusal probes supplement exhaustive ACL checks; network/decryption failures do not prove refusal. It also checks public-decryption flags and the on-chain token/shop list. Address comparisons ignore checksum formatting.
-3. `contracts/package.json` — one `shops` command; no dependency or lockfile change.
-4. `contracts/test/ShopsCommands.test.ts` — six tests covering all commands, all six verdicts failing with altered expectations, wrong family/shop, tampered deployment record, case-insensitive address identity, public-write guards, sponsor denial/outage separation, actual local balances, privacy of output/files, restart recovery and a lagging server.
-5. `contracts/test/ShopsReview.test.ts` — two additional adversarial regressions: replayed encrypted inputs cannot fabricate funded credit; tiny-payment history and a contract shop do not stop fixed-size payout.
-6. `contracts/review/ShopsDirectTransfer.probe.ts` — deliberately failing loss proof, outside the default suite. Include it in the review zip.
-7. `docs/SPENDING.md` — flow, access, measured local costs, limits and the exact live checklist for Yash. No fictional deployment address.
-8. `tasks/AGENT_2_SHOPS.md` — completion checks and this handover.
+Final `cd contracts && npm test`, run once after the code changes: **155 passing (6m), exit 0**. This includes all 26 spending tests, the five funding tests, local/lagging/recovery rehearsals and the 200-person/230-card joint programme. Focused spending/review rerun: **13 passing (51s)**; focused funding: **5 passing (6s)**. `cd simulation && npm test`: **7 passing, 0 failing**, duration **2400.592416 ms**. Node **v24.12.0**, npm **11.6.2**. One earlier broader targeted run received SIGTERM (exit 143; cause unverified), after its completed checks passed; it was not counted as successful. Split reruns and the final full suite then passed.
 
-### Attack results
+### Every file changed in this update
 
-| Goal / attempt | Observed result |
-| --- | --- |
-| Other shops/families, agencies, auditor or stranger open private values | Denied in local tests; all prohibited role/handle ACL pairs checked by the independent verifier |
-| Infer selection from events, handles, counters or HCU | Existing test compares all eight destinations, insufficient funds and invalid tags: same event/call shape and HCU after public initialization. Handles alone confer no access. No selection leak found in these checks; live gas privacy is not tested |
-| Fake callback, use a different token, add public shop data or reuse another sender's input proof | Rejected; original assertions retained |
-| Reuse one's own input after funds run out | Still requires a real debit; subsequent receipts/parts are zero, no fabricated shop credit |
-| Invalid shop / insufficient balance / family receipt versus shop credit | Refund/zero paths and exact net token amount agree with receipt and shop parts |
-| Strand funds | **OPEN: ordinary `confidentialTransfer` bypasses the callback and strands funds without a receipt or recovery route.** The separate failing probe proves conservation fails for this unsupported route. A receiver cannot reject an ordinary token transfer; adding recovery authority is a design decision, not silently implemented |
-| Many tiny payments, adversarial payout timing, unusual contract recipient | 32 tiny payments do not increase payout HCU or event count after recipient slots are initialized. Repeated payout does not pay twice. A contract in the shop list does not trigger a recipient callback or prevent the other shops being paid. Trusted-token refusal remains an availability limit |
+- `contracts/scripts/shops.ts`
+- `contracts/scripts/verify-shops.ts`
+- `contracts/scripts/shops-ledger.ts` (new)
+- `contracts/scripts/joint.ts`
+- `contracts/test/ShopsCommands.test.ts`
+- `contracts/test/ShopsReview.test.ts`
+- `contracts/test/ShopsChange.test.ts` (new)
+- `contracts/test/JointFunding.test.ts`
+- `contracts/review/ShopsDirectTransfer.probe.ts` (removed; directory removed)
+- `docs/SPENDING.md`
+- `docs/JOINT_PROGRAMME.md`
+- `tasks/AGENT_2_SHOPS.md`
 
-The first payout initializes public recipient balance slots, adding 256 HCU in the observed fixture. The history-length test initializes those slots on both sides and retains the exact HCU/event-count equality assertion. It does not claim local gas equality. The new address-casing regression first failed, then passed after fixing the independent checker; no contract change was needed.
+### Not tested and questions
 
-### Rehearsals and actual commands
+No live Shops deployment, purchase, payout, relayer permission check or gas-privacy test was run. Agent 1's browser UI was not tested. Local zero-gas-price purchases are a zero-base-fee stand-in, not a live sponsor result. Endpoint compromise/collusion and token upgrades remain limits.
 
-Local mock: real programme payments to a family, two real encrypted purchases, selected/unselected shop openings, one all-shop payout and independent verification after payout. The paying family's balance and all eight shop balances match exact encoded transfers, and remaining shop totals are zero. Repeating `start` and `pay-out` creates no transaction. Each new spending write is interrupted immediately after mining and before its receipt is journalled, then resumes with the same address/hash and no second payment. Existing full-suite recovery tests cover every aid write and killing/resuming the aid process. The new spending interruption test injects the interruption; an OS-level kill of the new spending process is not tested.
+**Sponsor discrepancy:** the reviewer reports 4M accepted, but the official-token/family-33 empty-argument probe returned `sponsorable:false` at 4M. Checksum token, explicit zero gas price, selector-only data and family 1 also declined. API shape was checked against MegaFuel's documented fields. The current fallback estimate is 0.0004 test BNB at 0.1 gwei. An async question requests the reviewer's accepted public request fields, excluding all keys/private headers. No alternative endpoint, transaction or policy bypass was attempted.
 
-The lagging-server run completes the same flow with no reverted transaction. Captured command messages and owner-only saved journals contain no decrypted amount/selection or signing key; only the authorised `open` output has purchase details. The ready deployment record matches the website sync schema. Temporary local records are removed after the tests. Costs are recorded once in `docs/SPENDING.md`.
+### Exact live commands — Yash only
 
-On Node **v24.12.0**, npm **11.6.2**, from the named package directories:
+The numbered [spending checklist](../docs/SPENDING.md#live-checklist--yash-executes-writes) has expected results and recovery. From the project root:
 
-```text
-contracts: npm test
-146 passing (9m)
-
-contracts: npx --no-install hardhat test mocha test/Shops.test.ts test/ShopsReview.test.ts test/ShopsCommands.test.ts
-19 passing (43s) — rerun after the final independent-checker and check-output changes
-
-simulation: npm test
-7 passing, 0 failing; duration_ms 2451.233125
-
-contracts: npx --no-install hardhat test mocha review/ShopsDirectTransfer.probe.ts
-0 passing, 1 failing — OPEN loss finding, intentionally outside the default suite
-
-contracts: node scripts/shops.ts sponsor --network testnet --family 33
-Fee sponsorship: declined. Add at least 0.00028 test BNB for the planned gas limit; check the estimate before paying.
+```sh
+cd contracts
+npm run build
+npm run shops -- sponsor --network testnet --family 33
+# Resolve a decline before claiming fee-free spending. Only Yash sends the following transactions.
+npm run shops -- start --network testnet --confirm-testnet
+npm run shops -- check --network testnet
 ```
 
-The sponsor probe is read-only, uses the official token, empty arguments for selector `0xde642119` and gas 2,800,000. A positive-fee transfer must FAIL the verifier's fee-free verdict; that check was not weakened. Local zero-fee receipts emulate a sponsor by setting the next block's base fee to zero. They do not demonstrate live sponsorship.
+Family 33 now pays through its page. The following uses example payment 37/shop 3: replace both with the real values. No command contains a purchase amount.
 
-**Not tested:** deployment/purchases/payout on BSC testnet, real sponsor payment, live Shops relayer reads/denials, live gas privacy, and Agent 1's browser UI. The reviewer supplied real-token simulation estimates; they are not Agent 2 live results. Ordinary-transfer recovery remains unresolved. Collusion/compromised keys or permits, public payer/timing metadata and a refusing/upgraded token remain limitations.
+```sh
+node --env-file-if-exists=.env scripts/verify-shops.ts --network testnet --payment 37 --family 33 --shop 3
+npm run shops -- open --network testnet --payment 37 --shop 3
+npm run shops -- pay-out --network testnet --confirm-testnet
+npm run shops -- check --network testnet
+node --env-file-if-exists=.env scripts/verify-shops.ts --network testnet --payment 37 --family 33 --shop 3
+```
 
-**Exact next step:** Yash follows the numbered checklist in `docs/SPENDING.md`, starting with `cd contracts`, `npm run build`, then `npm run shops -- sponsor --network testnet --family 33`. Only Yash executes its `start` and `pay-out` commands with `--confirm-testnet`. Decide whether to accept the unsupported-transfer loss limit or commission a separate recovery design before treating this as more than a prototype.
+For the new large joint run, check and fund the printed pool/agency budgets first. A shortage must send nothing and create no closing deadline:
+
+```sh
+npm run joint -- budget --programme joint --network testnet
+npm run joint -- start --programme joint --network testnet --confirm-testnet
+npm run joint -- enrol --programme joint --network testnet --confirm-testnet
+npm run joint -- pay --programme joint --batch 9 --network testnet --confirm-testnet
+npm run joint -- close --programme joint --network testnet --confirm-testnet
+node --env-file-if-exists=.env scripts/verify-joint.ts --programme joint --network testnet
+```
+
+Optional agency/auditor publication and the read-only public export remain in JOINT_PROGRAMME.md. All `--confirm-testnet` commands above are for Yash; Agent 2 has not run them.
+
+**Next step:** Yash compares the accepted sponsor request or resolves the decline before live spending, and may follow the funding-checked large-joint checklist. The independent verifier must return seven PASS lines; a policy approval alone does not prove a sponsored payment. Progress and decisions are recorded in this task handover under the concurrent file-ownership rule.

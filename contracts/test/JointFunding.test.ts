@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, rm, access } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { jointCommand, jointGasBudget, jointRuntime, loadJoint } from '../scripts/joint.ts';
 import { joint, jointSmall } from '../scripts/programmes.ts';
 import { withNode } from './helpers/node.ts';
+import { fundingFor } from '../scripts/wallets.ts';
 
 describe('Joint funding preflight', function () {
   this.timeout(300_000);
@@ -19,6 +20,42 @@ describe('Joint funding preflight', function () {
       plan.gasByRole.KEEPER,
       BigInt(plan.comparisons) * 125_000n + BigInt(joint.rows.length) * 3_500_000n + 8_000_000n
     );
+  });
+  it('checks the whole run before deployments or the closing clock start, including the keeper', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'aegis-joint-before-start-'));
+    try {
+      await withNode(async () => {
+        const file = join(dir, 'joint.json'), ctx = await jointRuntime('local', false);
+        try {
+          const plan = jointGasBudget(jointSmall, true), price = BigInt(await ctx.provider.send('eth_gasPrice', []));
+          for (const role of [ctx.keeper, ...ctx.desks]) await ctx.provider.send('hardhat_setBalance', [role.address, '0x0']);
+          // Enough for deployments and all desks, but not the keeper's full programme.
+          const available = fundingFor(plan.gasByRole.DEPLOYER, price) +
+            [1, 2, 3].reduce((n, d) => n + fundingFor(plan.gasByRole[`DESK_${d}`], price), 0n) + 84_000n * price;
+          await ctx.provider.send('hardhat_setBalance', [ctx.deployer.address, `0x${available.toString(16)}`]);
+          const before = await ctx.provider.send('eth_blockNumber', []), nonce = await ctx.provider.getTransactionCount(ctx.deployer.address);
+          await assert.rejects(jointCommand(['start', '--record', file], { log: () => {} }), /Deployer is short by [\d.]+ test BNB/);
+          assert.equal(await ctx.provider.send('eth_blockNumber', []), before);
+          assert.equal(await ctx.provider.getTransactionCount(ctx.deployer.address), nonce);
+          await assert.rejects(access(file));
+        } finally { await ctx.close?.(); ctx.provider.destroy(); }
+      });
+    } finally { await rm(dir, { recursive: true, force: true }); }
+  });
+  it('also rejects an agency fee shortage before starting a fresh run', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'aegis-joint-agency-start-'));
+    try {
+      await withNode(async () => {
+        const ctx = await jointRuntime('local', false), file = join(dir, 'joint.json');
+        try {
+          await ctx.provider.send('hardhat_setBalance', [ctx.agencies[1].address, '0x0']);
+          const before = await ctx.provider.send('eth_blockNumber', []);
+          await assert.rejects(jointCommand(['start', '--record', file], { log: () => {} }), /AGENCY_2 is short by [\d.]+ test BNB/);
+          assert.equal(await ctx.provider.send('eth_blockNumber', []), before);
+          await assert.rejects(access(file));
+        } finally { await ctx.close?.(); ctx.provider.destroy(); }
+      });
+    } finally { await rm(dir, { recursive: true, force: true }); }
   });
   it('stops an underfunded deployer before any enrolment or top-up transaction', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'aegis-joint-short-'));
