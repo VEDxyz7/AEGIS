@@ -8,7 +8,7 @@ import type { Statement } from './record';
 
 type Choice = { amount: bigint; shop: number };
 export type Pay = { step: 'form' | 'waiting' | 'demo' } | ({ step: 'ask' | 'preparing' | 'sending' } & Choice)
-  | { step: 'done'; number: bigint; unopened?: boolean } | { step: 'error'; text: string };
+  | { step: 'done'; number: bigint; unopened?: boolean } | { step: 'error'; text: string; words?: string };
 const words: Record<number, string> = { 5: 'five', 6: 'six', 7: 'seven', 8: 'eight', 9: 'nine', 10: 'ten' };
 
 type Props = {
@@ -39,8 +39,8 @@ export function PayShop({ shops, record, pay, demo, free, checking, connected, o
 
   return <>
     {(pay.step === 'form' || pay.step === 'error') && <>
-      {pay.step === 'error' && <p className="error" role="alert">{pay.text}</p>}
-      <p>{spendable === undefined ? 'Checking your wallet.' : `You can spend ${money(spendable)}. You pay no fee.`}</p>
+      {pay.step === 'error' && <><p className="error" role="alert">{pay.text}</p>{pay.words && <p className="hash">The network’s answer: {pay.words}</p>}</>}
+      <p>{spendable === undefined ? 'Checking your wallet.' : `You can spend ${money(spendable)}. The small network fee comes from the fee money on this card.`}</p>
       <form className="form" onSubmit={submit}>
         <label>Shop<select ref={shopInput} defaultValue="" autoComplete="off"><option value="">Choose a shop</option>
           {shops.shops.map((_, i) => <option key={i} value={i + 1}>{name(i + 1)}</option>)}</select></label>

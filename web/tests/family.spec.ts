@@ -252,6 +252,7 @@ test('a refused sponsor request sends nothing', async ({ page }) => {
   await page.getByRole('button', { name: 'Get my cash' }).click({ timeout: 60_000 });
   await page.getByRole('button', { name: 'Yes, give it to Corner Shop (demo)' }).click();
   await expect(page.getByText('The fee sponsor did not accept this request. Nothing was sent.')).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText('The sponsor’s answer: not on its list')).toBeVisible();
   expect(sent()).toEqual([]);
 });
 
@@ -325,6 +326,10 @@ test('questions asked together travel once, and only lasting answers are kept', 
   await expect(call(6, 'eth_call', facts.encodeFunctionData('persistAllowed', [`0x${'4'.repeat(64)}`, `0x${'2'.repeat(40)}`]))).rejects.toThrow(/left out/);
   silent = false;
   expect((await call(6, 'eth_call', facts.encodeFunctionData('persistAllowed', [`0x${'4'.repeat(64)}`, `0x${'2'.repeat(40)}`]))).result).toBe('0x1');
+  // A signed transfer travels alone, even when other questions leave at the same moment.
+  sent.length = 0;
+  expect((await Promise.all([call(10, 'eth_blockNumber'), call(11, 'eth_sendRawTransaction'), call(12, 'eth_blockNumber')]))[1].result).toBe('direct');
+  expect(sent).toHaveLength(2);
   // Other services are left alone, and a failure reaches every caller and is not kept.
   expect((await call(3, 'pm_isSponsorable', undefined, 'https://sponsor.example/')).result).toBe('direct');
   broken = true;
@@ -350,7 +355,7 @@ test('only listed reads get a second copy, and a transfer never does', async () 
     return { copies, result };
   };
   const post = (...methods: string[]) => ({ method: 'POST', body: JSON.stringify(methods.length === 1 ? { method: methods[0], params: ['0xsigned'] } : methods.map(method => ({ method, params: ['0xsigned'] }))) });
-  const reads = ['eth_call', 'eth_blockNumber', 'eth_chainId', 'eth_estimateGas', 'eth_getBlockByNumber', 'eth_getLogs', 'eth_getTransactionCount', 'eth_getTransactionReceipt', 'pm_isSponsorable'];
+  const reads = ['eth_call', 'eth_blockNumber', 'eth_chainId', 'eth_estimateGas', 'eth_gasPrice', 'eth_getBalance', 'eth_getBlockByNumber', 'eth_getLogs', 'eth_getTransactionCount', 'eth_getTransactionReceipt', 'pm_isSponsorable'];
 
   const repeated: [string, RequestInit][] = [...reads.map((method): [string, RequestInit] => [chain, post(method)]), [chain, post(...reads)],
     [`${zama}/v2/keyurl`, {}], [`${zama}/v2/user-decrypt`, { method: 'POST', body: '{"handles":[]}' }]];

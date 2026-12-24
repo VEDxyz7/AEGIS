@@ -11,7 +11,7 @@ const shops = new Interface(shopsAbi);
 /** `to` is the cash agent, or the one contract that all shops share. */
 export type Order = { chain: JsonRpcProvider; asset: string; to: string; family: string };
 type Prepared = { to: string; data: string; gasLimit: bigint };
-/** A fifth more than the estimate. One payment to eight shops takes about 3.1 million gas, and the fee sponsor accepts limits far above that. */
+/** A fifth more than the estimate. One payment to eight shops takes about 3.1 million gas. */
 async function withGas({ chain, asset, family }: Order, data: string): Promise<Prepared> {
   return { to: asset, data, gasLimit: await chain.estimateGas({ from: family, to: asset, data }) * 12n / 10n };
 }
@@ -29,20 +29,36 @@ export async function prepareCash(order: Order): Promise<Prepared> {
 export const preparePayment = (order: Order, { handle, proof }: { handle: string; proof: string }) =>
   withGas(order, token.encodeFunctionData('confidentialTransferAndCall', [order.to, handle, proof, '0x']));
 
-/** Signs with a zero fee and sends through the fee sponsor. The same press can never pay twice, because the nonce is fixed. Look for the result with `receiptOf`. */
-export async function sendOnce(chain: JsonRpcProvider, preparing: Promise<Prepared>, wallet: Wallet, sponsor: JsonRpcProvider, chainId: number, onSent: (hash: string) => void) {
+/** Less than any payment to the shops takes, so this alone stops only an empty card. */
+export const SMALLEST_PAYMENT_GAS = 2_000_000n;
+/** The price of gas, if the wallet holds enough for this much of it. A payment to a shop is too large for the fee sponsor, so the card pays its own fee. */
+export async function feeOnCard(chain: JsonRpcProvider, family: string, gas: bigint) {
+  const [price, held] = await Promise.all([chain.send('eth_gasPrice', []), chain.getBalance(family)]);
+  if (held < gas * BigInt(price)) throw new Error('no-fee-money');
+  return BigInt(price);
+}
+/** Keeps the server's own words, so that a refusal can be understood. */
+const refusal = (code: 'not-sponsored' | 'not-accepted', words: string) => Object.assign(new Error(code), { words: words.slice(0, 200) });
+/**
+ * Signs once and sends once. With a sponsor the fee is zero. Without one the wallet pays its own fee, and the transfer goes straight to the chain's server.
+ * The same press can never pay twice, because the nonce is fixed. Look for the result with `receiptOf`.
+ */
+export async function sendOnce(chain: JsonRpcProvider, preparing: Promise<Prepared>, wallet: Wallet, sponsor: JsonRpcProvider | undefined, chainId: number, onSent: (hash: string) => void) {
   const [{ to, data, gasLimit }, nonce] = await Promise.all([preparing, chain.getTransactionCount(wallet.address, 'latest')]);
-  const check = await sponsor.send('pm_isSponsorable', [{ from: wallet.address, to, value: '0x0', data, gas: toQuantity(gasLimit) }]);
-  if (!(check?.sponsorable ?? check?.Sponsorable)) throw new Error('not-sponsored');
-  const signed = await wallet.signTransaction({ type: 0, chainId, nonce, to, data, value: 0n, gasPrice: 0n, gasLimit });
+  let gasPrice = 0n;
+  if (sponsor) {
+    const check = await sponsor.send('pm_isSponsorable', [{ from: wallet.address, to, value: '0x0', data, gas: toQuantity(gasLimit) }]);
+    if (!(check?.sponsorable ?? check?.Sponsorable)) throw refusal('not-sponsored', 'not on its list');
+  } else gasPrice = await feeOnCard(chain, wallet.address, gasLimit);
+  const signed = await wallet.signTransaction({ type: 0, chainId, nonce, to, data, value: 0n, gasPrice, gasLimit });
   onSent(keccak256(signed));
   // The answer may never come, so after 20 seconds look for the result instead. The transfer itself is sent only once.
-  try { await Promise.race([sponsor.send('eth_sendRawTransaction', [signed]), pause(20_000)]); }
+  try { await Promise.race([(sponsor ?? chain).send('eth_sendRawTransaction', [signed]), pause(20_000)]); }
   catch (error) {
-    // An answer from the sponsor is a refusal. A lost reply is not: the transfer may have arrived, so wait for this same hash.
+    // An answer is a refusal. A lost reply is not: the transfer may have arrived, so wait for this same hash.
     const { error: direct, info } = error as { error?: { message?: string }; info?: { error?: { message?: string } } };
     const answer = direct ?? info?.error;
-    if (answer && !/already known/i.test(String(answer.message))) throw new Error('not-sponsored');
+    if (answer && !/already known/i.test(String(answer.message))) throw refusal(sponsor ? 'not-sponsored' : 'not-accepted', String(answer.message));
   }
 }
 

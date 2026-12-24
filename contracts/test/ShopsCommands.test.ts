@@ -17,10 +17,10 @@ import { reflected } from '../scripts/transactions.ts';
 describe('Spending commands and independent verification', function () {
   this.timeout(300_000);
   it('can fail each independent verdict when one expected value is altered', () => {
-    const actual = { success: true, from: 'family', to: 'token', gasPrice: 0n, oneCall: true,
+    const actual = { success: true, from: 'family', to: 'token', oneCall: true,
       positive: true, chosen: 3, receipt: 9987n, sent: 9987n, change: 3n, refund: 0n, net: 9984n,
       parts: [0n, 0n, 9984n, 0n, 0n, 0n, 0n, 0n], denied: true, publicHandles: false, closing: 1016n, ledgerChecked: true };
-    const expected = { family: 'family', token: 'token', gasPrice: 0n, shop: 3, receipt: 9987n, denied: true, publicHandles: false, balance: 1016n };
+    const expected = { family: 'family', token: 'token', shop: 3, receipt: 9987n, denied: true, publicHandles: false, balance: 1016n };
     assert.deepEqual(assessShops(actual, expected), labels.map(() => true));
     assert.deepEqual(assessShops({ ...actual, from: 'FaMiLy', to: 'ToKeN' }, expected), labels.map(() => true), 'Address casing is not an identity change');
     const changes = [{ family: 'wrong' }, { shop: 4 }, { receipt: 9988n }, { shop: 2 }, { denied: false }, { publicHandles: true }, { balance: 1017n }];

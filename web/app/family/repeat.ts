@@ -2,7 +2,7 @@ import type { Send } from './gate';
 import { note, textOf } from './note';
 
 /** Questions that change nothing, so a second copy does no harm. Never add eth_sendRawTransaction. Anything not listed is sent exactly once. */
-const reads = new Set(['eth_call', 'eth_blockNumber', 'eth_chainId', 'eth_estimateGas', 'eth_getBlockByNumber', 'eth_getLogs',
+const reads = new Set(['eth_call', 'eth_blockNumber', 'eth_chainId', 'eth_estimateGas', 'eth_gasPrice', 'eth_getBalance', 'eth_getBlockByNumber', 'eth_getLogs',
   'eth_getTransactionCount', 'eth_getTransactionReceipt', 'pm_isSponsorable']);
 type Call = { method?: unknown; params?: unknown[] };
 type Limits = { again: number; giveUp: number };

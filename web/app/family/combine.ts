@@ -41,7 +41,8 @@ export function combine(send: Send, rpc: string): Send {
 
   return async (input, init) => {
     const call = readCall(rpc, input, init);
-    if (!call) return send(input, init);
+    // A signed transfer travels alone, so a problem with another question can never touch it.
+    if (!call || call.method === 'eth_sendRawTransaction') return send(input, init);
     const [{ to = '', data = '' } = {}] = call.params;
     const key = call.method === 'eth_call' && lasting.has(data.slice(0, 10)) ? `${to}${data}`.toLowerCase() : undefined;
     let answer = key === undefined ? undefined : known.get(key);

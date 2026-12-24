@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { Contract, Interface, JsonRpcProvider, Wallet, ZeroHash, parseUnits, type TypedDataField } from 'ethers';
+import { Contract, Interface, JsonRpcProvider, Wallet, ZeroHash, parseUnits, toQuantity, type TypedDataField } from 'ethers';
 import { preparePayment } from '../app/family/cash';
 import { caughtUp } from '../app/family/payments';
 import { hiddenPayment } from '../app/shopcode';
@@ -16,8 +16,10 @@ test.use({ actionTimeout: 15_000 });
 const FAMILY = 17; // It holds UAH 12,300.
 const section = (page: Page) => page.locator('section', { has: page.getByRole('heading', { name: 'Pay a shop' }) });
 const button = (page: Page, name: string) => section(page).getByRole('button', { name, exact: true });
+/** Shop payments go straight to the chain's own server. Cash collections still go to the fee sponsor. */
+const toChain = () => ({ host: new URL(fixtures().rpc).host, method: 'eth_sendRawTransaction' });
 const cash = (page: Page) => page.getByRole('button', { name: 'Get my cash' });
-const canSpend = (page: Page, amount: string) => expect(section(page).getByText(`You can spend UAH ${amount}. You pay no fee.`)).toBeVisible({ timeout: 60_000 });
+const canSpend = (page: Page, amount: string) => expect(section(page).getByText(`You can spend UAH ${amount}. The small network fee comes from the fee money on this card.`)).toBeVisible({ timeout: 60_000 });
 async function fill(page: Page, shop: string, amount: string) {
   if (shop) await page.getByRole('combobox', { name: 'Shop' }).selectOption({ label: `${shop} (demo)` });
   await page.getByLabel('Amount in UAH').fill(amount);
@@ -104,7 +106,8 @@ test('a payment always gets a fifth more gas than its estimate', async () => {
 
 test('a family pays one shop, and only that shop sees it', async ({ page, context }) => {
   await onChain(async chain => {
-    await chain.send('hardhat_setBalance', [wallet(FAMILY).address, '0x0']);
+    // The card holds only a little fee money.
+    await chain.send('hardhat_setBalance', [wallet(FAMILY).address, toQuantity(parseUnits('0.02', 18))]);
     const { calls, direct, sent } = await watch(page);
     await openCard(page, FAMILY);
     await canSpend(page, '12,300');
@@ -118,11 +121,13 @@ test('a family pays one shop, and only that shop sees it', async ({ page, contex
     await expect(rows(page)).toHaveText(['1City Pharmacy (demo)UAH 250']);
     // The wallet keeps a few millionths, which the page never shows.
     await expect(page.locator('.family-story dd').last()).toHaveText('UAH 12,050');
-    expect(sent()).toEqual([{ host: 'sponsor.test', method: 'eth_sendRawTransaction' }]);
-    expect(calls.filter(call => call.method === 'pm_isSponsorable')).toHaveLength(1);
+    expect(sent()).toEqual([toChain()]);
+    expect(calls.filter(call => call.host === 'sponsor.test')).toEqual([]);
     expect(direct).toEqual([]);
     const block = await chain.getBlock('latest', true), [transaction] = block!.prefetchedTransactions;
-    expect([transaction.from, transaction.to, transaction.gasPrice]).toEqual([wallet(FAMILY).address, fixtures().shops.token, 0n]);
+    expect([transaction.from, transaction.to]).toEqual([wallet(FAMILY).address, fixtures().shops.token]);
+    expect(transaction.gasPrice).toBeGreaterThan(0n);
+    expect(await chain.getBalance(wallet(FAMILY).address)).toBeLessThan(parseUnits('0.02', 18));
     // The public last argument is empty: its length is the last word that is not padding.
     expect(transaction.data.startsWith('0xde642119')).toBe(true);
     expect(BigInt(`0x${transaction.data.slice(-64)}`)).toBe(0n);
@@ -271,7 +276,7 @@ for (const fate of ['reply lost', 'reply silent', 'tunnel lost'] as const) {
         await page.waitForTimeout(3_000);
       } else await receipt(page, 'UAH 250 to City Pharmacy (demo)');
       expect(tunnel.attempts).toBe(1);
-      expect(sent()).toEqual([{ host: 'sponsor.test', method: 'eth_sendRawTransaction' }]);
+      expect(sent()).toEqual([toChain()]);
       expect(await shops(chain).payments()).toBe(1n);
       expect(direct).toEqual([]);
       if (fate !== 'tunnel lost') return;
@@ -322,17 +327,44 @@ test('while the result is unknown, only "Check again" is offered, for payments a
   });
 });
 
-test('a sponsor that refuses a payment leaves the money where it is', async ({ page }) => {
+test('a card without enough fee money pays nobody, and an empty one stops before the long wait', async ({ page }) => {
   await onChain(async chain => {
-    const { sent } = await watch(page, ({ method }) => method === 'pm_isSponsorable' ? { result: { sponsorable: false } } : undefined);
+    const { calls, sent } = await watch(page);
     await openCard(page, FAMILY);
     await canSpend(page, '12,300');
-    await pay(page, 'City Pharmacy', '250');
-    await expect(section(page).getByText('The fee sponsor did not accept this request. Nothing was sent.')).toBeVisible({ timeout: 30_000 });
+    const price = BigInt(await chain.send('eth_gasPrice', [])), message = section(page).getByText('There is not enough fee money on this card. Nothing was sent. Ask the agency that gave you the card.');
+    // First nothing at all, then enough for the first check but not for the whole payment.
+    for (const [gas, prepared] of [[0n, 0], [2_500_000n, 1]] as const) {
+      await chain.send('hardhat_setBalance', [wallet(FAMILY).address, toQuantity(gas * price)]);
+      await pay(page, 'City Pharmacy', '250');
+      await expect(message).toBeVisible({ timeout: 60_000 });
+      expect(calls.filter(call => call.method === 'eth_estimateGas')).toHaveLength(prepared);
+      await page.waitForTimeout(300); // The page keeps a balance for a quarter of a second.
+    }
     expect(sent()).toEqual([]);
     expect(await shops(chain).payments()).toBe(0n);
     await expect(button(page, 'Pay')).toBeEnabled();
     await expect(cash(page)).toBeEnabled();
+  });
+});
+
+test('a network that refuses a payment is quoted, and the family can try again', async ({ page }) => {
+  await onChain(async chain => {
+    let refuse = true;
+    const { sent } = await watch(page, ({ method }) => refuse && method === 'eth_sendRawTransaction' ? { error: { code: -32000, message: 'transaction underpriced' } } : undefined);
+    await openCard(page, FAMILY);
+    await canSpend(page, '12,300');
+    await pay(page, 'City Pharmacy', '250');
+    await expect(section(page).getByText('The network’s answer: transaction underpriced')).toBeVisible({ timeout: 30_000 });
+    await expect(section(page).getByText('The network did not accept this payment. Nothing was sent.')).toBeVisible();
+    expect(sent()).toHaveLength(1);
+    expect(await shops(chain).payments()).toBe(0n);
+    refuse = false;
+    await pay(page, 'City Pharmacy', '250');
+    await expect(section(page).getByText('Paid. Tell the shop this number: 1.')).toBeVisible({ timeout: 60_000 });
+    await expect(section(page).getByText('The network’s answer')).toHaveCount(0);
+    expect(sent()).toHaveLength(2);
+    expect(await shops(chain).payments()).toBe(1n);
   });
 });
 

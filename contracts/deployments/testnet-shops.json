@@ -1,0 +1,50 @@
+{
+  "chainId": 97,
+  "token": "0xbd875fbc6048461f703691793049da082cef9e78",
+  "address": "0x2f3997BA7De155692a1F843cC4d3a501d0F95573",
+  "nonce": 16,
+  "shops": [
+    {
+      "name": "Green Grocer",
+      "address": "0x5be2c3c4Ec907cc5F19dE811c50ffAA46050C80a"
+    },
+    {
+      "name": "Corner Bakery",
+      "address": "0x296eBa9B221D3B897Da0Ce79D05c915d8f73bB35"
+    },
+    {
+      "name": "City Pharmacy",
+      "address": "0x56Fb55f5E4C633650b77337713a27Ad4D657BA2c"
+    },
+    {
+      "name": "Warm Clothes",
+      "address": "0xEB4378A35ceE192ef6c4e476AE7AC4793F8E507d"
+    },
+    {
+      "name": "Fuel and Stoves",
+      "address": "0xf6947a1791572E08Abaf5fae3e8E1C0Ea04C79D6"
+    },
+    {
+      "name": "Baby Supplies",
+      "address": "0x49Eb1E898e5646fe9077779fB38760A1A0e56bB9"
+    },
+    {
+      "name": "School Supplies",
+      "address": "0x7e7FB15725701d5Ab11f3f22DE38Cca1fEa7B600"
+    },
+    {
+      "name": "Phone and Post",
+      "address": "0x471BF54331deaaADDC951b0E4633e8E5E38Dc4B4"
+    }
+  ],
+  "transactions": [
+    {
+      "stage": "deploy",
+      "hash": "0xb4a2ebee34572b5ec85dd24df802983ffe000a841144a111860249d2635053e8",
+      "block": 150310134,
+      "gas": "2240319"
+    }
+  ],
+  "startBlock": 150310134,
+  "contract": "0x2f3997BA7De155692a1F843cC4d3a501d0F95573"
+}

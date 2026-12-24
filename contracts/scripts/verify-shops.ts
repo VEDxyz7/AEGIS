@@ -11,14 +11,14 @@ import { readPayment } from './shopcode.ts';
 import { shopsHistory, tokenInterface, validateShops, readShopWindow } from './shops.ts';
 import { familyLedger, paymentFlows } from './shops-ledger.ts';
 
-export const labels = ['One successful fee-free family transaction', 'Family receipt names the expected shop',
+export const labels = ['One successful transaction, sent by the family itself', 'Family receipt names the expected shop',
   'Receipt, change and refund match the actual transfers', 'All eight shops open exactly their own part',
   'Forbidden roles are denied every private handle', 'No private handle is publicly decryptable',
   'Family balance fits all its payments and other transfers'];
 /** Deliberately separate from the command producer. Expected values never come from its journal. */
 export function assessShops(actual, expected) {
   const sameAddress = (a, b) => typeof a === 'string' && typeof b === 'string' && a.toLowerCase() === b.toLowerCase();
-  return [actual.success && sameAddress(actual.from, expected.family) && sameAddress(actual.to, expected.token) && actual.gasPrice === expected.gasPrice && actual.oneCall,
+  return [actual.success && sameAddress(actual.from, expected.family) && sameAddress(actual.to, expected.token) && actual.oneCall,
     actual.positive && actual.chosen === expected.shop,
     actual.receipt === actual.sent && actual.change === BigInt(actual.chosen) && actual.refund === 0n
       && actual.net === actual.sent - actual.change - actual.refund && actual.net > 0n && actual.receipt === expected.receipt,
@@ -82,7 +82,7 @@ export async function verifyShops(args = process.argv.slice(2), hooks: any = {})
     const handles = [kept.paid, ...partHandles, ...totals, ...flow.map(l => l.amount), ...ledger.balanceHandles];
     const publicRights = await askAcl(ctx, acl, 'isAllowedForDecryption', handles.map(h => [h]));
     const actual = {
-      success: receipt.status === 1, from: receipt.from, to: receipt.to, gasPrice: receipt.gasPrice,
+      success: receipt.status === 1, from: receipt.from, to: receipt.to,
       oneCall: tokenLogs.length === 3 && flow.length === 3 && !!decoded && decoded.name === 'confidentialTransferAndCall' && decoded.args[0].toLowerCase() === state.address.toLowerCase()
         && decoded.args[3] === '0x' && found.event.args.from === wallet.address && kept.from === wallet.address
         && history.paid.filter(x => x.receipt.hash === receipt.hash).length === 1,
@@ -91,7 +91,7 @@ export async function verifyShops(args = process.argv.slice(2), hooks: any = {})
       denied: rights.every(v => !v) && realDenials, publicHandles: publicRights.some(Boolean),
       closing: ledger.closing, ledgerChecked: ledger.checked,
     };
-    const expected = { family: wallet.address, token: state.token, gasPrice: 0n, shop, receipt: amounts[0], denied: true, publicHandles: false, balance: ledger.expected };
+    const expected = { family: wallet.address, token: state.token, shop, receipt: amounts[0], denied: true, publicHandles: false, balance: ledger.expected };
     const checks = assessShops(actual, hooks.expected ? hooks.expected(expected) : expected);
     checks.forEach((ok, i) => log(`${labels[i]}: ${ok ? 'PASS' : 'FAIL'}`));
     return checks.every(Boolean);

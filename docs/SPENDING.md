@@ -28,7 +28,9 @@ Local mock, eight shops; these are not live gas-privacy measurements:
 
 The reviewer estimates **3.1M testnet gas per complete payment including proof checking**; the earlier 2.3M omitted that check. All Shops public gas limits/budgets and sponsor probes use **4M**. Local writers retain the explicit 16,777,216 cap because the plaintext mock costs more. No automatic gas top-up is sent.
 
-**Sponsor:** the policy pays only for listed families and listed methods. On 24 December 2026 it listed family 10 with `confidentialTransfer` (`0x5bebed7e`), so family 33 with `confidentialTransferAndCall` (`0xde642119`) was refused, as it should be. The accepted request at 4M gas was family 10's and only showed that the gas limit is not a problem. Yash adds family 33 and the new method to the policy before step 1 below. Without the sponsor, the fallback quote was **0.0004 test BNB at 0.1 gwei**. Request fields follow [MegaFuel's API](https://nodereal.readme.io/reference/pm-issponsorable-1). Live sponsorship of a payment to a shop remains unverified. Local zero-fee tests use zero base fee.
+**Fee:** a payment to a shop does not use the fee sponsor. On 24 December 2026 NodeReal refused one with "gas limit is too large", at a limit of 3,723,398 gas. `pm_isSponsorable` does not check this, so its `true` proved nothing. NodeReal publishes no number. It also charges 5.1 gwei, so one payment would have cost about 0.016 test BNB instead of 0.00031.
+
+The family's own wallet pays, from **fee money** that an agency puts there. One payment needs about 0.00038 test BNB ready. In real use every family gets the same amount at the same moment, so it says nothing about anyone. Never put fee money on families 2 and 43, because their keys are public. "Get my cash" still uses the sponsor.
 
 Ordinary `confidentialTransfer` to Shops bypasses the callback and strands money without a receipt/credit. This unchanged unsupported-route limit remains; the retired manual review probe was removed, not fixed. Verify recipient/shop addresses. There is no key replacement or purchase refund; shops refund in cash. Payer, timing and frequency remain public. Collusion, token operators or compromised permits/endpoints can defeat privacy. A cash agent learns the remaining amount and may infer aggregate spending, but the returned change removes the shop-dependent residue. A refusing/upgraded token can block transfers. Spam increases storage/reading costs; payout work stays fixed.
 
@@ -36,12 +38,10 @@ Ordinary `confidentialTransfer` to Shops bypasses the callback and strands money
 
 From `contracts/`, with the existing test-only wallet environment and public roster. Never paste keys. The family needs confidential test tokens; check privately. Stop on FAIL.
 
-1. Build and query the current policy (read-only):
+1. Build, and send the paying family's wallet 0.002 test BNB as fee money:
    ```sh
    npm run build
-   npm run shops -- sponsor --network testnet --family 33
    ```
-   Resolve a decline before testing fee-free payment. A policy approval is not a transaction receipt.
 2. Deploy (**Yash only**), preserving the record:
    ```sh
    npm run shops -- start --network testnet --confirm-testnet
@@ -54,7 +54,7 @@ From `contracts/`, with the existing test-only wallet environment and public ros
    node --env-file-if-exists=.env scripts/verify-shops.ts --network testnet --payment 37 --family 33 --shop 3
    npm run shops -- open --network testnet --payment 37 --shop 3
    ```
-   Expect seven PASS lines. The checker compares all three transfers, receipt time, untagged credits, denials and the family's balance. It reconciles an opening balance before Shops deployment with **all subsequent token inflows/outflows**, including later aid and cash, at one checked block. Missing historical balances/logs or decryption outages mean FAIL/unverified. `open` prints this shop's receipt or its negative answer. Unsponsored gas correctly fails the fee-free verdict. Inspect receipts before retrying a payment with a lost wallet response.
+   Expect seven PASS lines. The checker compares all three transfers, receipt time, untagged credits, denials and the family's balance. It reconciles an opening balance before Shops deployment with **all subsequent token inflows/outflows**, including later aid and cash, at one checked block. Missing historical balances/logs or decryption outages mean FAIL/unverified. `open` prints this shop's receipt or its negative answer. The family itself sends the transaction and pays its fee. Inspect receipts before retrying a payment with a lost wallet response.
 4. Pay all shops together (**Yash only**), then verify again:
    ```sh
    npm run shops -- pay-out --network testnet --confirm-testnet
