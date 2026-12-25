@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { JsonRpcProvider, ZeroHash } from 'ethers';
 import { money, wallet, withDemoFamily, withWallet, type Address, type WalletSession } from '../chain';
+import { isNotReady } from '../family';
 import { pause } from '../family/cash';
 import { readPayment } from '../shopcode';
 import { CENT, loadShops, shopName, shopsContract, wholeCents, type Shops } from '../shops';
@@ -16,6 +17,7 @@ const problems: Record<string, string> = {
   none: 'A wallet extension is needed to open a shop’s till.',
   network: 'Switch your wallet to the shops’ network and try again.',
   stranger: 'This wallet is not one of the shops. Connect the shop’s own wallet.',
+  late: 'Zama is still working on the newest amounts. The payments are safe. Try again in a few minutes.',
   wallet: 'The active wallet changed. Connect the shop’s wallet again.',
 };
 
@@ -56,7 +58,7 @@ export default function Till({ chainId, rpc, file, demoShops }: Props) {
     const mine = visit.current;
     setBusy(true); setProblem('');
     try { const value = await work(); if (mine === visit.current) apply(value); }
-    catch (error) { if (mine === visit.current) setProblem(problems[(error as Error).message] ?? 'The request could not be completed. Try again.'); }
+    catch (error) { if (mine === visit.current) setProblem(problems[isNotReady(error) ? 'late' : (error as Error).message] ?? 'The request could not be completed. Try again.'); }
     finally { if (mine === visit.current) setBusy(false); }
   }
   const connect = () => run(async () => {

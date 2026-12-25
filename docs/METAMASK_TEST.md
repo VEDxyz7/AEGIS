@@ -182,7 +182,7 @@ A new start makes a new chain, but MetaMask still remembers the old one. Transac
 
 ## Part B: on BSC testnet
 
-The programmes on BSC testnet are closed. You can still open refunds, reports and family records. Enrolling, offering and paying no longer work.
+The programmes on BSC testnet are closed. You can still open refunds, reports and family records. Enrolling, offering and paying the families no longer work.
 
 ### 1. Check your accounts
 
@@ -238,7 +238,12 @@ These steps send no transaction and cost nothing. Opening an amount can take up 
 | 4.8 | Agency 2 or 3 | The same | Signature | Two numbers, or "Held back for privacy". Then "Only your agency can see this now." |
 | 4.9 | Registrar | Registrar page, **Main programme** | Nothing | "The roster is locked. No more wallets can be added." |
 | 4.10 | A family's wallet, if you have one | Family page. Click **View my payments**, then **Confirm** | Signature | The family's own payments and limit |
-| 4.11 | Any | Open `http://127.0.0.1:3000/shop` | Nothing | "No shops are set up yet." The shops are not on BSC testnet |
+| 4.11 | Agency 1 | Open `http://127.0.0.1:3000/shop` and click **Connect the shop’s wallet**. This is the **wrong wallet** | Nothing | "This wallet is not one of the shops. Connect the shop’s own wallet." |
+| 4.12 | A shop's wallet, if you have one | Change the account and click **Connect the shop’s wallet**. Type `1`, click **Check this payment**, then **Confirm** | Signature | The amount of payment 1, or "This payment was not for your shop." |
+
+If Zama's test network is busy, step 4.12 can say "Zama is still working on the newest amounts. The payments are safe. Try again in a few minutes." That is not a fault. Wait and try again.
+
+You cannot pay a shop with MetaMask. A family pays on its own page, `/family`, with its card.
 
 This file does not name the private amounts of 4.5 and 4.8. `npm run verify-live` in `contracts/` compares the refunds with the plan.
 
@@ -269,6 +274,6 @@ Press Ctrl+C in the terminal when you are done.
 | Part | Tried | Not tried |
 | --- | --- | --- |
 | A | Every step from 4 to 11 with real MetaMask, except 5.3 and the end of 6.3, which ran with a simulated wallet. Also "Start again" | A normal, visible Chrome window. The copy icon in MetaMask. MetaMask in a small pop-up window instead of at the side |
-| B | Step 4.1 on the Family page, and steps 4.2 and 4.11. Step 4.10 with the public demo family, which opened in about 5 seconds | Every step with an agency's or the registrar's wallet, and the transaction in step 5. Their texts come from the page's code and from Part A |
+| B | Step 4.1 on the Family page, and step 4.2. The shop page opens and finds the shops. Step 4.10 with the public demo family, which opened in about 5 seconds | Every step with an agency's, the registrar's or a shop's wallet, and the transaction in step 5. Their texts come from the page's code and from Part A |
 
 MetaMask changes its screens often. If a button has another name, look for the same meaning.

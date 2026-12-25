@@ -57,6 +57,7 @@ async function demoRun() {
       step = 'open the record';
       await until(page, 'Money in your wallet', 420_000);
       const total = performance.now() - started, opened = needed(told);
+      if (await page.getByText('Not ready yet', { exact: true }).count()) throw new Error('Zama has not finished the newest amounts. Try again in a few minutes.');
       // Any other figure means the site was built with another family's key, such as the old demo key.
       if (await page.locator('.family-story .total dd').innerText() !== 'UAH 12,300') {
         console.log('STOP: the demo wallet does not show the expected amount. Check NEXT_PUBLIC_DEMO_FAMILY_KEY.');
@@ -143,6 +144,7 @@ async function payRun() {
       const connect = await until(page, 'Private connection on', 200_000);
       step = 'open the record';
       await until(page, 'Money in your wallet', 420_000);
+      if (await page.getByText('Not ready yet', { exact: true }).count()) throw new Error('Zama has not finished the newest amounts. Try again in a few minutes.');
       const open = performance.now() - started - connect;
       const section = page.locator('section', { has: page.getByRole('heading', { name: 'Pay a shop' }) });
       if (await section.getByText('not set up yet').count()) throw new Error('The shops are not set up yet.');

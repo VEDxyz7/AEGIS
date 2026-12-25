@@ -7,7 +7,7 @@ import { withNode, withLaggingServer } from './helpers/node.ts';
 import { jointRead, jointRuntime, loadJoint, saveJoint } from '../scripts/joint.ts';
 import { fullProgramme } from '../scripts/run-programme.ts';
 import { small, expectedProgramme } from '../scripts/programmes.ts';
-import { shopsCommand, localShopPayment, shopsAt, shopsHistory, sponsorCheck, tokenInterface } from '../scripts/shops.ts';
+import { shopsCommand, localShopPayment, shopsAt, shopsHistory, tokenInterface } from '../scripts/shops.ts';
 import { familyLedger } from '../scripts/shops-ledger.ts';
 import { verifyShops, assessShops, labels } from '../scripts/verify-shops.ts';
 import { hiddenPayment } from '../scripts/shopcode.ts';
@@ -34,17 +34,8 @@ describe('Spending commands and independent verification', function () {
     for (const cmd of ['start', 'pay-out']) await assert.rejects(shopsCommand([cmd, '--network', 'testnet']), /--confirm-testnet/);
   });
 
-  it('asks the sponsor for the exact method and gas, and distinguishes outages from refusals', async () => {
-    const provider = { send: async () => '0x64', getBalance: async () => 100n };
-    const result = await sponsorCheck(provider, 'family', 'token', async request => {
-      assert.equal(request.from, 'family'); assert.equal(request.to, 'token');
-      assert.equal(request.gas, '0x3d0900'); assert.equal(request.data.slice(0, 10), '0xde642119');
-      assert.equal(tokenInterface.parseTransaction({ data: request.data }).args[3], '0x');
-      return { sponsorable: false };
-    });
-    assert.deepEqual(result, { approved: false, shortfall: 399_999_900n });
-    await assert.rejects(sponsorCheck(provider, 'family', 'token', async () => { throw new Error('network'); }), /network/);
-    await assert.rejects(sponsorCheck(provider, 'family', 'token', async () => ({})), /unrecognised/);
+  it('rejects the retired sponsor command before contacting any service', async () => {
+    await assert.rejects(shopsCommand(['sponsor']), /open or fees/);
   });
 
   for (const lag of [false, true]) it(`rehearses real aid, two shop payments, opening, payout and verification${lag ? ' behind a lagging server' : ''}`, async () => {
@@ -144,7 +135,7 @@ describe('Spending commands and independent verification', function () {
             const payOut = await ctx.provider.getTransactionReceipt(record.transactions.find(t => t.stage === 'pay-out').hash);
             const costs = await Promise.all([...receipts, payOut].map(r => ctx.computeHcu(r.hash)));
             console.log(`      shops local${lag ? ' lagging' : ''}: deploy gas ${record.transactions[0].gas}; payments gas ${receipts.map(r => r.gasUsed).join('/')}, HCU ${costs.slice(0, 2).map(c => c.globalHCU).join('/')}; payout gas ${payOut.gasUsed}, HCU ${costs[2].globalHCU}`);
-            for (const receipt of receipts) assert.equal(receipt.status === 1 && receipt.gasPrice === 0n, true);
+            for (const receipt of receipts) assert.equal(receipt.status === 1 && receipt.gasPrice > 0n, true);
             for (let n = Number(await ctx.provider.send('eth_blockNumber', [])); n > 0; n--)
               for (const hash of (await ctx.provider.send('eth_getBlockByNumber', [`0x${n.toString(16)}`, false])).transactions)
                 assert.equal((await ctx.provider.getTransactionReceipt(hash)).status, 1, 'No reverted transaction in the rehearsal');

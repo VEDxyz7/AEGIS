@@ -4,10 +4,12 @@ import { contract, money, token, withDemoFamily, type Address, type Programme } 
 import { readFamily, type FamilyData } from '../family';
 import { shopsContract, type Shops } from '../shops';
 import { DECRYPT_MS, askAhead } from './ahead';
+import { kindOf, note } from './note';
 import { caughtUp, findPayments, withReceipts, type Receipt } from './payments';
 
 export type Place = { programme: Programme; log: ActivityLog };
-export type Statement = Omit<FamilyData, 'wallet'> & { wallet?: bigint; closed: boolean; payments?: Receipt[] };
+/** `wallet` and `payments` are missing until Zama has finished them. `shops` is missing when no shop takes this programme's money. */
+export type Statement = FamilyData & { closed: boolean; shops?: Shops; payments?: Receipt[] };
 type Chain = { rpc: string; chainId: number; provider: JsonRpcProvider; logProvider: JsonRpcProvider };
 
 /** Loads the saved activity files from this site. No outside service is asked. */
@@ -39,16 +41,21 @@ async function hasClosed(programme: Programme, provider: JsonRpcProvider) {
 const lastPayment = (shops: Shops, provider: JsonRpcProvider, wallet: string) => shopsContract(shops.contract, provider).lastPaymentOf(wallet) as Promise<bigint>;
 const assetOf = async ({ programme, log }: Place, provider: JsonRpcProvider) => (log.token ?? await contract(programme.address, provider).token()) as Address;
 
-/** Opens the record, the wallet balance and the family's last payments together. The key only signs decryption requests here. `payments` is missing when no shop takes this programme's money. */
+/** Opens the record, the wallet balance and the family's last payments together. If that fails, opens the record alone. The key only signs decryption requests here. */
 export function openStatement({ rpc, chainId, provider, logProvider }: Chain, place: Place, shops: Shops | undefined, key: string): Promise<Statement> {
   return withDemoFamily({ rpc, chainId, timeout: DECRYPT_MS }, key, async session => {
     const wallet = await session.signer.getAddress();
     const taken = shops && (await assetOf(place, provider)).toLowerCase() === shops.token.toLowerCase();
     const ready = await askAhead(session, chainId, wallet, provider);
-    const both = taken ? withReceipts(ready, shops, lastPayment(shops, provider, wallet).then(last => findPayments(shops, provider, last))) : undefined;
-    const [data, closed] = await Promise.all([readFamily({ ...place, provider, logProvider }, wallet, both?.session ?? ready),
-      hasClosed(place.programme, provider)]);
-    return { ...data, closed, payments: both?.receipts() };
+    const finding = taken ? lastPayment(shops, provider, wallet).then(last => findPayments(shops, provider, last)) : undefined;
+    const both = finding && withReceipts(ready, shops!, finding);
+    const [data, closed] = await Promise.all([readFamily({ ...place, provider, logProvider }, wallet, both?.session ?? ready, async error => {
+      // If the payments themselves could not be found, Zama was never asked, so that error ends the visit's request as before.
+      await finding;
+      note({ what: 'record', error: kindOf(error) });
+      return ready;
+    }), hasClosed(place.programme, provider)]);
+    return { ...data, closed, shops: taken ? shops : undefined, payments: data.wallet === undefined ? undefined : both?.receipts() };
   });
 }
 

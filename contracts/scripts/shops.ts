@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from '
 import { dirname } from 'node:path';
 import { parseArgs } from 'node:util';
 import { pathToFileURL } from 'node:url';
-import { Contract, Interface, ZeroAddress, ZeroHash, formatEther, formatUnits, getCreateAddress, keccak256, toQuantity } from 'ethers';
+import { Contract, Interface, ZeroHash, formatUnits, getCreateAddress, keccak256 } from 'ethers';
 import { jointRead, jointRuntime, loadJoint, saveJoint } from './joint.ts';
 import { BSC_CHAIN, LOCAL_CHAIN, bscRpc, connect, historyServers, localRpc, protocol } from './networks.ts';
 import { artifact, allowWrites, getFactory, OperatorError } from './runtime.ts';
@@ -10,6 +10,7 @@ import { describe, quiet, reflected, write } from './transactions.ts';
 import { demoShops, hiddenPayment, readPayment } from './shopcode.ts';
 import { familyNumber, familyStart, shopStart } from './wallets.ts';
 import { blockTimes, readReceipts } from './history.ts';
+import { shopFees } from './shops-fees.ts';
 
 export const tokenInterface = new Interface([
   'function confidentialTransferAndCall(address,bytes32,bytes,bytes) returns(bytes32)',
@@ -109,50 +110,24 @@ async function durableWrite(ctx, state, file, stage, signer, transaction, landed
     onSent: hash => { if (hash !== pending.hash) throw new OperatorError('Unexpected transaction hash'); } });
 }
 
-export async function sponsorCheck(provider, family, asset, ask = async request => {
-  const response = await fetch('https://bsc-megafuel-testnet.nodereal.io', { method: 'POST',
-    headers: { 'content-type': 'application/json' }, signal: AbortSignal.timeout(30_000),
-    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'pm_isSponsorable', params: [request] }) });
-  const result = await response.json();
-  if (!response.ok || result.error) throw new OperatorError('Fee sponsor unavailable; no payment was sent');
-  return result.result;
-}) {
-  const data = tokenInterface.encodeFunctionData('confidentialTransferAndCall', [ZeroAddress, ZeroHash, '0x', '0x']);
-  const result = await ask({ from: family, to: asset, value: '0x0', data, gas: toQuantity(SHOP_GAS_BUDGET) });
-  const approved = result?.sponsorable ?? result?.Sponsorable;
-  if (typeof approved !== 'boolean') throw new OperatorError('Fee sponsor returned an unrecognised answer');
-  const need = SHOP_GAS_BUDGET * BigInt(await provider.send('eth_gasPrice', []));
-  const balance = await provider.getBalance(family);
-  return { approved, shortfall: balance >= need ? 0n : need - balance };
-}
-
 export async function shopsCommand(args = process.argv.slice(2), hooks: any = {}) {
   const { positionals: [command], values: v } = parseArgs({ args, allowPositionals: true, options: {
     network: { type: 'string', default: 'local' }, record: { type: 'string' }, token: { type: 'string' },
     'confirm-testnet': { type: 'boolean', default: false }, shop: { type: 'string' }, payment: { type: 'string' },
-    family: { type: 'string' }, roster: { type: 'string' },
+    target: { type: 'string' }, roster: { type: 'string' },
   } });
-  if (!['start', 'check', 'pay-out', 'open', 'sponsor'].includes(command)) throw new OperatorError('Use shops start, check, pay-out, open or sponsor');
+  if (!['start', 'check', 'pay-out', 'open', 'fees'].includes(command)) throw new OperatorError('Use shops start, check, pay-out, open or fees');
   if (!['local', 'testnet'].includes(v.network)) throw new OperatorError('Only local and testnet are supported');
+  if (command === 'fees') return shopFees(v, hooks);
   const local = v.network === 'local', chain = local ? LOCAL_CHAIN : BSC_CHAIN;
   const file = v.record ?? `deployments/${v.network}-shops.json`, log = hooks.log ?? console.log;
   if (['start', 'pay-out'].includes(command)) allowWrites(v.network, v['confirm-testnet']);
   // Public commands do not construct wallets or load private configuration.
-  if (['check', 'sponsor'].includes(command)) {
+  if (command === 'check') {
     const provider = connect(local ? localRpc() : bscRpc(), chain);
     const servers = local ? [provider] : historyServers();
     try {
       if (BigInt(await provider.send('eth_chainId', [])) !== chain) throw new OperatorError('Unexpected chain');
-      if (command === 'sponsor') {
-        if (local) throw new OperatorError('The real fee sponsor serves testnet only');
-        const number = familyNumber(v.family);
-        const roster = JSON.parse(readFileSync(v.roster ?? process.env.AEGIS_FAMILY_ROSTER ?? 'family-roster.json', 'utf8'));
-        if (roster.length !== 50) throw new OperatorError('Expected a public roster of fifty wallets');
-        const result = await sponsorCheck(provider, roster[number - 1], protocol.cUSDCMock, hooks.askSponsor);
-        log(result.approved ? 'Fee sponsorship: approved (policy probe only; a payment can still fail).' :
-          `Fee sponsorship: declined. Add at least ${formatEther(result.shortfall)} test BNB for the planned gas limit; check the estimate before paying.`);
-        return result;
-      }
       const state = loadJoint(file); validateShops(state, chain);
       const history = await shopsHistory(provider, state, servers);
       log(`Payments: ${history.count}`);
@@ -239,12 +214,12 @@ export async function localShopPayment(ctx, file, state, familyNumberValue, nomi
     const head = await ctx.provider.getBlock('latest'); await reflected(ctx.provider, head.number);
     const input = await ctx.encrypt([{ type: 'euint64', value: hiddenPayment(nominal, shop) }], state.token, family.address);
     const raw = await family.signTransaction({ chainId: 31337, type: 0, nonce: await ctx.provider.getTransactionCount(family.address, 'pending'),
-      to: state.token, data: tokenInterface.encodeFunctionData('confidentialTransferAndCall', [state.address, input.encryptedValues[0], input.inputProof, '0x']), gasLimit: cap, gasPrice: 0n });
+      to: state.token, data: tokenInterface.encodeFunctionData('confidentialTransferAndCall', [state.address, input.encryptedValues[0], input.inputProof, '0x']),
+      gasLimit: cap, gasPrice: BigInt(await ctx.provider.send('eth_gasPrice', [])) });
     entry = { hash: keccak256(raw), raw }; saveJoint(file, entry);
   }
   let receipt = await ctx.provider.getTransactionReceipt(entry.hash);
   if (!receipt) {
-    await ctx.provider.send('hardhat_setNextBlockBaseFeePerGas', ['0x0']);
     const tx = await ctx.provider.broadcastTransaction(entry.raw);
     receipt = await tx.wait();
     hooks.beforeRecord?.('payment', receipt);

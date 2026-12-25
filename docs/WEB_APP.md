@@ -172,14 +172,14 @@ With no key set, the feature does not appear.
 
 A family pays one of eight made-up shops. Other people see only that its wallet paid one of them. [Who learns what](PRIVACY.md#paying-a-shop) · [Contract and commands](SPENDING.md)
 
-**Nobody has paid a shop on BSC testnet yet.** The contract is not deployed there, so `/family` says "Paying a shop is not set up yet." and `/shop` says "No shops are set up yet." It is still open whether the fee sponsor accepts these payments. [Sponsor check](SPENDING.md)
+**The shops are on BSC testnet,** and the first real payment worked on 24 December 2026. The fee sponsor refuses these payments because they need too much gas, so the card pays its own fee. [Fee money](SPENDING.md#costs-and-limits)
 
 ### "Pay a shop" on `/family`
 
 1. The section opens when the programme closes, like "Get my cash". Before that, the timing could show which agency paid.
 2. The family chooses a shop and types an amount with at most two decimals. The page checks it against the money in the wallet before anything is encrypted or sent.
 3. The page asks once more, then encrypts one number that holds the amount and the shop. Over Nym this takes one to three minutes.
-4. The card's key signs one transfer to the shared contract. The fee sponsor pays the fee. The gas limit is the estimate plus a fifth.
+4. The card's key signs one transfer to the shared contract and pays the fee from the card's fee money. It goes to BNB's own server, not to the sponsor. The gas limit is the estimate plus a fifth.
 5. The page opens the family's own receipt and shows the payment number, which the family tells the shop.
 
 | Case | What the page does |
@@ -187,12 +187,24 @@ A family pays one of eight made-up shops. Other people see only that its wallet 
 | The wallet holds too little when the payment arrives | "Nobody was paid, because the wallet did not hold enough money." |
 | The answer is lost | Offers only "Check again". It asks about the same transfer and never signs a second one. |
 | The private connection ends after sending | Says that the payment may have gone through. The next visit shows it under "Your payments". |
-| The sponsor refuses | "The fee sponsor did not accept this request. Nothing was sent." |
+| The card has too little fee money | "There is not enough fee money on this card. Nothing was sent. Ask the agency that gave you the card." An empty card stops before the long wait. |
+| The network refuses | "The network did not accept this payment. Nothing was sent." The network's own answer is shown below it. |
+| Zama has not finished the receipt | "The payment is complete. Your receipt is not ready yet, because Zama is still working on it. Try again in a few minutes." The payment number is already shown. |
 | A cash collection or another payment is still running | Both buttons wait, because they move the same money. |
 
 - **Your payments** lists the last five, opened together with the record.
 - **Small rest.** Each payment leaves 16 millionths in the wallet, whichever shop it was. The page rounds the balance down to whole cents.
 - **What the family types** stays in the two fields. It never enters the page's HTML, the address bar, browser storage or a log.
+
+### When Zama is still working
+
+Zama computes each hidden value after its transaction. Its test network can have a queue, and then the newest values do not open for a while. Zama refuses a whole request if one value in it is not finished.
+
+- **One request first.** `/family` asks for the record, the wallet and the last payments together. If that fails, it asks once more without the wallet and the payments, and shows the rest of the record.
+- **What the family sees:** "Zama is still working on the newest amounts. Your money is safe. Try again in a few minutes." with one "Try again" button. That button asks only for the wallet and the payments.
+- **No money moves blind.** "Get my cash" and "Pay a shop" stay closed until the wallet amount is open. An amount that is not open is never shown as zero.
+- **A refusal is different.** If Zama says that this wallet may not read a value, the record stays closed.
+- **Waiting time.** If Zama gives no answer at all, the first request ends after up to four minutes, and only then does the second one start.
 
 ### The till at `/shop`
 
@@ -204,6 +216,7 @@ A shop connects its own wallet extension, or a visitor opens one of the two demo
 | Show my payments | This shop's payments among the latest 20 to all shops, and the money waiting for the next pay-out |
 
 - **Always 20 together.** The till opens its part of 20 payments in a row, even to check one. Never ask about a single payment: the question alone would tell the servers that it was probably for this shop.
+- **Not ready yet.** If one of these values is not finished, the till says "Zama is still working on the newest amounts. The payments are safe. Try again in a few minutes." The total waiting for the next pay-out changes with every payment to any shop, so this can also delay an older payment.
 - **Changing the account or the network** closes the till and clears its amounts.
 
 ### Files and settings
@@ -252,8 +265,8 @@ Do this after both live programmes are checked and their files are exported and 
 2. Set **Root Directory** to `web`. Vercel then detects Next.js. Leave the build, output and install settings as they are.
 3. Under **Settings → General**, set **Node.js Version** to 24.x.
 4. To offer the demo family, run `npm run -s wallets -- demo-key` in `contracts/` on your computer. It prints a public test key. Add it in Vercel as the environment variable `NEXT_PUBLIC_DEMO_FAMILY_KEY`. Copy no other key.
-5. To offer the two demo shops, first deploy the shops contract and commit `web/public/events/shops.json`. Then add the two demo shop keys as `NEXT_PUBLIC_DEMO_SHOP_KEYS`.
-6. Choose **Deploy**. When it finishes, open the site and check Activity, the demo family and the refused request. Once the shops are set up, also check `/shop` and the dry run of "Pay a shop" on `/family?demo`.
+5. To offer the two demo shops, check that `web/public/events/shops.json` is committed. Then add the two demo shop keys as `NEXT_PUBLIC_DEMO_SHOP_KEYS`.
+6. Choose **Deploy**. When it finishes, open the site and check Activity, the demo family, the refused request, `/shop`, and the dry run of "Pay a shop" on `/family?demo`.
 
 The build needs internet access to Zama, because it downloads the two encryption files.
 
@@ -265,7 +278,7 @@ The build needs internet access to Zama, because it downloads the two encryption
 | `NEXT_PUBLIC_LOG_RPC_URL` | No | Address for reading events. Defaults to `https://bsc-prebsc-dataseed.bnbchain.org`. |
 | `NEXT_PUBLIC_DEMO_SHOP_KEYS` | Optional | Turns on two demo shops at `/shop`. The keys of two different shops, with a comma between them. The build stops if they are wrong. |
 | `NEXT_PUBLIC_CASH_AGENT` | For "Get my cash" | The cash agent's address. Without it the page says collection is not set up. |
-| `NEXT_PUBLIC_SPONSOR_RPC_URL` | No | The fee sponsor for "Get my cash" and "Pay a shop". Defaults to `https://bsc-megafuel-testnet.nodereal.io`. |
+| `NEXT_PUBLIC_SPONSOR_RPC_URL` | No | The fee sponsor for "Get my cash". Shop payments do not use it. Defaults to `https://bsc-megafuel-testnet.nodereal.io`. |
 | `NEXT_PUBLIC_EXAMPLE_COLLECTION` | Optional | Hash of a real collection, shown after the demo's dry run. |
 | `NEXT_PUBLIC_EXAMPLE_RECEIPT` | Optional | A receipt code that anyone may use. Shows "Try an example receipt". The build stops if it is not a valid code. Never use a real donor's code. |
 | `NEXT_PUBLIC_MAIN_ADDRESS`, `NEXT_PUBLIC_SMALL_ADDRESS` | No | Contract addresses. Read from the saved event files. |

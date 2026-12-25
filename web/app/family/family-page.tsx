@@ -9,7 +9,7 @@ import { confirmCash, confirmPayment, feeOnCard, prepareCash, preparePayment, se
 import { clearLink, loadAgain, openCard, takeCard } from './card';
 import { ConnectionStatus, Contacted, secondTry, usePrivateConnection } from './connection';
 import { SEPOLIA, encryptNumber, warmUp } from './encrypt';
-import { note } from './note';
+import { kindOf, note } from './note';
 import { PayShop, type Pay } from './pay-shop';
 import { explain, findPlace, openStatement, openWallet, savedPlaces, type Place, type Statement } from './record';
 
@@ -87,11 +87,10 @@ export default function FamilyPage({ chainId, rpc, logRpc, sponsorRpc, programme
       place.current = found;
       const statement = await openStatement(chain, found, list, secret);
       opened.current = true;
-      setShops(statement.payments && list);
+      setShops(statement.shops);
       setRecord(statement);
     } catch (error) {
-      // Only the error's kind. Its text can hold a wallet address.
-      note({ what: 'record', error: `${(error as Error)?.name} ${(error as { code?: unknown })?.code ?? ''}`.trim() });
+      note({ what: 'record', error: kindOf(error) });
       reading.current = ''; setProblem('Your record could not be opened. Try again.'); }
   }, [chain, chainId, connect, programmes, shopsFile]);
   useEffect(() => { if (key) void read(key, demo); }, [key, demo, read]);
@@ -130,20 +129,24 @@ export default function FamilyPage({ chainId, rpc, logRpc, sponsorRpc, programme
     await sendOnce(chain.provider, preparing, new Wallet(key!), kind === 'cash' ? rpcProvider(sponsorRpc, chainId) : undefined, chainId, value => { hash = value; maybeSent.current = true; setUnknown({ kind, hash }); });
     return hash;
   }
+  /** The block of the last transfer. An answer from before it would show the old amount. */
+  const movedIn = useRef(0);
   /** Reads the wallet again. The record keeps its history, and only the wallet's money has moved. Never show the old amount meanwhile. */
-  async function reopen(block: number) {
+  async function reopen() {
     setRecord(current => current && { ...current, wallet: undefined });
-    const wallet = await openWallet(chain, place.current!, shops, key!, block).catch(() => undefined);
+    const wallet = await openWallet(chain, place.current!, shops, key!, movedIn.current).catch(() => undefined);
     if (wallet) setRecord(current => current && { ...current, ...wallet });
     return !!wallet;
   }
+  /** For a wallet that Zama had not finished. It never sends a transfer, and nothing else runs meanwhile. */
+  const tryWallet = () => step('cash', async () => { await reopen(); });
   /** Meets the fee sponsor while the family reads the question. */
   const greet = () => { if (!demo) void rpcProvider(sponsorRpc, chainId).send('eth_chainId', []).catch(() => {}); };
 
   async function finishCash(hash: string) {
     const { block } = await confirmCash(await order(agent!), hash);
-    settled(); setCash({ step: 'done', hash });
-    await reopen(block);
+    settled(); movedIn.current = block; setCash({ step: 'done', hash });
+    await reopen();
   }
   const giveCash = () => step('cash', async () => {
     setCash({ step: 'sending' });
@@ -151,14 +154,13 @@ export default function FamilyPage({ chainId, rpc, logRpc, sponsorRpc, programme
     if (demo) { await prepareCash(request); setCash({ step: 'demo' }); return; }
     await finishCash(await send('cash', prepareCash(request)));
   });
-  const paidIn = useRef(0);
   async function openReceipt(number: bigint) {
     setPay({ step: 'done', number });
-    if (!await reopen(paidIn.current)) setPay({ step: 'done', number, unopened: true });
+    if (!await reopen()) setPay({ step: 'done', number, unopened: true });
   }
   async function finishPayment(hash: string) {
     const { block, number } = await confirmPayment(await order(shops!.contract), hash);
-    settled(); paidIn.current = block;
+    settled(); movedIn.current = block;
     await openReceipt(number);
   }
   const payShop = (choice: { amount: bigint; shop: number }) => step('pay', async () => {
@@ -173,6 +175,9 @@ export default function FamilyPage({ chainId, rpc, logRpc, sponsorRpc, programme
   const checkCash = () => step('cash', async () => { const { hash } = unknown!; setCash({ step: 'sending' }); await finishCash(hash); });
   const checkPayment = () => step('pay', () => finishPayment(unknown!.hash));
   const free = !working && !unknown;
+  /** Money moves only while its amount is on the screen. */
+  const hasWallet = record?.wallet !== undefined;
+  const cashStep = cash.step === 'ask' && !hasWallet ? 'start' : cash.step;
 
   const local = chainId === 31337;
   return <>
@@ -207,15 +212,16 @@ export default function FamilyPage({ chainId, rpc, logRpc, sponsorRpc, programme
         {record.wallet !== undefined && record.wallet > record.total && <p>Your wallet also holds money from another programme.</p>}
         <dl className="family-story"><div><dt>Your family limit</dt><dd>{money(record.limit)}</dd></div><div><dt>Received earlier</dt><dd>{money(record.earlier)}</dd></div>
           <div><dt>This payment</dt><dd>{money(record.now)}</dd></div><div><dt>Left under your limit</dt><dd>{money(record.limit - record.total)}</dd></div>
-          <div className="total"><dt>Money in your wallet</dt><dd>{record.wallet === undefined ? 'Checking' : money(wholeCents(record.wallet))}</dd></div></dl>
+          <div className="total"><dt>Money in your wallet</dt><dd>{record.wallet === undefined ? working ? 'Checking' : 'Not ready yet' : money(wholeCents(record.wallet))}</dd></div></dl>
+        {!hasWallet && !working && phase === 'ready' && !(pay.step === 'done' && pay.unopened) && <p className="notice" role="status">Zama is still working on the newest amounts. Your money is safe. Try again in a few minutes. <button className="text" onClick={() => void tryWallet()}>Try again</button></p>}
         <section aria-labelledby="cash"><h2 id="cash">Get my cash</h2>
           {!agent ? <p>Collection is not set up yet.</p>
             : !record.closed ? <><p>Collection opens when the programme closes, so the timing cannot show which agency paid you.</p><button disabled>Get my cash</button></>
             : <>
-              {(cash.step === 'start' || cash.step === 'error') && <><p>Give your money to a local shop and receive cash. You pay no fee.</p>
+              {(cashStep === 'start' || cashStep === 'error') && <><p>Give your money to a local shop and receive cash. You pay no fee.</p>
                 {cash.step === 'error' && <><p className="error" role="alert">{cash.text}</p>{cash.words && <p className="hash">The sponsor’s answer: {cash.words}</p>}</>}
-                <button disabled={phase !== 'ready' || !free} onClick={() => { setCash({ step: 'ask' }); greet(); }}>Get my cash</button></>}
-              {(cash.step === 'ask' || cash.step === 'sending') && <><p>Give all the money in your wallet ({money(wholeCents(record.wallet ?? 0n))}) to {SHOP}? They pay you in cash and will see the amount. Other people can see that this wallet collected, but not how much.</p>
+                <button disabled={phase !== 'ready' || !free || !hasWallet} onClick={() => { setCash({ step: 'ask' }); greet(); }}>Get my cash</button></>}
+              {(cashStep === 'ask' || cashStep === 'sending') && <><p>Give all the money in your wallet ({money(wholeCents(record.wallet ?? 0n))}) to {SHOP}? They pay you in cash and will see the amount. Other people can see that this wallet collected, but not how much.</p>
                 {cash.step === 'sending' && <p className="status" role="status">{demo ? 'Preparing the transfer.' : 'Sending and waiting for confirmation. Keep this page open.'}</p>}
                 <div className="private-actions"><button disabled={!free || phase !== 'ready'} onClick={() => void giveCash()}>Yes, give it to {SHOP}</button>
                   <button className="text" disabled={cash.step === 'sending'} onClick={() => setCash({ step: 'start' })}>Not now</button></div></>}

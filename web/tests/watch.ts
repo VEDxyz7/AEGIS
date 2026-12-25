@@ -1,16 +1,16 @@
 import type { Page, WebSocketRoute } from '@playwright/test';
 import { createCipheriv, randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { HDNodeWallet, JsonRpcProvider, getBytes, scrypt, toUtf8Bytes } from 'ethers';
+import { HDNodeWallet, Interface, JsonRpcProvider, getBytes, scrypt, toUtf8Bytes } from 'ethers';
 
 export const fixtures = () => JSON.parse(readFileSync('.playwright-fixture.json', 'utf8'));
 type Call = { host: string; method: string };
-type Question = { id: number; method: string };
+type Question = { id: number; method: string; params: any[] };
 
 /** What a test can do to a message: replace the reply, lose the request, stay silent, or deliver it and lose only the reply. */
 type Fate = object | 'lost' | 'silent' | 'reply lost' | 'reply silent' | undefined;
 /** Watches the stand-in tunnel. One message can hold several calls. `connect` may refuse or delay the nth connection. The stand-in is not Nym. */
-export async function watch(page: Page, answer: (call: Call) => Fate = () => undefined, connect: (attempt: number) => boolean | Promise<boolean> = () => true) {
+export async function watch(page: Page, answer: (call: Call, question: Question) => Fate = () => undefined, connect: (attempt: number) => boolean | Promise<boolean> = () => true) {
   const { rpc } = fixtures();
   const calls: Call[] = [], messages: Call[][] = [], direct: string[] = [];
   const tunnel: { socket?: WebSocketRoute; attempts: number } = { attempts: 0 };
@@ -25,7 +25,7 @@ export async function watch(page: Page, answer: (call: Call) => Fate = () => und
       const request = JSON.parse(Buffer.from(body, 'base64').toString()) as Question | Question[];
       const list = [request].flat().map(({ method }) => ({ host: new URL(url).host, method }));
       calls.push(...list); messages.push(list);
-      const replies = list.map(answer), fate = replies.find(reply => typeof reply === 'string');
+      const replies = list.map((call, i) => answer(call, [request].flat()[i])), fate = replies.find(reply => typeof reply === 'string');
       if (fate) {
         if (fate.startsWith('reply')) { dropped.add(id); server.send(message); }
         if (fate.endsWith('lost')) socket.send(JSON.stringify({ id, error: 'pooled connection failed' }));
@@ -40,6 +40,15 @@ export async function watch(page: Page, answer: (call: Call) => Fate = () => und
   return { rpc, calls, messages, direct, tunnel, sent: () => calls.filter(call => call.method === 'eth_sendRawTransaction') };
 }
 
+
+const secrets = new Interface(['function userDecryptV1(tuple(bytes32 handle,address contractAddress)[],tuple(address,bytes,address[],uint256,uint256,bytes),bytes)', 'function Error(string)']);
+/** The values that a question to the stand-in for Zama wants to open. Any other question wants none. */
+export function wanted({ method, params }: { method: string; params: any[] }): string[] {
+  if (method !== 'eth_call' || !params[0].data?.startsWith(secrets.getFunction('userDecryptV1')!.selector)) return [];
+  return secrets.decodeFunctionData('userDecryptV1', params[0].data)[0].map((pair: { handle: string }) => pair.handle);
+}
+/** What the stand-in answers while Zama has not finished a value. The words are the ones Zama's server uses. */
+export const notReady = { error: { code: 3, message: 'execution reverted', data: secrets.encodeFunctionData('Error', ['readiness_check_timed_out']) } };
 
 export const ask = (page: Page, url: string) => page.evaluate(async target => {
   try {

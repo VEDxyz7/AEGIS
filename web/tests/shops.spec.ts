@@ -10,7 +10,8 @@ import { hiddenPayment } from '../app/shopcode';
 import { shopsAbi } from '../app/shops';
 import { saveShops } from '../scripts/sync-shops.mjs';
 import files from '../app/family/encryption-files.json' with { type: 'json' };
-import { PIN, fixtures, onChain, openCard, traces, wallet, watch } from './watch';
+import { isNotReady } from '../app/family';
+import { PIN, fixtures, notReady, onChain, openCard, traces, wallet, wanted, watch } from './watch';
 
 test.use({ actionTimeout: 15_000 });
 const FAMILY = 17; // It holds UAH 12,300.
@@ -544,4 +545,200 @@ test('a shopkeeper opens the till with the shop’s own wallet', async ({ page }
       await expect(page.getByText('This payment was not for your shop.')).toBeVisible({ timeout: 30_000 });
     });
   } finally { rpc.destroy(); }
+});
+
+const working = 'Zama is still working on the newest amounts. Your money is safe. Try again in a few minutes.';
+const story = (page: Page) => page.locator('.family-story dd');
+const again = (page: Page) => page.getByRole('button', { name: 'Try again' });
+/** The references of the family's balance and of its receipt for each payment. */
+async function newestOf(chain: JsonRpcProvider, payments: number[]) {
+  const { contract, token } = fixtures().shops, pays = new Contract(contract, shopsAbi, chain);
+  return [await new Contract(token, ['function confidentialBalanceOf(address) view returns(bytes32)'], chain).confidentialBalanceOf(wallet(FAMILY).address),
+    ...await Promise.all(payments.map(async number => (await pays.paymentOf(number)).paid))] as string[];
+}
+
+test('a record opens while Zama still works on the newest amounts, and no money can move before they open', async ({ page }) => {
+  await onChain(async chain => {
+    await payDirectly(chain, [['250', 3]]);
+    const newest = await newestOf(chain, [1]), asked: string[] = [];
+    let late = true;
+    const { sent, direct } = await watch(page, (_, question) => {
+      const values = wanted(question);
+      asked.push(...values);
+      return late && values.some(value => newest.includes(value)) ? notReady : undefined;
+    });
+    await openCard(page, FAMILY);
+    await expect(page.getByText(working)).toBeVisible({ timeout: 60_000 });
+    await expect(story(page)).toHaveText(['UAH 12,300', 'UAH 10,800', 'UAH 1,500', 'UAH 0', 'Not ready yet']);
+    await expect(page.getByText('You had already received UAH 10,800, so this payment was UAH 1,500.', { exact: false })).toBeVisible();
+    // The first request held the wallet too. The second one left out the wallet and the payment.
+    expect(asked.filter(value => value === newest[0])).toHaveLength(1);
+    expect(asked.filter(value => value === newest[1]).length).toBeLessThan(2);
+    const closed = async () => {
+      await expect(again(page)).toHaveCount(1);
+      await expect(cash(page)).toBeDisabled();
+      await expect(button(page, 'Pay')).toBeDisabled();
+      await expect(section(page).getByText('You can pay as soon as the money in your wallet is shown.')).toBeVisible();
+      for (const hidden of ['No payments yet.', 'UAH 12,050', 'UAH 250']) await expect(page.getByText(hidden, { exact: false })).toHaveCount(0);
+    };
+    await closed();
+    // Zama still needs time. The page asks only for the newest amounts and stays closed.
+    asked.length = 0;
+    await again(page).click();
+    await expect.poll(() => asked.length, { timeout: 30_000 }).toBeGreaterThan(0);
+    await expect(page.getByText(working)).toBeVisible({ timeout: 30_000 });
+    expect(asked.filter(value => !newest.includes(value))).toEqual([]);
+    await closed();
+    late = false;
+    await again(page).click();
+    await canSpend(page, '12,050');
+    await expect(story(page).last()).toHaveText('UAH 12,050');
+    await expect(rows(page)).toHaveText(['1City Pharmacy (demo)UAH 250']);
+    await expect(page.getByText(working)).toHaveCount(0);
+    await expect(again(page)).toHaveCount(0);
+    await expect(cash(page)).toBeEnabled();
+    await expect(button(page, 'Pay')).toBeEnabled();
+    expect(sent()).toEqual([]);
+    expect(direct).toEqual([]);
+  });
+});
+
+test('a payment is complete although its receipt is not ready, and the same button opens it later', async ({ page }) => {
+  await onChain(async chain => {
+    const opened = new Set<string>();
+    let late = false;
+    // From the payment on, only values that were opened before can be opened.
+    const { sent } = await watch(page, (_, question) => {
+      const values = wanted(question);
+      if (!late) values.forEach(value => opened.add(value));
+      return values.every(value => opened.has(value)) ? undefined : notReady;
+    });
+    await openCard(page, FAMILY);
+    await canSpend(page, '12,300');
+    late = true;
+    await pay(page, 'City Pharmacy', '250');
+    const message = section(page).getByText('The payment is complete. Your receipt is not ready yet, because Zama is still working on it. Try again in a few minutes.');
+    await expect(message).toBeVisible({ timeout: 60_000 });
+    await paid(page, 1);
+    // One message with one button, and neither the old amount nor an empty list.
+    await expect(again(page)).toHaveCount(1);
+    await expect(page.getByText(working)).toHaveCount(0);
+    await expect(story(page).last()).toHaveText('Not ready yet');
+    await expect(section(page).getByText('No payments yet.')).toHaveCount(0);
+    await expect(cash(page)).toBeDisabled();
+    await expect(section(page).getByRole('button')).toHaveText(['Try again']);
+    await again(page).click();
+    await expect(message).toHaveCount(0);
+    await expect(message).toBeVisible({ timeout: 30_000 });
+    late = false;
+    await again(page).click();
+    await receipt(page, 'UAH 250 to City Pharmacy (demo)');
+    await expect(rows(page)).toHaveText(['1City Pharmacy (demo)UAH 250']);
+    await expect(cash(page)).toBeEnabled();
+    expect(sent()).toHaveLength(1);
+    expect(await shops(chain).payments()).toBe(1n);
+  });
+});
+
+test('after a cash collection, a wallet that is not ready can be opened again', async ({ page }) => {
+  await onChain(async () => {
+    const opened = new Set<string>();
+    let late = false;
+    const { sent } = await watch(page, (_, question) => {
+      const values = wanted(question);
+      if (!late) values.forEach(value => opened.add(value));
+      return values.every(value => opened.has(value)) ? undefined : notReady;
+    });
+    await openCard(page, FAMILY);
+    await canSpend(page, '12,300');
+    late = true;
+    // The question about a shop stays open meanwhile, and must not be answered with the old amount.
+    await fill(page, 'City Pharmacy', '250');
+    await cash(page).click();
+    await page.getByRole('button', { name: 'Yes, give it to Corner Shop (demo)' }).click();
+    await expect(page.getByText('Show this code to Corner Shop (demo)')).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByText(working)).toBeVisible({ timeout: 30_000 });
+    await expect(button(page, 'Yes, pay')).toBeDisabled();
+    late = false;
+    await again(page).click();
+    await expect(story(page).last()).toHaveText('UAH 0', { timeout: 30_000 });
+    await expect(page.getByText('Show this code to Corner Shop (demo)')).toBeVisible();
+    expect(sent()).toHaveLength(1);
+  });
+});
+
+test('an open question about cash disappears while the money in the wallet is not known', async ({ page }) => {
+  await onChain(async () => {
+    const opened = new Set<string>();
+    let late = false;
+    const { sent } = await watch(page, (_, question) => {
+      const values = wanted(question);
+      if (!late) values.forEach(value => opened.add(value));
+      return values.every(value => opened.has(value)) ? undefined : notReady;
+    });
+    const give = page.getByRole('button', { name: 'Yes, give it to Corner Shop (demo)' });
+    await openCard(page, FAMILY);
+    await canSpend(page, '12,300');
+    await cash(page).click();
+    await expect(give).toBeEnabled();
+    late = true;
+    await pay(page, 'City Pharmacy', '250');
+    await expect(section(page).getByText('Your receipt is not ready yet', { exact: false })).toBeVisible({ timeout: 60_000 });
+    await expect(give).toHaveCount(0);
+    await expect(cash(page)).toBeDisabled();
+    late = false;
+    await again(page).click();
+    // The question comes back with the new amount, never with the old one.
+    await expect(give).toBeEnabled({ timeout: 30_000 });
+    await expect(page.getByText('Give all the money in your wallet (UAH 12,050) to', { exact: false })).toBeVisible();
+    expect(sent()).toHaveLength(1);
+  });
+});
+
+test('a record that Zama refuses for another reason stays closed', async ({ page }) => {
+  await onChain(async chain => {
+    const [balance] = await newestOf(chain, []);
+    const denied = { error: { ...notReady.error, data: new Interface(['function Error(string)']).encodeFunctionData('Error', ['not authorized']) } };
+    await watch(page, (_, question) => wanted(question).includes(balance) ? denied : undefined);
+    await openCard(page, FAMILY);
+    await expect(page.getByText('Your record could not be opened. Try again.')).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByText(working)).toHaveCount(0);
+    await expect(story(page)).toHaveCount(0);
+  });
+});
+
+test('a till says when Zama still works on the newest amounts, and opens them later', async ({ page }) => {
+  await onChain(async chain => {
+    await payDirectly(chain, [['250', 3], ['40', 5]]);
+    const pays = new Contract(fixtures().shops.contract, shopsAbi, chain), newest = [await pays.partOf(2, 3), await pays.totalOf(3)];
+    let late = true;
+    await page.route(`${fixtures().rpc}/**`, async route => {
+      const body = JSON.parse(route.request().postData() ?? 'null'), refused = [body].flat().filter(question => question && late && wanted(question).some(value => newest.includes(value)));
+      if (!refused.length) return route.fallback();
+      await route.fulfill({ json: { jsonrpc: '2.0', id: body.id, ...notReady } });
+    });
+    await demoTill(page, 'City Pharmacy');
+    const message = page.getByText('Zama is still working on the newest amounts. The payments are safe. Try again in a few minutes.');
+    await lookUp(page, '1');
+    await expect(message).toBeVisible({ timeout: 30_000 });
+    // A value that is not ready is never shown as zero or as another shop's payment.
+    for (const wrong of ['This payment was not for your shop.', 'UAH 0', 'UAH 250']) await expect(page.getByText(wrong, { exact: false })).toHaveCount(0);
+    await page.getByRole('button', { name: 'Show my payments' }).click();
+    await expect(message).toHaveCount(0);
+    await expect(message).toBeVisible({ timeout: 30_000 });
+    late = false;
+    await page.getByRole('button', { name: 'Show my payments' }).click();
+    await expect(page.getByText('Waiting for the next pay-out: UAH 250')).toBeVisible({ timeout: 30_000 });
+    await expect(message).toHaveCount(0);
+    await lookUp(page, '1');
+    await expect(page.getByText('Payment 1: UAH 250 for your shop.')).toBeVisible({ timeout: 30_000 });
+  });
+});
+
+test('only an unfinished value counts as not ready', async () => {
+  const wrapped = (message: string, name = 'Error') => new Error('Failed to decrypt encrypted values', { cause: Object.assign(new Error(message), { name }) });
+  for (const label of ['not_ready_for_decryption', 'readiness_check_timed_out', 'response_timed_out']) expect(isNotReady(wrapped(`Relayer API error [${label}]: wait`))).toBe(true);
+  expect(isNotReady(wrapped('Request timed out after 90000ms', 'RelayerTimeoutError'))).toBe(true);
+  for (const other of ['User is not authorized', 'Relayer API error [protocol_paused]: paused', 'Failed to fetch', 'network']) expect(isNotReady(wrapped(other))).toBe(false);
+  expect(isNotReady(undefined)).toBe(false);
 });

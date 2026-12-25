@@ -22,3 +22,4 @@ dist/
 *.tsbuildinfo
 /web/next-env.d.ts
 /web/public/encryption/
+/contracts/fee-journals/

@@ -35,7 +35,7 @@ The website can publish the key of one synthetic family so judges can see a real
 
 What others can see:
 
-- **Hidden by Nym:** the family's internet address, from the BNB servers, Zama and the fee sponsor. There is no option to continue without Nym. [Routing report](NYM_REPORT.md)
+- **Hidden by Nym:** the family's internet address, from the BNB servers, Zama and the fee sponsor for cash. There is no option to continue without Nym. [Routing report](NYM_REPORT.md)
 - **Still visible:** the website's host sees a visit, and Nym's directory and entry gateway see that this address uses Nym. The browser rules allow any secure WebSocket address, because Nym picks its entry point while running.
 - **Get my cash is a public step.** Anyone can see the wallet, the cash agent, the time and the fact that the wallet collected. The amount stays encrypted.
 - **The cash agent learns the amount.** The confidential token gives the receiver of a transfer access to it. This adds no `FHE.allow` in AEGIS. Tests prove that a stranger and the auditor are refused.
@@ -53,7 +53,7 @@ All shops share one contract, `Shops.sol`. The family encrypts one number that h
 | The paid shop | Amount, payment number and the paying wallet |
 | The other shops | That this payment was not for them |
 | Everyone | The paying wallet, the time, and that it paid one of eight shops |
-| BNB's, Zama's and the sponsor's servers | The same as everyone, from a Nym exit |
+| BNB's and Zama's servers | The same as everyone, from a Nym exit. The fee sponsor is not asked |
 | The servers that a shop's till asks | Which shop looked at which 20 payments in a row. Never which of them were for it |
 
 These are the only access rights that `Shops.sol` gives to people. The token adds the family's own amounts and balance, as in any transfer. A test compares both with the full list in the receipt.
@@ -66,6 +66,8 @@ These are the only access rights that `Shops.sol` gives to people. The token add
 
 - **The rest in the wallet says nothing.** The shop number travels in the last digits of the amount, and the contract sends it back as change. Every payment then leaves 16 millionths in the wallet, whichever shop it was. Without this, the cash agent could read the shop from the last digits of the money it receives later.
 - **A till always asks about 20 payments together:** the latest 20, or an older group with fixed edges, such as 21 to 40. A question about payment 37 alone would tell BNB's and Zama's servers that it was probably for this shop.
+- **The card pays the fee.** An agency puts a little test BNB on the card first, and everyone can see that. So every family must get the same amount at the same moment, paid or not. Otherwise the fee money would show who is expected to pay. [Fee money](SPENDING.md#costs-and-limits)
+- **When Zama is behind,** the family page asks a second time without the newest values. Zama's servers then see the same wallet ask for part of the same list, which tells them nothing new. Nobody gets a new access right.
 - **The payment number is public.** The family tells it to the shop. It leads to the paying wallet, like any transaction.
 
 Known limits:

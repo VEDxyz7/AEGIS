@@ -1,5 +1,16 @@
 # Progress
 
+## Uniform shop fees and checker — 24 December 2026
+
+- User decision: shop cards pay their own native fee. `shops sponsor` is retired; the earlier sponsor-probe question is superseded. [Current commands](SPENDING.md#live-checklist--yash-executes-writes)
+- `shops fees` previews without a signer, transaction or journal. With `--confirm-testnet`, the deployer fills all eligible demo wallets to the same target (default 0.0005 test BNB), always excluding public-key families 2 and 43. Target/roster checks, whole-pass funding preflight, signed-before-broadcast journals, receipt-based resume and explicit block reads prevent duplicate top-ups after interruptions or stale native-balance replies. Journals are owner-only, ignored by git, and outside `contracts/deployments/`; a fee journal in that folder is refused.
+- The checker names failures in history, old balance, receipt, transfers, shop parts or refusals without printing private errors. It suggests unfinished Zama computation only when older values can still be reopened and the failure is neither an access denial nor a network outage. A regression simulates cash-agent access and fails if the checker omits that role. Removing the role in an isolated copy made that test fail.
+- Historical `paymentOf` and `lastPaymentOf` reads now use the same history-server fallback list as old balances. The first-server-forgotten-block regression passes; removing the fallback in an isolated copy made it fail. The standalone plain Node 24 import is tested too.
+- Validation: final full `npm test` in an isolated contract-package copy: **167 passing (7m), exit 0**. Simulation `npm test`: **7 passing, 0 failing**, **2850.323625 ms**. Local fee tests cover read-only preview, exclusions, insufficient deployer funds, signed/broadcast/mined interruptions, protected-folder refusal and lagging native balances. Existing spending rehearsals now use positive fees paid by the family. No dependency was installed or upgraded.
+- All seven Solidity sources and the ten protected shared run scripts retain their starting hashes. No public transaction, commit, project `.env` access, edit to `web/`, or access/write to the live deployment records was made. Full tests used a temporary copy with no deployment folder or project environment files; the user's running 200-person programme was not stopped.
+- **Not tested:** fee funding on BSC testnet, live archive/relayer failure behaviour, live fee adequacy and Agent 1's browser UI. Finish the active programme's deployer work before running a separate fee-funding command; use one deployer-signing command at a time.
+
+
 ## Status on 23 December 2026
 
 - Milestone (a) passed in Zama's local mock. The working contract has passed independent review as reported by the project lead.
@@ -43,6 +54,20 @@ Installed versions from `npm ls --depth=0` were `@fhevm/solidity@0.11.1`, `@fhev
 Two agents work at the same time: `tasks/AGENT_1_GIFT_CHECK.md`, which is done, and `tasks/AGENT_2_JOINT_PROGRAMME.md`. The order after that is in the [plan](PLAN.md#later-stages).
 
 The live gift round is finished. Waiting for Yash: the contract and the task file for private spending.
+
+## When Zama is still working
+
+24 December 2026. After the first real shop payment, Zama's test network had a queue, and the newest hidden values did not open for a while. `/family` and `/shop` now handle that. [What the pages do](WEB_APP.md#when-zama-is-still-working)
+
+| Check | Result |
+| --- | --- |
+| Browser tests, local | 86 passed: 19 family, 17 gifts, 13 joint, 29 shops, 8 workspace. Run in four parts at the same time, each in its own copy of the project |
+| New tests | 6, in `shops.spec.ts`. In four of them the stand-in for Zama refuses only the newest values. No existing test was changed |
+| `npx tsc --noEmit` and `npm run build` in `web/` | Passed |
+| Production build against BSC testnet, without a wallet | `/shop` finds the shops and asks for a shop's wallet |
+
+- **Not tested:** a real queue at Zama. The error names come from the installed SDK's code, and nobody saved the real error of 24 December. Also not tested: these messages over real Nym, a real shop's wallet at the till, and the changed line in `nym-report.mjs`, because the Nym dry runs come later.
+- **Known limit:** if Zama gives no answer at all, the family waits up to four minutes before the rest of the record opens. A programme payment that is itself not finished still gives "Your record could not be opened. Try again."
 
 ## MetaMask test and shop documents
 
