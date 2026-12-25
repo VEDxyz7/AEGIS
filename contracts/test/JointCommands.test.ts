@@ -205,6 +205,25 @@ describe('Joint programme commands', function () {
     }
   });
 
+  it('asks Zama again when an answer is late, and names a reason without anything private', async () => {
+    const { reason, steady } = await import('../scripts/verify-joint.ts');
+    const key = '0x' + 'ab'.repeat(32),
+      lines: string[] = [];
+    const late = Object.assign(new Error(`Value ${key} is not ready, amount 12,300.5`), { name: 'DecryptionFailedError', cause: new Error('busy\nsecond line') });
+    let asked = 0;
+    const work = (failures: number) => async () => {
+      if (++asked <= failures) throw late;
+      return 'opened';
+    };
+    assert.equal(await steady(work(5), 1, (line) => lines.push(line)), 'opened');
+    assert.deepEqual([asked, lines.length], [6, 5]);
+    assert.equal(lines[0], 'No answer yet, try 1 of 6. DecryptionFailedError: Value 0x… is not ready, amount … (Error: busy)');
+    asked = 0;
+    await assert.rejects(steady(work(9), 1), { name: 'DecryptionFailedError' });
+    assert.equal(asked, 6);
+    assert.equal(reason(undefined), '');
+  });
+
   it('runs a small programme, resumes without a write and prints only public progress', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'aegis-joint-'));
     try {

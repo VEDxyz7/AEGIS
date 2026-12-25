@@ -19,14 +19,26 @@ async function grouped<T, R>(values: T[], work: (value: T) => Promise<R>, size =
   }
   return result;
 }
-/** One lost answer must not spoil a long check, so ask up to three times. The last failure still counts. */
-async function steady<T>(work: () => Promise<T>, pause = 3000): Promise<T> {
+/** What went wrong, in the words of the library. Addresses, hidden values and longer numbers are left out, because they could be private. */
+export function reason(error, depth = 0): string {
+  if (!error || depth > 3) return '';
+  const words = String(error.shortMessage ?? error.message ?? error)
+    .split('\n')[0]
+    .replace(/0x[0-9a-fA-F]{6,}/g, '0x…')
+    .replace(/\d[\d,.]{3,}/g, '…')
+    .slice(0, 160);
+  const cause = reason(error.cause, depth + 1);
+  return `${error.name ?? 'Error'}: ${words}${cause && ` (${cause})`}`;
+}
+/** One lost answer must not spoil a long check, so ask up to six times, for about a minute and a half. The last failure still counts. */
+export async function steady<T>(work: () => Promise<T>, pause = 3000, log = (_line: string) => {}): Promise<T> {
   for (let tries = 1; ; tries++) {
     try {
       return await work();
     } catch (error) {
-      if (tries === 3) throw error;
-      await wait(pause * tries);
+      if (tries === 6) throw error;
+      log(`No answer yet, try ${tries} of 6. ${reason(error)}`);
+      await wait(pause * 2 ** (tries - 1));
     }
   }
 }
@@ -120,7 +132,7 @@ export async function collectJointEvidence(ctx, state, demo: JointDemo, log = (_
     actual[label] = value;
     expected[label] = correct;
   };
-  const read = (who, items) => steady(() => jointRead(ctx, who, items));
+  const read = (who, items) => steady(() => jointRead(ctx, who, items), ctx.local ? 50 : 3000, log);
   const entries = await grouped(
     demo.rows.map((_, i) => i),
     (i) => en.entryOf(i)
@@ -266,7 +278,12 @@ export async function collectJointEvidence(ctx, state, demo: JointDemo, log = (_
       'persistAllowed',
       forbidden.flatMap((items, i) => items.flatMap(({ handle }) => who(i).map(({ address }) => [handle, address])))
     );
-    const probe = await attemptForbidden(() => jointRead(ctx, who(0)[0], forbidden[0]));
+    // Silence is not a refusal, so ask again until there is a real answer.
+    let probe = await attemptForbidden(() => jointRead(ctx, who(0)[0], forbidden[0]));
+    for (let tries = 1; probe === 'unverified' && tries < 5; tries++) {
+      await wait((ctx.local ? 50 : 3000) * tries);
+      probe = await attemptForbidden(() => jointRead(ctx, who(0)[0], forbidden[0]));
+    }
     put(
       `${label} denied private family and entry records`,
       { aclDenied: rights.every((v) => !v), probe },
@@ -293,7 +310,7 @@ export async function collectJointEvidence(ctx, state, demo: JointDemo, log = (_
     openReports.push(allowed.every((v) => v === asked));
     if (asked)
       openReports[a] &&= isDeepStrictEqual(
-        await publicJoint(ctx, [reportHandles[a].spent, reportHandles[a].people], ['uint64', 'uint64']),
+        await steady(() => publicJoint(ctx, [reportHandles[a].spent, reportHandles[a].people], ['uint64', 'uint64'])),
         reports[a]
       );
   }
@@ -301,7 +318,7 @@ export async function collectJointEvidence(ctx, state, demo: JointDemo, log = (_
     asked = ee.some((e) => e.name === 'RepeatsOpened');
   let repeatsChoice = shown === ZeroHash ? !asked : (await acl.isAllowedForDecryption(shown)) === asked;
   if (asked)
-    repeatsChoice &&= (await publicJoint(ctx, [shown], ['uint32']))[0] === BigInt(want.repeats >= 5 ? want.repeats : 0);
+    repeatsChoice &&= (await steady(() => publicJoint(ctx, [shown], ['uint32'])))[0] === BigInt(want.repeats >= 5 ? want.repeats : 0);
   put('Public totals follow authorised choice', [...openReports, repeatsChoice], [true, true, true, true]);
   const steps = demo.rows.map((row, i) => [
     ee.filter(
@@ -397,6 +414,7 @@ export async function verifyJoint(
     return { ok, metrics: found.metrics, gasStatus: found.gasStatus };
   } catch (error) {
     log(`The check could not finish. ${describe(error)}`);
+    log(`Reason: ${reason(error)}`);
     log('Joint verification complete: FAIL');
     return { ok: false, metrics: undefined, gasStatus: 'unverified' };
   }

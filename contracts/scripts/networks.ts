@@ -23,11 +23,38 @@ export const historyRpcs = () => [...new Set([process.env.AEGIS_BSC_LOG_RPC_URL 
   'https://bsc-prebsc-dataseed.bnbchain.org', 'https://bsc-testnet-rpc.publicnode.com'])];
 export const localRpc = () => process.env.AEGIS_LOCAL_RPC_URL || 'http://127.0.0.1:8545';
 
+/**
+ * Public servers sometimes leave an answer out, or send one short refusal for a whole packet of questions.
+ * Ask again for the missing answers only. A transaction is never repeated here: its own command checks what happened first.
+ */
+export class PatientProvider extends JsonRpcProvider {
+  pause = 1000;
+  async _send(payload) {
+    const questions = [payload].flat(),
+      answers = new Map<number, any>();
+    const missing = () => questions.filter(q => !answers.has(q.id));
+    const canRepeat = questions.every(q => !q.method.startsWith('eth_send') && q.method !== 'eth_chainId');
+    for (let tries = 1; ; tries++) {
+      const ask = missing();
+      try {
+        for (const answer of await super._send(ask.length === 1 ? ask[0] : ask)) {
+          if (ask.some(q => q.id === answer?.id)) answers.set(answer.id, answer);
+        }
+      } catch (error) {
+        if (!canRepeat || tries === 5) throw error;
+      }
+      if (!missing().length || !canRepeat || tries === 5) return [...answers.values()];
+      await new Promise(resolve => setTimeout(resolve, this.pause * 2 ** (tries - 1)));
+    }
+  }
+}
+
 /** Fail after 30 seconds and never retry network detection forever. Callers check eth_chainId themselves. */
 export function connect(url: string, chain: bigint, options = {}) {
   const request = new FetchRequest(url);
   request.timeout = 30_000;
-  return new JsonRpcProvider(request, Number(chain), { staticNetwork: true, cacheTimeout: -1, ...options });
+  // BNB's public server refuses more than 100 questions in one packet, so stay far below that.
+  return new PatientProvider(request, Number(chain), { staticNetwork: true, cacheTimeout: -1, batchMaxCount: 20, ...options });
 }
 
 export const historyServers = () => historyRpcs().map(url => connect(url, BSC_CHAIN, { batchMaxCount: 1 }));
