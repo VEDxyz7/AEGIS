@@ -682,8 +682,14 @@ export async function jointCommand(args = process.argv.slice(2), hooks: any = {}
     }
     if (['pay', 'full'].includes(command)) {
       if (!(await surely(() => aegis.locked()))) throw new OperatorError('Finish joint enrol first');
+      // Agencies must pay in before the programme closes. Zama's answers and the payments may come later, so nobody waits for an answer first.
       for (let a = 0; a < 3; a++) {
         if ((await aegis.roundOf(a)).status === 0n) await prepare(ctx, aegis, a, record);
+        await fund(ctx, aegis, small, a, record, false);
+      }
+      log('All three agencies have paid in. Next: Zama answers for each one. These answers may also come after closing.');
+      for (let a = 0; a < 3; a++) {
+        await surely(async () => (await aegis.roundOf(a)).status !== 0n);
         await fund(ctx, aegis, small, a, record);
       }
       await keep(aegis, undefined, batch('batch', 9), async (receipt) => {

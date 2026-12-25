@@ -165,6 +165,46 @@ describe('Joint programme commands', function () {
     }
   });
 
+  it('lets every agency pay in before it asks Zama, and finishes when the answers come after closing', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'aegis-joint-late-answers-'));
+    try {
+      await withNode(async () => {
+        const record = join(dir, 'joint.json'),
+          stages: string[] = [],
+          lines: string[] = [];
+        let stop = true;
+        const run = (command) =>
+          jointCommand([command, '--record', record], {
+            log: (line) => lines.push(line),
+            afterWrite: (stage) => {
+              stages.push(stage);
+              if (stop && stages.filter((s) => s === 'fund').length === 3) throw new Error('Zama is busy');
+            },
+          });
+        for (const command of ['start', 'enrol']) await run(command);
+        await assert.rejects(run('pay'), /Zama is busy/);
+        assert.equal(stages.includes('confirmFunding'), false, 'Nobody waited for an answer before all three had paid in');
+        // Zama answers only after the programme has closed.
+        const { connect, localRpc } = await import('../scripts/networks.ts');
+        const provider = connect(localRpc(), 31337n);
+        try {
+          await provider.send('evm_increaseTime', [7300]);
+          await provider.send('evm_mine', []);
+        } finally {
+          provider.destroy();
+        }
+        stop = false;
+        stages.length = 0;
+        await run('pay');
+        assert.deepEqual([stages.filter((s) => s === 'confirmFunding').length, stages.includes('fund')], [3, false]);
+        await run('close');
+        assert.equal(lines.at(-1), 'Programme complete. 1 test token = 1 UAH.');
+      });
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
   it('runs a small programme, resumes without a write and prints only public progress', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'aegis-joint-'));
     try {

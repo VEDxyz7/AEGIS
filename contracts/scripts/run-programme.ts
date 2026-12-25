@@ -108,7 +108,8 @@ export async function prepare(ctx, aegis, agency: number, record) {
   await resumeProvisioning(`deployments/prepare-${programme}-${agency}.json`, 97n, signer, ctx.provider, steps, record, `AGENCY_${agency + 1}`);
 }
 
-export async function fund(ctx, aegis, demo: Demo, agency: number, record) {
+/** Pays in, then submits Zama's answer. With `confirm` false it stops after paying in, because only that has a deadline. */
+export async function fund(ctx, aegis, demo: Demo, agency: number, record, confirm = true) {
   const signer = ctx.agencies[agency];
   const address = await signer.getAddress();
   const at = await aegis.getAddress();
@@ -128,7 +129,7 @@ export async function fund(ctx, aegis, demo: Demo, agency: number, record) {
     await write({ role, stage: 'fund', signer, record, closesAt: until,
       send: () => aegis.connect(signer).fund(encryptedValues[0], inputProof, gas), landed: statusIs(1n, 2n) });
   }
-  if (info.status === 1n) {
+  if (confirm && info.status === 1n) {
     const { clearValue, proof } = await relayer(() => ctx.fundingProof(info.funded));
     await write({ role: 'KEEPER', stage: 'confirmFunding', signer: ctx.keeper, record,
       send: () => aegis.confirmFunding(agency, clearValue, proof, gas), landed: statusIs(clearValue ? 2n : 0n) });
