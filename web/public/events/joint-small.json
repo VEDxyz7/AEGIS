@@ -3,7 +3,7 @@
   "address": "0xAE8b33DB6F328A986350367929efE75301b2e4A3",
   "token": "0xbD875FBC6048461f703691793049Da082CeF9e78",
   "startBlock": 150199196,
-  "throughBlock": 150211530,
+  "throughBlock": 150521035,
   "events": [
     {
       "name": "Enrolled",
@@ -1255,7 +1255,7 @@
     "desks": 3,
     "cards": 20,
     "comparisons": 132,
-    "repeats": null
+    "repeats": 6
   },
   "reports": [
     {

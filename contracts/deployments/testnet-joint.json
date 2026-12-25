@@ -4597,6 +4597,18 @@
       "hash": "0xbf9fb6359552d17f16088a215d6784c292d0049cb45717cf8ccb357614a05848",
       "block": 150507676,
       "gas": "407419"
+    },
+    {
+      "stage": "openReport",
+      "hash": "0x735afb2bdea032b76548a5af1828c07ca75e0fece0afdff52da8636adc6be0ff",
+      "block": 150520608,
+      "gas": "116200"
+    },
+    {
+      "stage": "openRepeats",
+      "hash": "0x40885390f52cc888d21f60b6b1447eb67167e15577d8a4b13f0881b3211c9a6a",
+      "block": 150520680,
+      "gas": "199141"
     }
   ],
   "intents": {

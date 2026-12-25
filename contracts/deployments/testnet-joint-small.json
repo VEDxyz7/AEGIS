@@ -811,6 +811,12 @@
       "hash": "0xbe95b3ad95ce8988eb6ea9e2d99d50452290153275de06a92891c7e42587c8d4",
       "block": 150207776,
       "gas": "116200"
+    },
+    {
+      "stage": "openRepeats",
+      "hash": "0x69871670e32ee909c0a82f808a6e803c4d996425132c3155801495d110b8741a",
+      "block": 150520742,
+      "gas": "199141"
     }
   ],
   "intents": {
