@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#fdf4e6">
+<title>AEGIS — The Impossible Room</title>
+<meta name="description" content="Many funders, one shared limit. Follow a sculpture through three angles and turn a payment receipt to see what each side can read.">
+<link rel="preload" href="Lora_400Regular_Italic.ttf" as="font" type="font/ttf" crossorigin>
+<link rel="preload" href="DMSans_700Bold.ttf" as="font" type="font/ttf" crossorigin>
+<link rel="icon" type="image/svg+xml" href="mark.svg">
+<style>
+@font-face{font-family:'DM Sans';src:url(DMSans_400Regular.ttf);font-weight:400;font-display:swap}
+@font-face{font-family:'DM Sans';src:url(DMSans_700Bold.ttf);font-weight:700;font-display:swap}
+@font-face{font-family:'DM Mono';src:url(DMMono_400Regular.ttf);font-weight:400;font-display:swap}
+@font-face{font-family:Lora;src:url(Lora_400Regular_Italic.ttf);font-style:italic;font-weight:400;font-display:swap}
+*{margin:0;padding:0;box-sizing:border-box}
+html{--ink:#161622;--paper:#fdf4e6;--blue:#0449e8;--hot:#ff461c;--edge:clamp(1.3rem,3.65vw,4rem);scrollbar-width:thin;scrollbar-color:var(--ink) var(--paper);background:var(--paper)}
+body{font:400 1rem/1.25 'DM Sans',sans-serif;color:var(--ink);overscroll-behavior-y:none}
+button,a{color:inherit;background:none;font:inherit;text-decoration:none;border:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
+:focus-visible{outline:2px solid currentColor;outline-offset:5px}
+.sr-only{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden;white-space:nowrap}
+header{position:fixed;z-index:3;top:max(env(safe-area-inset-top),clamp(1rem,3.75vh,2.75rem));left:var(--edge);right:var(--edge);display:flex;align-items:center;justify-content:space-between;gap:1rem;pointer-events:none}
+header a,header button{pointer-events:auto}
+header.dark{color:var(--paper)}
+.brand{font-weight:700;font-size:clamp(1.5rem,2.2vw,2.35rem);letter-spacing:-.055em;display:flex;align-items:center;gap:.43em}
+.brand img{width:1.36em;height:1.36em}
+.dark .brand img{filter:brightness(0) invert(.98) sepia(.13)}
+nav{display:flex;align-items:center;gap:clamp(1.25rem,3vw,3rem);font-size:clamp(.94rem,1.25vw,1.12rem);letter-spacing:-.02em}
+nav a{padding-block:.6em;position:relative}
+nav a::after{content:'';position:absolute;left:0;bottom:.27em;width:100%;height:2px;background:var(--blue);transform:scaleX(0);transform-origin:left;transition:transform .26s}
+.dark nav a::after{background:var(--hot)}
+nav a:hover::after,nav a[aria-current]::after{transform:scaleX(1)}
+#play{width:8.45em;display:flex;align-items:center;gap:.55em;padding:.65em 1.23em;border-radius:4em;border:1px solid currentColor;justify-content:center;font-size:.98em;letter-spacing:-.015em;transition:background .14s}
+#play svg{fill:currentColor;width:.8em;height:.85em}
+@media(hover:hover){#play:hover{background:var(--ink);color:var(--paper);border-color:var(--ink)}.dark #play:hover{background:var(--paper);color:var(--ink);border-color:var(--paper)}}
+main section{height:435vh;height:435svh;background:var(--paper)}
+main #banknote{height:240vh;height:240svh;background:var(--ink)}
+.frame{position:sticky;top:0;height:100vh;height:100dvh;overflow:hidden;isolation:isolate}
+canvas{position:absolute;inset:0;display:block;width:100%;height:100%}
+.footer{position:absolute;bottom:max(calc(env(safe-area-inset-bottom) + .65rem),3.7vh);width:100%;font:400 .77rem 'DM Mono',monospace;letter-spacing:.09em;text-transform:uppercase;display:flex;align-items:center;justify-content:space-between;padding:0 var(--edge);pointer-events:none}
+#banknote .footer{color:var(--paper)}
+.hint{display:flex;align-items:center;gap:.7rem;transition:opacity .25s}
+.scrollmark{height:1.45rem;width:.9rem;border:1.4px solid currentColor;border-radius:2rem;display:flex;justify-content:center}
+.scrollmark::before{content:'';width:.16rem;height:.35rem;border-radius:1rem;background:currentColor;transform:translateY(.23rem);animation:down 1.9s ease-in-out infinite}
+@keyframes down{0%,20%{transform:translateY(.23rem);opacity:1}80%,100%{transform:translateY(.78rem);opacity:0}}
+.track{position:fixed;bottom:0;left:0;right:0;height:3px;z-index:5;pointer-events:none}
+.track div{background:var(--hot);width:100%;height:100%;transform:scaleX(0);transform-origin:left}
+@media(max-width:700px){
+  html{--edge:5vw}
+  nav{gap:4vw;font-size:.93rem}.brand{font-size:1.28rem;gap:.34em}#play{width:2.65rem;height:2.65rem;padding:0}#play svg{width:1em;height:1em}
+  #action,.long{display:none}
+  .footer{font-size:.75rem;justify-content:center;bottom:max(calc(env(safe-area-inset-bottom) + .65rem),4.5vh)}.unit{display:none}
+}
+@media(max-height:540px) and (orientation:landscape){
+  header{top:2vh}.brand{font-size:1.18rem}nav{font-size:.88rem}#play{padding:.42em .9em}.footer{bottom:2vh}.unit{display:none}
+}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <a class="brand" href="#room" aria-label="AEGIS home"><img src="mark.svg" alt="" width="42" height="42">AEGIS</a>
+  <nav aria-label="Story">
+    <a href="#room" aria-current="location"><span class="long">The </span>Room</a>
+    <a href="#banknote">Banknote</a>
+    <button id="play" type="button" aria-label="Play story"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 1L15 8L3 15Z"/></svg><span id="action">Play story</span></button>
+  </nav>
+</header>
+<main>
+  <section id="room" aria-labelledby="title">
+    <div class="frame">
+      <h1 class="sr-only" id="title">AEGIS — The Impossible Room</h1>
+      <p class="sr-only">From the front, the pieces spell MANY for the many funders. From the side they spell ONE for the shared spending limit. From above they close into the AEGIS logo. Each funder can top up a household’s allowance without seeing its payment history.</p>
+      <canvas aria-hidden="true"></canvas>
+      <div class="footer" aria-hidden="true"><span class="unit">The Impossible Room</span><span class="hint"><span class="scrollmark"></span><span id="next">Scroll to explore</span></span></div>
+    </div>
+  </section>
+  <section id="banknote" aria-labelledby="second">
+    <div class="frame">
+      <h2 class="sr-only" id="second">One payment. Two views.</h2>
+      <p class="sr-only">The funder sees the request was processed. The household sees the amount of its second payment, 1,500 UAH in this example.</p>
+      <canvas aria-hidden="true"></canvas>
+      <div class="footer" aria-hidden="true"><span class="unit">Sample receipt</span><span class="hint"><span class="scrollmark"></span><span id="turn">Scroll to turn</span></span></div>
+    </div>
+  </section>
+</main>
+<div class="track" aria-hidden="true"><div></div></div>
+<noscript>Enable JavaScript to turn the sculpture and the banknote.</noscript>
+<script src="lattice.js"></script>
+<script src="kinetic.js"></script>
+<script src="story.js"></script>
+</body>
+</html>
