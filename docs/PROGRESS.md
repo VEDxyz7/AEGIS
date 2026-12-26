@@ -1,5 +1,22 @@
 # Progress
 
+## New look of the website — 27 December 2026
+
+Look, words and motion only. No protected file changed, nothing was sent to a public network, and nothing was committed. [How it is built](WEB_APP.md#the-look) · [Pictures](screenshots/polish)
+
+| Check | Result |
+| --- | --- |
+| Before the first change | 175 contract, 7 simulation and 87 browser tests passed, and the site built |
+| After it, browser tests in three parts at the same time, each in its own copy | 102 passed: the same 87, 8 for Home and 7 for "Switch network" |
+| `sh design/check-backend.sh` on the finished code | RESULT: everything passed |
+| Speed of the scroll, production build, Chrome on an Apple M4, 1440 × 900 at 2x | 95 of 100 pictures under 9.6 ms with the graphics card finished, slowest 21.4 ms. No picture was missed in 420, also with the processor slowed 4 times |
+| `nym-report.mjs --probe` on the production build, before the last small style changes | 4 of 5 visits connected over real Nym. The address was cleared and every escape was blocked in those 4. One could not connect |
+| Keyboard | Every stop on every page is visible and has an outline, at 1440 and 390 px |
+
+- **Changed on purpose:** the title that `workspace.spec.ts` looks for on Home is now "One shared limit. No shared records." On the till, the answer now stands right under its input. Activity shows the first rows and a button for the rest; all rows stay in the page.
+- **Missing files:** `docs/POLISH.md` and `docs/brand/aegis-logo.svg` are not in the project or on GitHub. The logo comes from `design/impossible-room/mark.svg`. Of the five small fixes in `POLISH.md`, only "Switch network" is known and done.
+- **Not tested:** a real phone, Safari, Firefox, a screen reader, a computer with a weak graphics card, and "Switch network" with a real MetaMask.
+
 ## Uniform shop fees and checker — 24 December 2026
 
 - User decision: shop cards pay their own native fee. `shops sponsor` is retired; the earlier sponsor-probe question is superseded. [Current commands](SPENDING.md#live-checklist--yash-executes-writes)

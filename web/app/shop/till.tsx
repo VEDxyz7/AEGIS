@@ -6,6 +6,8 @@ import { money, wallet, withDemoFamily, withWallet, type Address, type WalletSes
 import { isNotReady } from '../family';
 import { pause } from '../family/cash';
 import { readPayment } from '../shopcode';
+import { Logo } from '../logo';
+import { switchNetwork } from '../network';
 import { CENT, loadShops, shopName, shopsContract, wholeCents, type Shops } from '../shops';
 
 type Props = { chainId: number; rpc: string; file: string; demoShops: { key: string; number: number }[] };
@@ -70,6 +72,13 @@ export default function Till({ chainId, rpc, file, demoShops }: Props) {
     if (!number) throw new Error('stranger');
     return { number, address };
   }, leave);
+  /** The wallet then reports its new network, and the till starts again. */
+  async function changeNetwork() {
+    const source = wallet();
+    if (!source) return;
+    try { await switchNetwork(source, chainId, rpc); setProblem(''); }
+    catch (error) { setProblem((error as { code?: unknown }).code === 4001 ? 'You declined the wallet request. You can try again.' : 'The request could not be completed. Try again.'); }
+  }
   const session = <T,>(work: (session: WalletSession) => Promise<T>) => who!.key ? withDemoFamily({ rpc, chainId }, who!.key, work) : withWallet({ rpc, chainId }, who!.address!, work);
   /**
    * Opens this shop's part of 20 payments in a row: the latest 20, or an older group such as 21 to 40. The servers that answer can see
@@ -116,17 +125,17 @@ export default function Till({ chainId, rpc, file, demoShops }: Props) {
       <p>Connect the shop’s wallet to open its payments.</p>
       <div className="private-actions"><button disabled={busy} onClick={() => void connect()}>Connect the shop’s wallet</button>
         {demoShops.map(shop => <button key={shop.number} className="outline" onClick={() => leave(shop)}>View as {shopName(shops, shop.number)}</button>)}</div></>}
-    {problem && <p className="error" role="alert">{problem}</p>}
+    {problem && <p className="error" role="alert">{problem}{problem === problems.network && <> <button className="outline" onClick={() => void changeNetwork()}>Switch network</button></>}</p>}
     {who && <>
       <h2>{shopName(shops, who.number)}</h2>
       {who.key && <p className="notice">This is a demo shop. It uses a public test key that can only open this shop’s own numbers.</p>}
       <form className="form" onSubmit={check}><label>Payment number<input ref={input} inputMode="numeric" autoComplete="off"/></label>
         <button disabled={busy}>Check this payment</button></form>
+      {busy && <p className="status working" role="status">Checking access and decrypting. Approve the request if your wallet asks.</p>}
+      {answer && <p className="answer" role="status">{answer}</p>}
       <h3>Latest payments</h3>
       <p>Opens this shop’s part of the latest {TOGETHER} payments to all shops.</p>
       <button disabled={busy} onClick={() => void showLatest()}>Show my payments</button>
-      {busy && <p className="status" role="status">Checking access and decrypting. Approve the request if your wallet asks.</p>}
-      {answer && <p className="statement" role="status">{answer}</p>}
       {latest && <><p>Waiting for the next pay-out: {money(latest.waiting)}</p>
         {latest.rows.length ? <table className="plain"><thead><tr><th scope="col">Payment</th><th scope="col">Amount</th><th scope="col">Time</th></tr></thead>
           <tbody>{latest.rows.map(({ number, amount, time }) => <tr key={number}><th scope="row">{number}</th><td>{money(amount)}</td><td>{formatTime(time)}</td></tr>)}</tbody></table>
@@ -138,7 +147,7 @@ export default function Till({ chainId, rpc, file, demoShops }: Props) {
 function Frame({ chainId, children }: { chainId: number; children: React.ReactNode }) {
   return <>
     <a className="skip" href="#content">Skip to content</a>
-    <header className="mast"><div className="mast-inner"><a className="brand" href="/">AEGIS</a><a className="back" href="/">Back to the main site</a></div></header>
+    <header className="mast"><div className="mast-inner"><a className="brand" href="/"><Logo/>AEGIS</a><a className="back" href="/">Back to the main site</a></div></header>
     <main id="content" className="workspace family-page">
       <h1>Shop till</h1>
       <p className="labels">{chainId === 31337 ? 'Local rehearsal' : 'BSC testnet'}. Made-up shops and test money. 1 test token = 1 UAH.</p>

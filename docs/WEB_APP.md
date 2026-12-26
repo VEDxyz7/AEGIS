@@ -1,6 +1,6 @@
 # Web app specification
 
-The site opens on **Home**, which explains the problem, one worked example, the simulation’s lead case and who can see what. **Activity**, **Registrar**, **Agency** and **Family** share a programme selector and network label. Home and Activity need no wallet. The other screens use the connected wallet for authorisation. Check the selected programme, chain ID and contract address before enabling actions. Label demo pages **Synthetic households**, **Test money · 1 test token = 1 UAH**, and **Demo timing · shortened recovery and sweep delays**, with the configured minutes beside the relevant timestamps. Show local rehearsals as local and use **BSC testnet** only for chain 97.
+The site opens on **Home**: a sculpture and a banknote that follow the scroll, then the main claim, one worked example, what keeps it private, the simulation’s lead case and who can see what. [How it is built](#the-look) **Activity**, **Registrar**, **Agency** and **Family** share a programme selector and network label. Home and Activity need no wallet. The other screens use the connected wallet for authorisation. Check the selected programme, chain ID and contract address before enabling actions. Label demo pages **Synthetic households**, **Test money · 1 test token = 1 UAH**, and **Demo timing · shortened recovery and sweep delays**, with the configured minutes beside the relevant timestamps. Show local rehearsals as local and use **BSC testnet** only for chain 97.
 
 ## Registrar
 
@@ -86,6 +86,22 @@ The programme list adds a joint programme only when its file is in `public/event
 | Registrar | No form. Three desks registered the cards. |
 | Agency | After settlement, the agency opens its own two numbers in private. It can then publish them with `openReport()`, after a second question. |
 | Family | A card with the hidden size zero gets its own explanation and no amounts. |
+
+## The look
+
+The rules are in [DESIGN](../DESIGN.md). Colours, type and space are CSS variables at the top of `web/app/workspace.css`, and every page uses them. Fonts and their licences are in `web/app/fonts/`.
+
+| File | What it does |
+| --- | --- |
+| `web/app/logo.tsx` | The logo's shapes, once. The header, the sculpture and the banknote use them. `icon.svg` is the browser tab's copy. |
+| `web/app/home/timeline.ts` | Turns the scroll position into a view. The same position always gives the same picture. |
+| `web/app/home/sculpture.ts` | Three.js: one group of 2,248 blocks and one small shader. Loaded only on Home, after the first text. |
+| `web/app/home/banknote.ts` | The banknote, on a plain canvas. |
+| `web/app/home/story.tsx` | Starts and removes the scene. Without WebGL, or with less motion, it shows still pictures and the same words. |
+| `design/stills/make.mjs` | Makes those still pictures again. Run it after a change to the scene. |
+| `web/app/network.ts` | "Switch network". It uses `wallet_switchEthereumChain`, and `wallet_addEthereumChain` if the wallet does not know the network. It never sends a transaction. |
+
+Never import `web/app/home/` or Three.js in `/family`, `/gifts`, `/gifts/check` or `/shop`. A test checks this.
 
 ## Session privacy
 

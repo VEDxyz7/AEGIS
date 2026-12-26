@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Wallet, computeAddress, isHexString } from 'ethers';
 import { contract, money, rpcProvider, type Programme } from '../chain';
+import { Logo } from '../logo';
 import { hiddenPayment } from '../shopcode';
 import { loadShops, wholeCents, type Shops } from '../shops';
 import { confirmCash, confirmPayment, feeOnCard, prepareCash, preparePayment, sendOnce, SMALLEST_PAYMENT_GAS, type Order } from './cash';
@@ -182,7 +183,7 @@ export default function FamilyPage({ chainId, rpc, logRpc, sponsorRpc, programme
   const local = chainId === 31337;
   return <>
     <a className="skip" href="#content">Skip to content</a>
-    <header className="mast"><div className="mast-inner"><a className="brand" href="/">AEGIS</a><a className="back" href="/">Back to the main site</a></div></header>
+    <header className="mast"><div className="mast-inner"><a className="brand" href="/"><Logo/>AEGIS</a><a className="back" href="/">Back to the main site</a></div></header>
     <main id="content" className="workspace family-page">
       <h1>Your support</h1>
       <p className="labels">{local ? 'Local rehearsal' : 'BSC testnet'}. Made-up families and test money. 1 test token = 1 UAH.</p>
@@ -204,7 +205,7 @@ export default function FamilyPage({ chainId, rpc, logRpc, sponsorRpc, programme
         <p className="hint" id="pin-help">{secondTry && 'The page changed to another private route, so it needs your PIN again. '}It has 8 digits, in two groups of four.</p>
         {pinState === 'wrong' && <p className="error" role="alert">That PIN isn’t right. Try again.</p>}
         <button disabled={pin.length !== PIN_DIGITS || pinState === 'checking'}>{pinState === 'checking' ? 'Checking' : 'Open my record'}</button></form>}
-      {phase === 'ready' && key && !record && !problem && <p className="status" role="status">Opening your record. Over the private connection this can take a minute or two.</p>}
+      {phase === 'ready' && key && !record && !problem && <p className="status working" role="status">Opening your record. Over the private connection this can take a minute or two.</p>}
       {problem && phase === 'ready' && <p className="error" role="alert">{problem} {!place.current && problem.startsWith('This') ? null : <button className="text" onClick={() => void read(key!, demo)}>Try again</button>}</p>}
 
       {record && <>
@@ -222,7 +223,7 @@ export default function FamilyPage({ chainId, rpc, logRpc, sponsorRpc, programme
                 {cash.step === 'error' && <><p className="error" role="alert">{cash.text}</p>{cash.words && <p className="hash">The sponsor’s answer: {cash.words}</p>}</>}
                 <button disabled={phase !== 'ready' || !free || !hasWallet} onClick={() => { setCash({ step: 'ask' }); greet(); }}>Get my cash</button></>}
               {(cashStep === 'ask' || cashStep === 'sending') && <><p>Give all the money in your wallet ({money(wholeCents(record.wallet ?? 0n))}) to {SHOP}? They pay you in cash and will see the amount. Other people can see that this wallet collected, but not how much.</p>
-                {cash.step === 'sending' && <p className="status" role="status">{demo ? 'Preparing the transfer.' : 'Sending and waiting for confirmation. Keep this page open.'}</p>}
+                {cash.step === 'sending' && <p className="status working" role="status">{demo ? 'Preparing the transfer.' : 'Sending and waiting for confirmation. Keep this page open.'}</p>}
                 <div className="private-actions"><button disabled={!free || phase !== 'ready'} onClick={() => void giveCash()}>Yes, give it to {SHOP}</button>
                   <button className="text" disabled={cash.step === 'sending'} onClick={() => setCash({ step: 'start' })}>Not now</button></div></>}
               {cash.step === 'waiting' && <><p className="notice" role="status">Your transfer was sent, and the answer has not arrived yet. Checking again cannot pay twice.</p>

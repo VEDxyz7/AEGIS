@@ -5,7 +5,7 @@ import { Contract, JsonRpcProvider } from 'ethers';
 const fixtures = () => JSON.parse(readFileSync('.playwright-fixture.json', 'utf8'));
 const shot = '../docs/screenshots';
 const names = ['Amber Commons', 'Birch Relief', 'Cedar Table'];
-const labels = { Home: 'Duplicate checks stop the second payment. AEGIS gets it right.', Activity: 'Programme activity', Registrar: 'Enrol families', Agency: 'Fund a round', Family: 'Your support' };
+const labels = { Home: 'One shared limit. No shared records.', Activity: 'Programme activity', Registrar: 'Enrol families', Agency: 'Fund a round', Family: 'Your support' };
 
 async function bridge(page: Page) {
   const data = fixtures();

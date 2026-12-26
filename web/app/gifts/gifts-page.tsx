@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { rpcProvider } from '../chain';
+import { Logo } from '../logo';
 import { answerText, giftsContract, loadRound, rateText, taz } from './round';
 
 type Result = { address: string; count: bigint; closed: boolean; rate: bigint; opened: boolean; total: bigint; answer: bigint };
@@ -26,16 +27,16 @@ export default function GiftsPage({ chainId, rpc, file }: { chainId: number; rpc
 
   return <>
     <a className="skip" href="#content">Skip to content</a>
-    <header className="mast"><div className="mast-inner"><a className="brand" href="/">AEGIS</a><a className="back" href="/">Back to the main site</a></div></header>
+    <header className="mast"><div className="mast-inner"><a className="brand" href="/"><Logo/>AEGIS</a><a className="back" href="/">Back to the main site</a></div></header>
     <main id="content" className="workspace family-page">
       <h1>Private gifts</h1>
       <p className="intro">Donors give in Zcash, so nobody can see who gave. Each donor can check that their own gift was counted. Everyone can check that families were paid at least the full value of the gifts.</p>
       <p className="labels">{chainId === 31337 ? 'Local rehearsal' : 'BSC testnet'}. The agency is made up, the coins are test coins and the exchange rate is made up.</p>
-      {state === 'loading' && <p role="status">Loading the gift round.</p>}
+      {state === 'loading' && <p className="loading" role="status">Loading the gift round.</p>}
       {state === 'none' && <p className="notice">No gift round is live yet.</p>}
       {state === 'failed' && <p className="error" role="alert">The gift round could not be loaded. <button className="text" onClick={load}>Try again</button></p>}
       {typeof state === 'object' && <section aria-labelledby="result"><h2 id="result">Public result</h2>
-        <p className="statement">{answerText(state.answer)}</p>
+        <p className="statement spoken">{answerText(state.answer)}</p>
         <table className="plain"><tbody>
           <tr><th scope="row">Gifts counted</th><td>{String(state.count)}</td></tr>
           <tr><th scope="row">Counting</th><td>{state.closed ? 'Closed' : 'Still open'}</td></tr>

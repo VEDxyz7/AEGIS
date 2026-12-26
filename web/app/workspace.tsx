@@ -9,6 +9,9 @@ import { readFamily, tryAnotherFamily, type Attempt, type FamilyData } from './f
 import { Home } from './home';
 import { jointAbi, readOpened, reportText, type JointData, type Report } from './joint';
 import { JointPanel } from './joint-panel';
+import { Logo } from './logo';
+import { MoreRows } from './more-rows';
+import { switchNetwork } from './network';
 
 type View = 'Home' | 'Activity' | 'Registrar' | 'Agency' | 'Family';
 type Round = { status: bigint; next: bigint; covered: Address; funded: Address };
@@ -48,7 +51,7 @@ function Waiting({ text }: { text: string }) {
     const timer = setInterval(() => setSeconds(value => value + 1), 1000);
     return () => clearInterval(timer);
   }, []);
-  return <p className="status"><span role="status">{text}</span> <span className="elapsed" aria-hidden="true">{seconds} s</span></p>;
+  return <p className="status working"><span role="status">{text}</span> <span className="elapsed" aria-hidden="true">{seconds} s</span></p>;
 }
 
 type Props = { chainId: number; rpc: string; logRpc: string; programmes: Programme[]; demoKey?: string };
@@ -232,6 +235,14 @@ export default function Workspace({ chainId, rpc, logRpc, programmes, demoKey }:
     } catch (error) { setProblem(message(error)); }
   }
 
+  /** The wallet then reports its new network, and the page starts again from there. */
+  async function changeNetwork() {
+    const source = wallet();
+    if (!source) return;
+    setProblem('');
+    try { await switchNetwork(source, chainId, rpc); } catch (error) { setProblem(message(error)); }
+  }
+
   async function run<T>(perform: (progress: (step: Step) => void) => Promise<T>, apply?: (value: T) => void, success = '', update = true) {
     const current = generation.current;
     if (request.current) {
@@ -357,12 +368,12 @@ export default function Workspace({ chainId, rpc, logRpc, programmes, demoKey }:
   const contractUrl = chainId === 97 && configured ? `https://testnet.bscscan.com/address/${programme.address}` : undefined;
   return <>
     <a className="skip" href="#content">Skip to content</a>
-    <header className="mast"><div className="mast-inner"><span className="brand">AEGIS</span><nav aria-label="Programme screens">
+    <header className={view === 'Home' ? 'mast floating' : 'mast'}><div className="mast-inner"><span className="brand"><Logo/>AEGIS</span><nav aria-label="Programme screens">
       {tabs.map(tab => <button key={tab} aria-current={view === tab ? 'page' : undefined} onClick={() => selectView(tab)}>{tab}</button>)}
     </nav><button className="outline connect" onClick={() => { if (account) { clear(); setAccount(''); } else void connect(); }}>
       {account ? 'Hide wallet' : 'Connect wallet'}</button></div></header>
-    <main id="content" className="workspace">
-      {view === 'Home' ? <Home contractUrl={contractUrl} onActivity={() => selectView('Activity')} demo={demoReady}/> : <>
+    <main id="content" className={view === 'Home' ? 'home-page' : 'workspace'}>
+      {view === 'Home' ? <Home contractUrl={contractUrl} onActivity={() => selectView('Activity')} demo={demoReady} network={chainId === 97 ? 'BSC testnet' : 'Local rehearsal'}/> : <>
       <div className="scope"><label>Programme <select aria-label="Programme" value={selection} onChange={e => selectProgramme(Number(e.target.value))}>
         {programmes.map((p, i) => <option key={p.label} value={i}>{p.label}</option>)}</select></label>
         <span>{chainId === 97 ? 'BSC testnet' : 'Local rehearsal'}</span>{account && <span className="wallet">Wallet {account.slice(0, 6)}…{account.slice(-4)}</span>}
@@ -372,9 +383,9 @@ export default function Workspace({ chainId, rpc, logRpc, programmes, demoKey }:
       {problem && <p className="error" role="alert">{problem} <button className="text" onClick={() => { setProblem(''); void refresh(true); }}>Dismiss</button></p>}
       {view !== 'Home' && refreshProblem && <p className="error" role="alert">Updates paused. {summary && 'You are seeing the last saved activity. '}<button className="text" onClick={() => void refresh(true)}>Retry</button></p>}
       {busy && <Waiting key={busy} text={busy}/>}{notice && <p className="status" role="status">{notice}</p>}
-      {(['Registrar', 'Agency', 'Family'] as View[]).includes(view) && !demo && account && network !== chainId && <p className="error" role="alert">Switch your wallet to the programme network to continue.</p>}
+      {(['Registrar', 'Agency', 'Family'] as View[]).includes(view) && !demo && account && network !== chainId && <p className="error" role="alert">Switch your wallet to the programme network to continue. <button className="outline" onClick={() => void changeNetwork()}>Switch network</button></p>}
       {view !== 'Home' && !aegis && <p className="notice">This programme has not been published yet.</p>}
-      {view !== 'Home' && aegis && !state && !summary && !refreshProblem && <p role="status">Loading programme activity…</p>}
+      {view !== 'Home' && aegis && !state && !summary && !refreshProblem && <p className="loading" role="status">Loading programme activity…</p>}
 
       {view === 'Activity' && <section><h1>Programme activity</h1>
         <p className="intro">Every row looks the same on purpose. Each enrolled {row} gets the same step in every round, even when that agency does not cover it and the hidden amount is zero. This record shows progress, not who was paid.</p>
@@ -382,12 +393,12 @@ export default function Workspace({ chainId, rpc, logRpc, programmes, demoKey }:
           <dl className="summary"><div><dt>{programme.joint ? 'Cards' : 'Enrolled families'}</dt><dd>{count}</dd></div><div><dt>{Row} list</dt><dd>{state?.locked || summary.locked ? 'Locked' : 'Open'}</dd></div>
             <div><dt>Closes</dt><dd>{state ? formatDate(state.close) : 'Loading…'}</dd></div></dl>
           <div className="section-head"><h2>Steps completed</h2><span><b className="mark solid"/> Processed <b className="mark"/> Pending</span></div>
-          {count ? <div className="grid-scroll" tabIndex={0} role="group" aria-label={`${Row} activity grid`}><table><thead><tr><th scope="col">{Row}</th>
+          {count ? <MoreRows key={programme.address} count={count} rows={rows}><div className="grid-scroll" tabIndex={0} role="group" aria-label={`${Row} activity grid`}><table className="ledger"><thead><tr><th scope="col">{Row}</th>
             {columns.map(i => { const { status, next } = summary.round(i); return <th scope="col" key={i}>{names[i]}<small>{state?.active === i && status === 2 ? 'Processing' : statusLabels[status]} · {next}/{count}</small></th>; })}</tr></thead>
             <tbody>{Array.from({ length: count }, (_, h) => <tr key={h}><th scope="row">{Row} {String(h + 1).padStart(2, '0')}</th>
               {columns.map(i => {
                 const done = summary.markers.has(`${h}:${i}`); return <td key={i}><span className={done ? 'mark solid' : 'mark'} aria-label={done ? 'Processed' : 'Pending'} role="img"/></td>;
-              })}</tr>)}</tbody></table></div> : <p className="notice">No {rows} are enrolled yet.</p>}
+              })}</tr>)}</tbody></table></div></MoreRows> : <p className="notice">No {rows} are enrolled yet.</p>}
           <div className="bottom-line"><span>{summary.swept ? 'Leftover money moved to the relief treasury' : 'Leftover money has not moved yet'}</span>
             <span>{summary.order.length ? `${summary.order.length} confirmed rounds` : 'No confirmed rounds yet'}</span>
             {contractUrl && <a href={contractUrl} target="_blank" rel="noreferrer">Public contract</a>}</div>
@@ -407,7 +418,7 @@ export default function Workspace({ chainId, rpc, logRpc, programmes, demoKey }:
         <p>Three desks registered the cards in this programme. A contract then compared the cards on encrypted data and locked the list.</p>
         <p>Nobody can add a card here.</p></section>}
       {view === 'Registrar' && !programme.joint && <section><h1>Enrol families</h1><p className="intro">Add the wallets approved for this programme, then lock the roster.</p>
-        {!connected ? <div className="empty"><p>Connect the registrar wallet.</p><p>The registrar is independent of the agencies. It checks each family once, enters its size and which agencies cover it, then locks the list. Those answers are encrypted before they leave the browser.</p></div> : !ready ? <p role="status">Loading programme status…</p> : !ownRegistrar ? <p>This wallet cannot enrol families.</p> :
+        {!connected ? <div className="empty"><p>Connect the registrar wallet.</p><p>The registrar is independent of the agencies. It checks each family once, enters its size and which agencies cover it, then locks the list. Those answers are encrypted before they leave the browser.</p></div> : !ready ? <p className="loading" role="status">Loading programme status…</p> : !ownRegistrar ? <p>This wallet cannot enrol families.</p> :
           <div className="split"><div>{state?.locked ? <p className="notice">The roster is locked. No more wallets can be added.</p> :
             <form onSubmit={enrol} className="form"><label>Family wallet<input value={address} onChange={e => setAddress(e.target.value)} placeholder="Wallet address" required autoComplete="off" /></label>
               <label>Household size<input type="number" min="0" max="255" value={size} onChange={e => setSize(e.target.value)} required aria-describedby="size-help" /></label>
@@ -424,7 +435,7 @@ export default function Workspace({ chainId, rpc, logRpc, programmes, demoKey }:
         {!connected ? <div className="empty"><p>Connect your agency wallet.</p>
           <ol><li>See how many people you cover in total. You never see which {rows} they are.</li>
             <li>Offer one amount per person. The contract collects your deposit and tops up each covered {row} to its limit.</li>
-            <li>After closing, open your own refund. It is released only when it cannot reveal a single {row}’s payment.</li></ol></div> : !ready || !role ? <p role="status">Checking wallet access…</p> : !round || !state ? <p>This wallet is not an agency in the selected programme.</p> :
+            <li>After closing, open your own refund. It is released only when it cannot reveal a single {row}’s payment.</li></ol></div> : !ready || !role ? <p className="loading" role="status">Checking wallet access…</p> : !round || !state ? <p>This wallet is not an agency in the selected programme.</p> :
           <><dl className="summary"><div><dt>Per-person limit</dt><dd>{money(state.cap)}</dd></div><div><dt>Round status</dt><dd>{statusLabels[Number(round.status)]}</dd></div><div><dt>Wallets processed</dt><dd>{Number(round.next)} / {state.count}</dd></div></dl>
             <p className="agency-context">Closes {formatDate(state.close)}
               {round.status === 0n && state.now < state.close && ` · Token approval ${approved === undefined ? 'unavailable' : approved ? 'active' : 'needed'}`}
@@ -462,7 +473,7 @@ export default function Workspace({ chainId, rpc, logRpc, programmes, demoKey }:
           {demoReady && <><h2>Demo family</h2><p>No wallet needed. It uses a public test key for a synthetic family.</p>
             <p><a href="/family?demo">Open it over a private connection</a></p>
             <button className="outline" onClick={viewDemo} disabled={!!busy}>View as a demo family</button><p className="small">Normal connection. The servers that answer can see your internet address. It is here for comparison.</p></>}</div>
-          : !ready || !role ? <p role="status">Checking wallet access…</p> : !role.enrolled ? <p>This wallet is not enrolled in the selected programme.</p>
+          : !ready || !role ? <p className="loading" role="status">Checking wallet access…</p> : !role.enrolled ? <p>This wallet is not enrolled in the selected programme.</p>
           : !family && <button disabled={!!busy} onClick={revealFamily}>View my payments</button>)}
         {demo && !family && !busy && <button onClick={viewDemo}>View as a demo family</button>}
         {family && <>{programme.joint && family.size === 0n ? <p className="notice">This card has no limit of its own. If you registered at another desk, your money is on your first card. If not, ask the desk to check it.</p> : <>

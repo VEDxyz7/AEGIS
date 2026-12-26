@@ -1,4 +1,6 @@
 import simulation from './simulation.json';
+import { Story } from './home/story';
+import './home/home.css';
 
 const LIMIT = 12_300, FIRST = 10_800;
 const uah = (amount: number) => `UAH ${amount.toLocaleString('en-GB')}`;
@@ -16,52 +18,81 @@ const access = [
 ];
 const share = (amount: number) => `${amount / (FIRST + LIMIT) * 100}%`;
 
-export function Home({ contractUrl, onActivity, demo }: { contractUrl?: string; onActivity: () => void; demo: boolean }) {
+export function Home({ contractUrl, onActivity, demo, network }: { contractUrl?: string; onActivity: () => void; demo: boolean; network: string }) {
   return <div className="home">
-    <section className="lead">
-      <h1>Duplicate checks stop the second payment. AEGIS gets it right.</h1>
-      <p className="claim">Overlap is a proven, multi-million-dollar problem. Today’s fix exposes families’ records and can cut off people who are still owed money. AEGIS stops the overlap without doing either.</p>
-      <div className="actions">
-        {/* A plain link, because the family page's browser rules start with a full page load. */}
-        {demo && <a className="button" href="/family?demo">View as a demo family</a>}
-        <button className={demo ? 'outline' : undefined} onClick={onActivity}>See live activity</button>
-        {contractUrl && <a href={contractUrl} target="_blank" rel="noreferrer">Public contract</a>}
+    <Story>
+      <h1 id="title">One shared limit. <br/>No shared records.</h1>
+      <div className="start">
+        <div className="actions">
+          {/* A plain link, because the family page's browser rules start with a full page load. */}
+          {demo && <a className="button" href="/family?demo">View as a demo family</a>}
+          <button className={demo ? 'outline' : undefined} onClick={onActivity}>See live activity</button>
+        </div>
+        <p className="labels">Made-up families and test money. {network}.</p>
       </div>
-    </section>
+    </Story>
 
-    <section aria-labelledby="example">
-      <h2 id="example">One person, two agencies</h2>
-      <p>The programme limit is {uah(LIMIT)} for one person. A family of one has already received {uah(FIRST)}. A second agency then offers {uah(LIMIT)}.</p>
-      <div className="outcomes">
-        <p className="limit-label" aria-hidden="true"><span style={{ left: share(LIMIT) }}>Limit {uah(LIMIT)}</span></p>
-        {outcomes.map(({ name, second, result }) => <div className="outcome" key={name}>
-          <h3>{name}</h3>
-          <div className="bar" aria-hidden="true">
-            <span className="first" style={{ width: share(FIRST) }}/>
-            <span className="within" style={{ width: share(Math.min(second, LIMIT - FIRST)) }}/>
-            <span className="over" style={{ width: share(Math.max(0, FIRST + second - LIMIT)) }}/>
-            <i style={{ left: share(LIMIT) }}/>
-          </div>
-          <p>{result}</p>
-        </div>)}
-        <p className="key" aria-hidden="true"><span><b className="first"/> First payment</span><span><b className="within"/> Second, within the limit</span><span><b className="over"/> Over the limit</span></p>
-      </div>
-    </section>
+    <div className="calm">
+      <section className="claim" aria-labelledby="claim">
+        <h2 id="claim">Duplicate checks stop the second payment. AEGIS gets it right.</h2>
+        <p>Overlap is a proven, multi-million-dollar problem. Today’s fix exposes families’ records and can cut off people who are still owed money. AEGIS stops the overlap without doing either.</p>
+      </section>
 
-    <section aria-labelledby="scale">
-      <h2 id="scale">The same three rules at scale</h2>
-      <p>In a simulation matched to WFP’s published totals, AEGIS stopped the same overlap without showing any agency another’s records.</p>
-      <div className="table-scroll" tabIndex={0} role="group" aria-label="Simulation results"><table className="plain"><thead><tr><th scope="col">Rule</th><th scope="col">Paid above the limit</th><th scope="col">Still owed to families</th><th scope="col">Records shown to other agencies</th></tr></thead>
-        <tbody>{simulation.policies.map(policy => <tr key={policy.policy}><th scope="row">{policy.policy}</th>
-          <td>{uah(policy.aboveLimit.median)}</td><td>{uah(policy.stillOwed.median)}</td><td>{policy.visibleRecords.median}</td></tr>)}</tbody></table></div>
-      <p className="small">Middle result of {simulation.runs} runs with {simulation.households.toLocaleString('en-GB')} synthetic families, {simulation.overlapHouseholds} of them offered aid twice. The overlap total comes from WFP’s 2022 Ukraine figures, scaled down 1,000 times. Family sizes are our assumption, and so is a partial first payment of {simulation.firstShare}% for {simulation.partialShare}% of the overlapping families. “Shared records” is our model of a duplicate check, not a description of a real system. The zeros for AEGIS follow from its payment rule. They are not a finding.</p>
-    </section>
+      <section aria-labelledby="example">
+        <h2 id="example">One person, two agencies</h2>
+        <p className="lead">The programme limit is {uah(LIMIT)} for one person. A family of one has already received {uah(FIRST)}. A second agency then offers {uah(LIMIT)}.</p>
+        <div className="outcomes">
+          <p className="limit-label" aria-hidden="true"><span style={{ left: share(LIMIT) }}>Limit {uah(LIMIT)}</span></p>
+          {outcomes.map(({ name, second, result }) => <div className="outcome" key={name}>
+            <h3>{name}</h3>
+            <div className="bar" aria-hidden="true">
+              <span className="first" style={{ width: share(FIRST) }}/>
+              <span className="within" style={{ width: share(Math.min(second, LIMIT - FIRST)) }}/>
+              <span className="over" style={{ width: share(Math.max(0, FIRST + second - LIMIT)) }}/>
+              <i style={{ left: share(LIMIT) }}/>
+            </div>
+            <p>{result}</p>
+          </div>)}
+          <p className="key" aria-hidden="true"><span><b className="first"/> First payment</span><span><b className="within"/> Second, within the limit</span><span><b className="over"/> Over the limit</span></p>
+        </div>
+      </section>
 
-    <section aria-labelledby="access">
-      <h2 id="access">Who can see what</h2>
-      <div className="table-scroll" tabIndex={0} role="group" aria-label="Who can see what"><table className="plain"><thead><tr><th scope="col">Who</th><th scope="col">Can see</th><th scope="col">Cannot see</th></tr></thead>
-        <tbody>{access.map(([who, can, cannot]) => <tr key={who}><th scope="row">{who}</th><td>{can}</td><td>{cannot}</td></tr>)}</tbody></table></div>
-    </section>
-    <p className="small">This demo uses made-up families, fictional agencies and test money. 1 test token = 1 UAH.</p>
+      <section aria-labelledby="private">
+        <h2 id="private">What keeps it private</h2>
+        <dl className="rows">
+          <div><dt>Zama</dt><dd>Limits and payments stay encrypted, and the contract still does the sum.</dd>
+            {contractUrl && <dd><a href={contractUrl} target="_blank" rel="noreferrer">Public contract</a></dd>}</div>
+          <div><dt>Nym</dt><dd>The family page sends its requests through Nym, so the servers that answer do not see the family’s internet address.</dd>
+            <dd><a href={demo ? '/family?demo' : '/family'}>{demo ? 'Open the demo family' : 'Open the family page'}</a></dd></div>
+          <div><dt>Zcash</dt><dd>Donors give in Zcash, so nobody can see who gave.</dd>
+            <dd><a href="/gifts">See the private gifts</a></dd></div>
+        </dl>
+      </section>
+
+      <section className="beside" aria-labelledby="more">
+        <h2 id="more">More than one limit</h2>
+        <div className="parts">
+          <p>Each desk keeps its own list. AEGIS finds a person who is on two of them, and no desk or agency is told who it is. <button className="text" onClick={onActivity}>See the hidden list in Activity</button></p>
+          <p>It makes no difference which agency pays first. When the programme closes, agencies that helped the same family pay equal parts. <button className="text" onClick={onActivity}>See the reports in Activity</button></p>
+          <p>A family can pay a shop, and nobody else learns which shop or how much. <a href="/shop">Open a shop’s till</a></p>
+        </div>
+      </section>
+
+      <section aria-labelledby="scale">
+        <h2 id="scale">The same three rules at scale</h2>
+        <p className="lead">In a simulation matched to WFP’s published totals, AEGIS stopped the same overlap without showing any agency another’s records.</p>
+        <div className="table-scroll" tabIndex={0} role="group" aria-label="Simulation results"><table className="plain figures"><thead><tr><th scope="col">Rule</th><th scope="col">Paid above the limit</th><th scope="col">Still owed to families</th><th scope="col">Records shown to other agencies</th></tr></thead>
+          <tbody>{simulation.policies.map(policy => <tr key={policy.policy}><th scope="row">{policy.policy}</th>
+            <td>{uah(policy.aboveLimit.median)}</td><td>{uah(policy.stillOwed.median)}</td><td>{policy.visibleRecords.median}</td></tr>)}</tbody></table></div>
+        <p className="small">Middle result of {simulation.runs} runs with {simulation.households.toLocaleString('en-GB')} synthetic families, {simulation.overlapHouseholds} of them offered aid twice. The overlap total comes from WFP’s 2022 Ukraine figures, scaled down 1,000 times. Family sizes are our assumption, and so is a partial first payment of {simulation.firstShare}% for {simulation.partialShare}% of the overlapping families. “Shared records” is our model of a duplicate check, not a description of a real system. The zeros for AEGIS follow from its payment rule. They are not a finding.</p>
+      </section>
+
+      <section aria-labelledby="access">
+        <h2 id="access">Who can see what</h2>
+        <div className="table-scroll" tabIndex={0} role="group" aria-label="Who can see what"><table className="plain"><thead><tr><th scope="col">Who</th><th scope="col">Can see</th><th scope="col">Cannot see</th></tr></thead>
+          <tbody>{access.map(([who, can, cannot]) => <tr key={who}><th scope="row">{who}</th><td>{can}</td><td>{cannot}</td></tr>)}</tbody></table></div>
+      </section>
+      <p className="last">This demo uses made-up families, fictional agencies and test money. 1 test token = 1 UAH.</p>
+    </div>
   </div>;
 }

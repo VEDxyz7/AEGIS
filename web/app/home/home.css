@@ -1,0 +1,120 @@
+/* The home page only. */
+.home { --caption: 82svh; --note-half: min(17.65vw, 25svh); }
+.home-page { position: relative; }
+.home-page > .error { position: fixed; z-index: 5; top: calc(var(--mast) + 12px); left: var(--edge); right: var(--edge); margin: 0; }
+
+/* The header stays on top here. It is clear over the sculpture and light over the dark section. */
+.mast.floating { position: fixed; inset: 0 0 auto; z-index: 4; transition: background-color var(--quick), color var(--quick), border-color var(--quick); }
+[data-tone] .mast.floating { border-color: transparent; }
+[data-tone=clear] .mast.floating { background: transparent; }
+[data-tone=dark] .mast.floating { background: var(--ink); --blue: var(--orange); }
+[data-tone=dark] .mast.floating :is(.brand, nav button, nav button:hover:not(:disabled)) { color: var(--paper); }
+[data-tone=dark] .mast.floating .brand polygon { fill: var(--paper); stroke: var(--paper); }
+[data-tone=dark] .mast.floating .outline { background: none; color: var(--paper); box-shadow: inset 0 0 0 1.5px var(--paper), inset 0 -4px 0 var(--paper); }
+@media (hover: hover) { [data-tone=dark] .mast.floating .outline:hover:not(:disabled) { background: var(--paper); color: var(--ink); } }
+
+/* First screen. The heading is ordinary text above a sculpture that stays behind. */
+.room { position: relative; }
+.opening { position: absolute; z-index: 2; inset: 0 0 auto; height: 100svh; min-height: 560px; display: flex; flex-wrap: wrap; align-items: flex-end; align-content: flex-end; justify-content: space-between; gap: 24px 48px; padding: 0 var(--edge) clamp(24px, 4.5svh, 48px); }
+.opening:has(:focus-visible) { opacity: 1 !important; }
+.opening h1 { font-size: clamp(2.5rem, min(6.6vw, 12svh), 6.25rem); line-height: .96; letter-spacing: -.055em; }
+.start { display: grid; gap: 16px; }
+.start .labels { margin: 0; color: var(--ink); }
+.stage { position: relative; height: 100svh; min-height: 560px; overflow: hidden; isolation: isolate; }
+.stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.cloud { position: absolute; left: 50%; top: 36.5%; width: min(84vw, 128svh); height: auto; transform: translate(-50%, -50%); }
+.final-logo { position: absolute; opacity: 0; }
+.views { margin: 0; padding: 0; list-style: none; }
+.views p { margin: 0; }
+.example { margin: 0; font-size: var(--small); }
+
+/* The scene */
+[data-live] .room { height: 540svh; }
+[data-live] .note { height: 260svh; }
+[data-live] .stage { position: sticky; top: 0; }
+[data-live] .stage canvas { opacity: 0; transition: opacity 240ms ease-out; }
+[data-live] .stage[data-ready] canvas, [data-live] .note canvas { opacity: 1; }
+[data-live] .stage[data-ready] .cloud { opacity: 0; transition: opacity 240ms ease-out; }
+[data-live] .views li { position: absolute; left: var(--edge); right: var(--edge); top: var(--caption); text-align: center; opacity: 0; }
+[data-live] .note .views li { top: calc(50svh + var(--note-half) + 36px); }
+[data-live] .views :is(img, .still-logo) { display: none; }
+[data-live] .views p:not(.spoken, .sr-only) { margin-top: 8px; }
+
+/* The dark section */
+.note { background: var(--ink); color: var(--paper); }
+.note h2 { position: absolute; z-index: 1; left: var(--edge); right: var(--edge); top: calc(50svh - var(--note-half) - 3.1em); text-align: center; }
+.note .example { position: absolute; z-index: 1; left: var(--edge); right: var(--edge); bottom: clamp(16px, 4svh, 40px); text-align: center; }
+
+/* Still pictures, for less motion and for browsers without WebGL. The same words in the same order. */
+.story:not([data-live]) .stage { height: auto; overflow: visible; }
+.story:not([data-live]) .room .stage { padding-top: 100svh; overflow-x: clip; }
+.story:not([data-live]) .room .cloud { top: 36.5svh; }
+.story:not([data-live]) .final-logo { display: none; }
+.story:not([data-live]) .views { display: grid; gap: 96px; max-width: 960px; margin: 0 auto; padding: 48px var(--edge) 112px; }
+.story:not([data-live]) .views li { text-align: center; }
+.story:not([data-live]) .views img { display: block; width: 100%; height: auto; margin-bottom: 28px; }
+.story:not([data-live]) .still-logo { display: block; width: min(320px, 70%); margin: 0 auto 28px; }
+.story:not([data-live]) .views p:not(.spoken, .sr-only) { margin-top: 8px; }
+.story:not([data-live]) .note .stage { padding: 112px 0 0; min-height: 0; }
+.story:not([data-live]) .note :is(h2, .example) { position: static; padding: 0 var(--edge); }
+.story:not([data-live]) .note .views { gap: 72px; padding-bottom: 32px; }
+.story:not([data-live]) .note .example { padding-bottom: 88px; }
+
+/* The calm sections */
+.calm { max-width: calc(var(--wide) + 2 * var(--edge)); margin: 0 auto; padding: 0 var(--edge) 72px; }
+.calm section { padding-top: clamp(88px, 11vw, 152px); }
+.calm .lead { max-width: 60ch; margin: 20px 0 0; font-size: var(--large); line-height: 1.55; }
+.claim { display: grid; grid-template-columns: 5fr 7fr; gap: 24px 72px; align-items: start; }
+.claim h2 { font-size: var(--third); line-height: 1.35; letter-spacing: -.01em; padding-top: .5em; max-width: 24ch; }
+.claim p { margin: 0; font-size: clamp(1.5rem, 1.1rem + 1.75vw, 2.375rem); line-height: 1.24; letter-spacing: -.028em; text-wrap: pretty; }
+
+.outcomes { margin-top: 56px; }
+.outcome { display: grid; grid-template-columns: 200px 1fr; gap: 12px 24px; padding: 24px 0 28px; border-top: 1px solid var(--line); }
+.outcome h3 { line-height: 48px; }
+.outcome p { grid-column: 2; margin: 0; max-width: 60ch; }
+.bar { position: relative; display: flex; height: 48px; background: var(--line); box-shadow: inset 0 -10px 0 var(--line-dark); }
+.outcomes .first { background: #34343f; --side: var(--ink); }
+.outcomes .within { background: var(--blue); --side: var(--blue-dark); }
+.outcomes .over { background: var(--orange); --side: var(--red); }
+.bar span { box-shadow: inset 0 -10px 0 var(--side); }
+.bar i { position: absolute; top: -10px; bottom: -10px; width: 3px; margin-left: -1.5px; background: var(--ink); outline: 1.5px solid var(--paper); }
+.limit-label { position: relative; height: 1.5em; margin: 0 0 12px 224px; font-weight: 700; }
+.limit-label span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
+.key { display: flex; flex-wrap: wrap; gap: 8px 28px; margin: 0; padding: 20px 0 0 224px; border-top: 1px solid var(--line); color: var(--ink-soft); font-size: var(--small); }
+.key span { display: inline-flex; align-items: center; gap: 8px; }
+.key b { width: 16px; height: 16px; box-shadow: inset 0 -4px 0 var(--side); }
+
+.rows { margin-top: 40px; border-top: 3px solid var(--ink); }
+.rows div { display: grid; grid-template-columns: 200px minmax(0, 1fr) 200px; gap: 8px 24px; align-items: baseline; padding: 28px 0; border-bottom: 1px solid var(--line); }
+.rows dt { color: var(--ink); font-weight: 700; font-size: var(--second); letter-spacing: -.035em; line-height: 1.1; }
+.rows dd { max-width: 52ch; font-size: var(--large); line-height: 1.5; }
+.rows dd + dd { font-size: var(--body); }
+
+.beside { display: grid; grid-template-columns: 5fr 7fr; gap: 24px 72px; align-items: start; }
+.beside h2 { position: sticky; top: calc(var(--mast) + 40px); }
+.parts p { margin: 0; font-size: var(--third); line-height: 1.5; }
+.parts p + p { margin-top: 36px; padding-top: 36px; border-top: 1px solid var(--line); }
+.parts :is(a, .text) { display: block; width: fit-content; margin-top: 12px; margin-left: 0; padding: 0; font-size: var(--body); }
+
+.calm .table-scroll { margin: 40px 0 24px; }
+.figures td { font-size: var(--third); }
+.figures tbody tr:last-child :is(th, td) { color: var(--blue); font-weight: 700; }
+.last { margin: 112px 0 0; padding-top: 24px; border-top: 1px solid var(--line); }
+
+@media (max-width: 860px) {
+  .home { --caption: 70svh; --note-half: min(22.3vw, 25svh); }
+  .opening { min-height: 540px; padding-bottom: 28px; }
+  .opening h1 { font-size: clamp(2rem, 10.4vw, 5rem); }
+  .cloud, .story:not([data-live]) .room .cloud { width: 108vw; top: 34svh; }
+  .claim, .beside { grid-template-columns: 1fr; }
+  .claim h2 { padding: 0; max-width: none; }
+  .beside h2 { position: static; }
+  .outcome { grid-template-columns: 1fr; }
+  .outcome h3 { line-height: 1.3; }
+  .outcome p { grid-column: 1; }
+  .limit-label { margin-left: 0; }
+  .key { padding-left: 0; }
+  .rows div { grid-template-columns: 1fr; padding: 24px 0; }
+}
+@media (max-width: 480px) { .actions > * { flex: 1 1 auto; } }
+@media (max-height: 540px) and (orientation: landscape) { .opening, .stage { min-height: 0; } .opening h1 { font-size: 11svh; } }

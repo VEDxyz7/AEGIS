@@ -7,6 +7,7 @@ import { ConnectionStatus, Contacted, secondTry, usePrivateConnection } from '..
 import { loadAgain } from '../../family/card';
 import { note } from '../../family/note';
 import { rpcProvider } from '../../chain';
+import { Logo } from '../../logo';
 import { openGift, type Gift } from '../open';
 import { cleanCode, receiptWallet } from '../receipt';
 import { answerText, loadRound, taz } from '../round';
@@ -76,7 +77,7 @@ export default function CheckPage({ chainId, rpc, file, example }: Props) {
   const local = chainId === 31337;
   return <>
     <a className="skip" href="#content">Skip to content</a>
-    <header className="mast"><div className="mast-inner"><a className="brand" href="/">AEGIS</a><a className="back" href="/gifts">Back to private gifts</a></div></header>
+    <header className="mast"><div className="mast-inner"><a className="brand" href="/"><Logo/>AEGIS</a><a className="back" href="/gifts">Back to private gifts</a></div></header>
     <main id="content" className="workspace family-page">
       <h1>Check my gift</h1>
       <p className="labels">{local ? 'Local rehearsal' : 'BSC testnet'}. Made-up agency and test coins.</p>
@@ -92,7 +93,7 @@ export default function CheckPage({ chainId, rpc, file, example }: Props) {
           <p className="hint" id="code-help">{secondTry && 'The page changed to another private route, so it needs your code again. '}Small letters, spaces and missing dashes are fine. The code stays in this tab.</p>
           <button disabled={checking}>{checking ? 'Checking' : 'Check my gift'}</button></form>
         {example && <p><button className="outline" disabled={checking} onClick={() => void check(example)}>Try an example receipt</button> This code is public on purpose. It opens one test gift.</p>}</>}
-      {checking && phase === 'ready' && <p className="status" role="status">Looking for the gift. Over the private connection this can take a minute or two.</p>}
+      {checking && phase === 'ready' && <p className="status working" role="status">Looking for the gift. Over the private connection this can take a minute or two.</p>}
       {problem === 'code' && <p className="error" role="alert">That receipt code isn’t right. It has 16 letters and digits.</p>}
       {problem === 'open' && phase === 'ready' && <p className="error" role="alert">Your gift could not be opened. Type your code and try again.</p>}
       {gift && <section aria-labelledby="gift"><h2 id="gift">Result</h2>

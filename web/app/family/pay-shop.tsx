@@ -51,8 +51,8 @@ export function PayShop({ shops, record, pay, demo, free, checking, connected, o
         <button disabled={!free || !connected || spendable === undefined}>Pay</button></form></>}
     {(pay.step === 'ask' || pay.step === 'preparing' || pay.step === 'sending') && <>
       <p>Pay {money(pay.amount)} to {name(pay.shop)}? Only you and this shop will know. Other people can see that this wallet paid one of {words[shops.shops.length]} shops.</p>
-      {pay.step === 'preparing' && <p className="status" role="status">Preparing your payment. Over the private connection this takes one to three minutes. You can do it before you go to the shop. Keep this page open.</p>}
-      {pay.step === 'sending' && <p className="status" role="status">Sending and waiting for confirmation. Keep this page open.</p>}
+      {pay.step === 'preparing' && <p className="status working" role="status">Preparing your payment. Over the private connection this takes one to three minutes. You can do it before you go to the shop. Keep this page open.</p>}
+      {pay.step === 'sending' && <p className="status working" role="status">Sending and waiting for confirmation. Keep this page open.</p>}
       <div className="private-actions"><button disabled={!free || !connected || spendable === undefined} onClick={() => onPay({ amount: pay.amount, shop: pay.shop })}>Yes, pay</button>
         <button className="text" disabled={pay.step !== 'ask'} onClick={onBack}>Not now</button></div></>}
     {pay.step === 'waiting' && <><p className="notice" role="status">Your payment was sent, and the answer has not arrived yet. Checking again cannot pay twice.</p>

@@ -53,7 +53,7 @@ export function JointPanel({ programme, saved, provider, rpc, chainId }: Props) 
       })}</ul>
       {!result && <p>Numbers above come from this site’s saved file. They have not been checked.</p>}
       <button className="outline" disabled={step === 'asking'} onClick={() => void check()}>Check with Zama</button>
-      {step === 'asking' && <p role="status">Asking Zama for the opened numbers. This can take up to 90 seconds.</p>}
+      {step === 'asking' && <p className="status working" role="status">Asking Zama for the opened numbers. This can take up to 90 seconds.</p>}
       {step === 'failed' && <p className="error" role="alert">The check did not finish, so the saved numbers are still not checked. Try again.</p>}
       {result && <p className={result.ok ? 'notice' : 'error'} role={result.ok ? 'status' : 'alert'}>{result.text}</p>}
       <p>When the programme closes, agencies that helped the same person share that cost in equal parts. Each agency sees only its own refund.</p></section>
