@@ -165,6 +165,8 @@ Agencies, other families and everyone who watches the chain may be curious, and 
 
 ## Known limits
 
+- AEGIS is a prototype. No outside audit has taken place.
+- Nym does not always connect. The private pages then offer a new try, and never a normal connection.
 - Only payments made through AEGIS count.
 - In `Aegis.sol` alone, two wallets for one family get two limits, and the registrar must catch duplicate identities off-chain. `Enrolment.sol` closes this for cards from different desks.
 - The registrar knows who covers whom and must be independent. Without that, AEGIS moves the trust to one place instead of removing it. Someone with outside knowledge of a family and the agency criteria can still infer coverage.
@@ -173,3 +175,5 @@ Agencies, other families and everyone who watches the chain may be curious, and 
 - Converting to public tokens reveals the amount.
 - Wallet addresses, times and the order of rounds are public.
 - If the token refuses a transfer to one wallet, or is paused, a round can stop. The test token has a pause switch.
+
+**Before a real pilot,** AEGIS needs an outside audit, an independent registrar, legal and data protection advice, roles that several people control together, a way to replace a lost card, and tests with phones and slow networks.

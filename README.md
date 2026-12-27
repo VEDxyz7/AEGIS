@@ -1,12 +1,8 @@
-<p align="center"><img src="docs/brand/aegis-logo.svg" width="132" alt="The AEGIS logo"></p>
-
 <h1 align="center">AEGIS</h1>
 
 <p align="center"><strong>One shared limit. No shared records.</strong></p>
 
 AEGIS gives each family one encrypted limit that all aid agencies share. Every payment fills only what is still missing, and no agency learns what another one gave.
-
-![The opening of the AEGIS website: thousands of loose blocks above the words "One shared limit. No shared records."](docs/screenshots/readme-opening.jpg)
 
 <!-- Live site, video and X post. Add the links to the start of the next line, like this:
 [Live site](https://...) · [Video](https://...) · [Post on X](https://...) ·
@@ -37,13 +33,9 @@ The limit for one person is UAH 12,300 for three months, about $273. That is UNH
 
 The contract calculates this on encrypted numbers. It never sees the offer, the limit or the result. A family that an agency does not cover goes through the same steps with an encrypted zero, so nobody outside can see who was helped.
 
-![One payment, two views. The agency sees only "Processed, amount hidden". The family sees UAH 1,500, its second payment](docs/screenshots/readme-two-views.jpg)
-
 ## It runs
 
 All of this ran on BNB Chain's public test network, where anyone can look it up. **The chain, the encryption and the transactions are real. The families, the agencies and the money are test data.**
-
-![The activity page for 200 families on BSC testnet: three rounds with 230 identical marks each, 690 of 690 steps recorded](docs/screenshots/readme-activity.jpg)
 
 | 200 families, 3 agencies, 3 registration desks | |
 | --- | ---: |
@@ -232,19 +224,8 @@ On our laptop the contracts take about 7 minutes, the simulation a few seconds a
 
 **About the simulation.** In a simulation matched to WFP's published totals, AEGIS stopped the same overlap without showing any agency another's records. The size of the overlap is WFP's own figure, and the zeros for AEGIS follow from its payment rule. [Results](docs/RESULTS.md)
 
-## Known limits
-
-- **A prototype.** No outside audit has taken place.
-- **The registrar knows who covers whom.** It must be independent of the agencies.
-- **Wallet addresses and times stay public.** Only amounts, sizes and coverage are hidden.
-- **Only payments through AEGIS count.** Money paid outside is not seen.
-- **Refunds follow a fixed rule. No person decides.** An agency gets unspent money back only if at least five families were paid in full and at least five in part, or ten in the largest run. Otherwise the refund could reveal one family's payment, so the money is held and later goes to a treasury that all agencies agreed on. For the agency's accounts, the auditor can open the unspent amount and confirm it.
-- **Nym does not always connect.** The page then offers a new try, and never a normal connection.
-
-**Before a real pilot,** AEGIS needs an outside audit, an independent registrar, legal and data protection advice, roles that several people control together, a way to replace a lost card, and tests with phones and slow networks.
-
 ## Documents and licence
 
-[Architecture](docs/ARCHITECTURE.md) · [Privacy](docs/PRIVACY.md) · [Testnet results](docs/TESTNET_RESULTS.md) · [Nym report](docs/NYM_REPORT.md) · [Zcash gifts](docs/GIFTS.md) · [Joint programme](docs/JOINT_PROGRAMME.md) · [Paying a shop](docs/SPENDING.md) · [Data and sources](docs/DATA.md) · [Simulation results](docs/RESULTS.md) · [Website](docs/WEB_APP.md) · [Operator checklist](docs/TESTNET_RUNBOOK.md) · [MetaMask test](docs/METAMASK_TEST.md)
+[Architecture](docs/ARCHITECTURE.md) · [Privacy and limits](docs/PRIVACY.md) · [Testnet results](docs/TESTNET_RESULTS.md) · [Nym report](docs/NYM_REPORT.md) · [Zcash gifts](docs/GIFTS.md) · [Joint programme](docs/JOINT_PROGRAMME.md) · [Paying a shop](docs/SPENDING.md) · [Data and sources](docs/DATA.md) · [Simulation results](docs/RESULTS.md) · [Website](docs/WEB_APP.md) · [Operator checklist](docs/TESTNET_RUNBOOK.md) · [MetaMask test](docs/METAMASK_TEST.md)
 
 [MIT licence](LICENSE). The two fonts have their own licences, beside the font files.
