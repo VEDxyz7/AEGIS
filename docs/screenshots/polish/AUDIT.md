@@ -124,3 +124,52 @@ Found while building, and fixed:
 | 74 | Registrar, Agency | An error or a locked list left no next step |
 
 First look at everything as a competitor: 10 weak spots, all fixed. Second look: only small things.
+
+# Round 3: finishing the approved design
+
+27 December 2026, after the outside review. The pictures are in `before/v3` and `after/v3`, which git does not save.
+
+## The faults from the review
+
+| # | Fault | What it was, and what it is now |
+| --- | --- | --- |
+| 75 | 1. Pages move while they load | The page knew its numbers only after two network answers. Now the server reads the saved files and sends every table in its final size. Activity: 0.30 and 0.44 before, 0.000 and 0.001 now. Every page is at 0.003 or less, also with a slow connection and a late font |
+| 76 | 2. Home flashes first | The browser learned the view only after React had started. Now a small script picks the view before the first picture, and the server's page already holds it |
+| 77 | 3. The heading runs through the blocks | It scrolled up with the page. Now it stays low, sinks a little and is gone after a tenth of a screen. At rest the cloud ends above it on every screen size |
+| 78 | 4. The logo leaves too early | It was whole for 0.32 of a screen on a laptop and 0.46 on a phone. Now 0.79 and 0.92. The slowest part of the story moves at 39% of the average speed, 43% on a phone |
+| 79 | 5. Doors unreadable on hover | The ground changed at once and the title faded. The ground now stays light. All outline buttons had the same fault and now change at once |
+| 80 | 6. One picture in "Try it" | Each door has its drawing, with and without the demo family |
+| 81 | 7. Registrar and Agency | A locked list and finished rounds are said first. The main button leads to Activity |
+| 82 | 8. Refused card | Its own picture, a card cut in two. No route, because nothing was connected |
+| 83 | 9. Wrong address | A page in our design |
+| 84 | 10. Small text in drawings | The smallest was 5.6 px. Now at least 12 px on a phone and 13 px on a laptop, with a test |
+| 85 | 11. Phone table | Each rule is a short list with the name beside every number |
+| 86 | 12. Settlement activity | It stands beside the facts of the programme, always open, with the buttons below |
+| 87 | 13. Header | It stays in sight on every page. On a phone the row with the pages stays |
+| 88 | 14. Shared link | A picture of 1200 × 630, an icon for iPhones, and a title and description for every page |
+| 89 | 15. Slow computers | The sharpness goes down in steps and never up. Without a graphics card the middle time of a picture falls from 83 to 17 ms |
+| 90 | 16. UAH | Explained once on Home, with quiet dollars. [Rate](../../DATA.md#dollars-on-the-home-page) |
+
+## What nobody had named
+
+| # | Where | What was wrong, and is fixed |
+| --- | --- | --- |
+| 91 | Home | It grew by several screens when the story started. A click on "View as a demo family" in that moment missed |
+| 92 | Activity and all tools | A click on a link in the moment when React takes over was lost, because the page was built again under the mouse |
+| 93 | Activity and all tools | A click on a button before React had started was lost. It is now done once, as soon as the page can |
+| 94 | Shop till | "UAH 12,300" ran 31 px over the edge of the display, and longer amounts much further |
+| 95 | Home | "One payment. Two views." stood about 40 px beside the middle |
+| 96 | All tools | Messages stood at the top. They pushed the page down, and on a phone nobody saw them beside the button. Now they stand at the bottom of the window |
+| 97 | Agency, Registrar, Family | "Switch network" stood far from the place where the visitor is stopped. Now it takes the place of the connect button |
+| 98 | /family, phone | A picture came first and the PIN field began at two thirds of the screen. Now the words and the field come first |
+| 99 | /gifts, /shop, /gifts/check | The footer said "Family card" where other pages said "Demo family" |
+| 100 | Tablet, 768 px | The header took two rows, and labels in drawings were up to twice as large as the text |
+| 101 | Registrar | In a locked list one family flew in again on every visit |
+| 102 | Registrar, joint | The only button was a second button |
+| 103 | Home | "Nym" touched the drawing beside it |
+| 104 | Registrar, Agency | "Roster", "household size" and "aggregate". Now "list", "family size" and "total" |
+| 105 | /gifts | The second column of the table jumped when the answer came |
+| 106 | Every date | Safari writes dates differently from the server. Dates are now written by the site itself |
+| 107 | Home, phone, Slow 4G | The first picture needed 5.2 seconds, because phones loaded the file for large screens. They now have their own, and it needs 2.7 |
+
+A last full round found nothing that a visitor would notice.

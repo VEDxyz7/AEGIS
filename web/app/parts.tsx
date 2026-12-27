@@ -2,6 +2,14 @@ import { Stack, sheetsFor, SealedPile } from './draw';
 
 /** The space between UAH and its number never breaks. Works inside a sentence too. */
 export const uah = (text: string) => text.replaceAll('UAH ', 'UAH\u00a0');
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+/** "23 Dec 2026, 08:02 UTC". Written out here, because every browser's own format differs a little from the server's. */
+export function formatDate(stamp: bigint) {
+  const date = new Date(Number(stamp) * 1000), two = (n: number) => String(n).padStart(2, '0');
+  return `${date.getUTCDate()} ${MONTHS[date.getUTCMonth()]} ${date.getUTCFullYear()}, ${two(date.getUTCHours())}:${two(date.getUTCMinutes())} UTC`;
+}
+/** Keeps the place of a value that is not here yet. It never looks like a zero. */
+export function Later({ failed }: { failed?: boolean }) { return failed ? <span className="later-text">Not loaded</span> : <span className="later"><span className="sr-only">Loading</span></span>; }
 export function Fact({ name, children }: { name: string; children: React.ReactNode }) { return <div><dt>{name}</dt><dd>{children}</dd></div>; }
 
 const stops = ['Offer', 'Proof', 'Confirmed', 'Processed', 'Settled'];

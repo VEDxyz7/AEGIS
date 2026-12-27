@@ -1,9 +1,9 @@
-import type { Metadata } from 'next';
 import { shopSettings, siteSettings } from '../config';
 import Till from './till';
+import { pageMetadata } from '../metadata';
 
-export const metadata: Metadata = { title: 'AEGIS | Shop till', description: 'A shop opens its own payments.', robots: { index: false } };
+export const metadata = pageMetadata('AEGIS | Shop till', 'A shop opens its own payments.', true);
 export default function Page() {
-  const { chainId, rpc } = siteSettings();
-  return <Till chainId={chainId} rpc={rpc} {...shopSettings()}/>;
+  const { chainId, rpc, demoKey } = siteSettings();
+  return <Till chainId={chainId} rpc={rpc} {...shopSettings()} demo={!!demoKey}/>;
 }

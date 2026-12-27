@@ -246,3 +246,149 @@ test('nothing is wider than the screen, on every page and size', async ({ page }
   await expect(page.locator('canvas')).toHaveCount(0);
   expect(await width(page)).toBeLessThanOrEqual(0);
 });
+
+test('no block ever touches the heading, at rest and while it leaves', async ({ browser }) => {
+  await Promise.all([[1470, 835], [1440, 900], [1920, 1080], [1024, 768], [390, 844]].map(async ([w, h]) => {
+    const page = await browser.newPage({ viewport: { width: w, height: h } });
+    await page.goto('/');
+    await settled(page);
+    /** Counts the pixels of blocks behind the letters. A block is blue, red or nearly black, and the room is always light. */
+    const blocks = (picture: Buffer) => page.evaluate(async text => {
+      const shot = await createImageBitmap(await (await fetch(`data:image/png;base64,${text}`)).blob()), pen = new OffscreenCanvas(shot.width, shot.height).getContext('2d')!;
+      pen.drawImage(shot, 0, 0);
+      const { data } = pen.getImageData(0, 0, shot.width, shot.height); let found = 0;
+      for (let i = 0; i < data.length; i += 4) if (Math.min(data[i], data[i + 1], data[i + 2]) < 110) found++;
+      return found;
+    }, picture.toString('base64'));
+    const heading = page.locator('h1');
+    // The first three pictures are taken at rest, with the small movement running.
+    for (const y of [0, 0, 0, 20, 40, 60, 80, 100, 120, 160, 200]) {
+      if (y) await goTo(page, y); else await page.waitForTimeout(900);
+      const seen = await heading.evaluate(node => Number(getComputedStyle(node.parentElement!).opacity));
+      if (seen < .02) continue;
+      const { x, y: top, width: wide, height: tall } = (await heading.boundingBox())!;
+      await heading.evaluate(node => { (node as HTMLElement).style.visibility = 'hidden'; });
+      const letters = await heading.evaluate(node => { const range = document.createRange(); range.selectNodeContents(node); return range.getBoundingClientRect().width; });
+      const picture = await page.screenshot({ clip: { x, y: top, width: Math.min(wide, letters), height: tall } });
+      await heading.evaluate(node => { (node as HTMLElement).style.visibility = ''; });
+      expect(await blocks(picture), `${w} x ${h} at ${y} px`).toBe(0);
+    }
+    await goTo(page, h * .13);
+    expect(await heading.evaluate(node => Number(getComputedStyle(node.parentElement!).opacity))).toBe(0);
+    await page.close();
+  }));
+});
+
+test('the whole logo stays on the screen for most of a screen of scrolling', async ({ page }) => {
+  for (const [w, h] of [[1470, 835], [390, 844]]) {
+    await page.setViewportSize({ width: w, height: h });
+    await page.goto('about:blank');
+    await page.goto('/');
+    await holdStill(page);
+    await settled(page);
+    const end = await storyEnd(page), sizes: number[] = [];
+    for (let y = Math.round(end * .4); y <= end; y += 20) {
+      await goTo(page, y);
+      const size = await page.locator('.final-logo').evaluate(node => { const { top, bottom, height } = node.getBoundingClientRect(); return Number(getComputedStyle(node).opacity) > .99 && top >= 0 && bottom <= innerHeight ? height : 0; });
+      if (size) sizes.push(size);
+    }
+    expect(sizes.length * 20, `${w} x ${h}`).toBeGreaterThan(h * .7);
+    // It never stands still.
+    expect(new Set(sizes.map(size => size.toFixed(1))).size).toBeGreaterThan(sizes.length * .6);
+  }
+});
+
+test('the sharpness only goes down, and stops where it does not help', async () => {
+  const { createSharpness } = await import('../app/home/sharpness');
+  const feed = (state: ReturnType<typeof createSharpness>, gap: (share: number) => number, pictures: number) => { const seen = [state.share]; for (let i = 0; i < pictures; i++) if (state.watch(gap(state.share))) seen.push(state.share); return seen; };
+  // A fast computer keeps every pixel, also after single late pictures.
+  const fast = createSharpness();
+  expect(feed(fast, () => 16.7, 400)).toEqual([1]);
+  expect([...Array(60)].map((_, i) => fast.watch(i % 9 ? 16.7 : 60)).some(Boolean)).toBe(false);
+  // Where fewer pixels help, it goes down until the pictures are in time, and never up again.
+  const slow = createSharpness();
+  expect(feed(slow, share => 60 * share * share, 900)).toEqual([1, .8, .64, .5]);
+  expect(feed(slow, () => 16.7, 900)).toEqual([.5]);
+  // A screen with 30 pictures a second gets no faster, so it stops after two steps.
+  expect(feed(createSharpness(), () => 33.3, 900)).toEqual([1, .8, .64]);
+  // A computer that is far too slow also gets no movement at rest.
+  const tired = createSharpness();
+  expect(feed(tired, share => 40 + 200 * share, 900)).toEqual([1, .8, .64, .5, .4]);
+  expect(tired.tired).toBe(true);
+});
+
+test('every door in the last section has its drawing, with and without the demo family', async ({ page }) => {
+  await page.goto('/');
+  const doors = page.getByRole('region', { name: 'Try it' }).locator('.door');
+  await expect(doors).toHaveCount(4);
+  for (const demo of [true, false]) {
+    if (!demo) await page.locator('.door-main').evaluate(node => node.remove());
+    for (const door of await doors.all()) { const box = await door.locator('svg').boundingBox(); expect(box!.width * box!.height).toBeGreaterThan(9_000); }
+  }
+  // Without the demo family the three doors fill the band.
+  const [band, first, last] = await Promise.all([page.locator('.doors').boundingBox(), doors.first().boundingBox(), doors.last().boundingBox()]);
+  expect(first!.x).toBeCloseTo(band!.x, 0);
+  expect(last!.x + last!.width).toBeCloseTo(band!.x + band!.width, 0);
+});
+
+test('on a phone the simulation table gives every number a line with its name', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  for (const width of [390, 360]) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto('/');
+    const row = page.getByRole('row', { name: 'Shared records' });
+    await expect(row.getByRole('cell')).toHaveText(['UAH 0', 'UAH 156,510', '79']);
+    const boxes = await Promise.all((await row.getByRole('cell').all()).map(cell => cell.boundingBox()));
+    for (let i = 0; i < 3; i++) { expect(boxes[i]!.height).toBeLessThan(44); if (i) expect(boxes[i]!.y).toBeGreaterThanOrEqual(boxes[i - 1]!.y + boxes[i - 1]!.height); }
+    expect(await row.getByRole('cell').last().evaluate(node => getComputedStyle(node, '::before').content)).toBe('"Records shown to other agencies"');
+  }
+});
+
+test('hryvnia is explained once, with quiet dollars beside it, and only on Home', async ({ page }) => {
+  await page.setViewportSize({ width: 1470, height: 835 });
+  await page.goto('/');
+  await settled(page);
+  const section = page.locator('.two-agencies');
+  await expect(section).toContainText('Amounts are in Ukrainian hryvnia (UAH).');
+  await expect(section).toContainText('UAH 12,300 for three months is UNHCR’s 2026 rate for one person in Ukraine.');
+  await expect(section.locator('.usd')).toHaveText(['about $273', 'about $240', 'about $33']);
+  await expect(page.locator('.at-scale')).toContainText('WFP’s report counted about $35 million of double payments prevented by WFP’s own system in Ukraine in four months of 2022.');
+  // The whole of Home holds four dollar amounts, and each one says "about".
+  expect((await page.locator('.home').innerText()).replaceAll('\u00a0', ' ').match(/(\w+ )?\$[\d,]+/g)).toEqual(['about $273', 'about $240', 'about $33', 'about $35']);
+  for (const [width, height] of [[1470, 835], [1440, 900], [1024, 768], [1920, 1080], [1280, 720]]) {
+    await page.setViewportSize({ width, height });
+    await section.evaluate(node => scrollTo({ top: (node as HTMLElement).offsetTop + (node as HTMLElement).offsetHeight - innerHeight, behavior: 'instant' }));
+    await page.waitForTimeout(400);
+    const seen = await section.evaluate(node => {
+      const box = (part: Element) => part.getBoundingClientRect();
+      return { top: box(node.querySelector('h2')!).top - box(document.querySelector('.mast')!).bottom, bottom: innerHeight - Math.max(...[...node.querySelectorAll('.case-words')].map(part => box(part).bottom)),
+        words: box(node.querySelectorAll('.stack')[1].querySelector('.ring')!).top - box(node.querySelector('.top-words')!).bottom, amount: parseFloat(getComputedStyle(node.querySelector('.lead')!).fontSize) - parseFloat(getComputedStyle(node.querySelector('.usd')!).fontSize) };
+    });
+    // The section fits on one screen, and no line runs into a stack.
+    for (const [what, room] of Object.entries(seen)) expect(room, `${what} at ${width} x ${height}`).toBeGreaterThan(what === 'amount' ? 2 : 0);
+  }
+  for (const path of ['/#activity', '/#registrar', '/#agency', '/#family', '/family', '/family?demo', '/gifts', '/gifts/check', '/shop']) {
+    await page.goto('about:blank');
+    await page.goto(path);
+    await expect(page.locator('.first-view')).toHaveCount(0);
+    if (path === '/family?demo') await expect(page.locator('.family-story')).toBeVisible({ timeout: 60_000 });
+    expect(await page.locator('body').innerText(), path).not.toContain('$');
+  }
+});
+
+test('Home has its full length from the first picture, so a reload or an early scroll keeps its place', async ({ page }) => {
+  await page.setViewportSize({ width: 1470, height: 835 });
+  await page.route('**/_next/static/**/*.js*', async route => { await new Promise(resolve => setTimeout(resolve, 500)); await route.continue().catch(() => {}); });
+  await page.goto('/', { waitUntil: 'commit' });
+  await expect(page.locator('.try')).toBeAttached();
+  const height = () => page.evaluate(() => document.documentElement.scrollHeight), early = await height();
+  await settled(page);
+  expect(Math.abs(await height() - early)).toBeLessThan(40);
+  const top = () => page.locator('.at-scale').evaluate(node => node.getBoundingClientRect().top);
+  await page.locator('.at-scale').evaluate(node => scrollTo({ top: node.getBoundingClientRect().top + scrollY, behavior: 'instant' }));
+  await frames(page);
+  const before = await top();
+  await page.reload();
+  await expect(page.locator('[data-live]')).toHaveCount(1, { timeout: 30_000 });
+  await expect.poll(async () => Math.abs(await top() - before)).toBeLessThan(40);
+});

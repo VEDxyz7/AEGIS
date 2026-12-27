@@ -88,7 +88,7 @@ test('real development-wallet workflow, denial and session cleanup', async ({ pa
     const households = [[2, true, true, false], [1, true, false, true], [4, false, true, false], [3, false, false, true]];
     for (const [i, [size, ...coverage]] of households.entries()) {
       await page.getByLabel('Family wallet').fill(signers[8 + i]);
-      await page.getByLabel('Household size').fill(String(size));
+      await page.getByLabel('Family size').fill(String(size));
       for (const [a, flag] of coverage.entries()) await page.getByRole('group', { name: names[a] }).getByRole('radio', { name: flag ? 'Yes' : 'No' }).check();
       // A double click must submit once.
       if (i === 0) await page.getByRole('button', { name: 'Enrol wallet' }).dblclick();
@@ -97,9 +97,9 @@ test('real development-wallet workflow, denial and session cleanup', async ({ pa
       await expect(page.locator('aside .big')).toHaveText(String(i + 1));
       await expect(page.getByRole('alert').filter({ hasText: /\S/ })).toHaveCount(0);
     }
-    await page.getByRole('button', { name: 'Lock roster' }).click();
+    await page.getByRole('button', { name: 'Lock the list' }).click();
     await page.getByRole('button', { name: 'Confirm lock' }).click();
-    await expect(page.getByText('The roster is locked. No more wallets can be added.')).toBeVisible();
+    await expect(page.getByText('The list is locked. No more families can be added.')).toBeVisible();
 
     const keeper = await rpc.getSigner(2);
     const aegis = new Contract(data.small, ['function process(uint256,uint32,uint256)', 'function closesAt() view returns(uint64)', 'function settle(uint256)',

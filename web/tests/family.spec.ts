@@ -89,6 +89,10 @@ test('a link that holds a plain key is refused', async ({ page }) => {
     await expect(page.getByText('This card link can’t be used. Ask for a new card with a PIN.')).toBeVisible();
     await expect(page.getByLabel('Enter the PIN for your card')).toHaveCount(0);
     expect(await page.evaluate(() => location.href)).toMatch(/\/family$/);
+    // The picture says the same as the words: the card is not valid. It shows no broken route, because Nym did not fail.
+    await expect(page.locator('.torn')).toBeVisible();
+    await expect(page.locator('.route')).toHaveCount(0);
+    await expect(page.getByText('No connection was started.')).toBeVisible();
   }
   await page.waitForTimeout(1_000);
   expect(calls).toEqual([]);

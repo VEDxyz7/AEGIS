@@ -29,21 +29,21 @@ export function curve(points: [at: number, value: number][]) {
 
 const DEGREE = Math.PI / 180;
 /*
- * The scroll through the sculpture, from 0 to 1. MANY can be read from about .14 to .25, ONE from .45 to .55, and the logo is closed from .9.
+ * The scroll through the sculpture, from 0 to 1. MANY can be read from about .14 to .25, ONE from .45 to .55, and the logo is closed from .86.
  * The view turns in one direction the whole way. While a word can be read it still turns by five degrees and comes closer by a sixth, so no part stands still.
- * The logo turns by its last degrees and grows by a quarter after it has closed.
+ * The logo turns by its last 25 degrees and grows by two fifths after it has closed, so it stays for most of a screen and never stands still.
  */
-const turning = curve([[0, -50], [.145, -2.6], [.245, 2.6], [.45, 87.4], [.55, 92.6], [.72, 134], [.88, 172], [1, 180]]);
-const tilting = curve([[0, 17], [.145, .8], [.195, 0], [.245, .8], [.35, 18], [.45, .8], [.5, 0], [.55, .8], [.71, 46], [.88, 90], [1, 90]]);
-const loosening = curve([[0, 1], [.13, .05], [.145, 0], [.245, 0], [.35, .7], [.45, 0], [.55, 0], [.68, .7], [.84, .08], [.88, 0], [1, 0]]);
-export const closing = curve([[0, 0], [.54, 0], [.62, .14], [.76, .6], [.9, 1], [1, 1]]);
+const turning = curve([[0, -50], [.145, -2.6], [.245, 2.6], [.45, 87.4], [.55, 92.6], [.72, 131], [.86, 153], [1, 180]]);
+const tilting = curve([[0, 17], [.145, .8], [.195, 0], [.245, .8], [.35, 18], [.45, .8], [.5, 0], [.55, .8], [.7, 47], [.845, 90], [1, 90]]);
+const loosening = curve([[0, 1], [.13, .05], [.145, 0], [.245, 0], [.35, .7], [.45, 0], [.55, 0], [.67, .7], [.81, .08], [.85, 0], [1, 0]]);
+export const closing = curve([[0, 0], [.54, 0], [.62, .15], [.745, .6], [.865, 1], [1, 1]]);
 /**
  * From the scroll to the path above. Where the blocks would move slowly the path runs a little faster, and where they fly it runs slower.
  * The points come from the measured speed of all blocks on both screens, so the slowest part keeps more than a third of the average speed.
  */
-export const paced = curve([[0, 0], [.025, .02], [.051, .04], [.077, .06], [.102, .08], [.124, .1], [.143, .12], [.156, .14], [.165, .16], [.179, .18], [.195, .2], [.21, .22], [.221, .24], [.231, .26], [.248, .28], [.27, .3], [.294, .32], [.32, .34], [.347, .36], [.373, .38], [.399, .4], [.423, .42], [.442, .44], [.455, .46], [.469, .48], [.483, .5], [.498, .52], [.51, .54], [.521, .56], [.537, .58], [.558, .6], [.58, .62], [.602, .64], [.628, .66], [.662, .68], [.705, .7], [.751, .72], [.794, .74], [.83, .76], [.859, .78], [.881, .8], [.897, .82], [.91, .84], [.922, .86], [.931, .88], [.939, .9], [.949, .92], [.961, .94], [.974, .96], [.988, .98], [1, 1]]);
+export const paced = curve([[0, 0], [.022, .02], [.045, .04], [.068, .06], [.09, .08], [.109, .1], [.125, .12], [.136, .14], [.144, .16], [.157, .18], [.171, .2], [.185, .22], [.195, .24], [.205, .26], [.221, .28], [.241, .3], [.265, .32], [.29, .34], [.315, .36], [.34, .38], [.365, .4], [.387, .42], [.405, .44], [.417, .46], [.43, .48], [.443, .5], [.456, .52], [.467, .54], [.478, .56], [.494, .58], [.514, .6], [.536, .62], [.559, .64], [.587, .66], [.625, .68], [.669, .7], [.711, .72], [.747, .74], [.776, .76], [.796, .78], [.807, .8], [.816, .82], [.825, .84], [.837, .86], [.853, .88], [.874, .9], [.897, .92], [.922, .94], [.948, .96], [.974, .98], [1, 1]]);
 /** 1 while a word or the logo is whole. Then the blocks may drift only along the line of sight. */
-export const wholeAt = (s: number) => Math.max(step(s, .105, .145) * (1 - step(s, .245, .285)), step(s, .41, .45) * (1 - step(s, .55, .59)), step(s, .84, .89));
+export const wholeAt = (s: number) => Math.max(step(s, .105, .145) * (1 - step(s, .245, .285)), step(s, .41, .45) * (1 - step(s, .55, .59)), step(s, .81, .86));
 
 export type View = { turn: number; tilt: number; scale: number; x: number; y: number; scatter: number; close: number; room: number };
 export const isTall = (w: number, h: number) => w < h * .94;
@@ -52,27 +52,34 @@ function landing(w: number, h: number) {
   const size = Math.round(Math.min(w * (isTall(w, h) ? .76 : .5), h * .6));
   return { size, x: Math.round((w - size) / 2) + size / 2, y: Math.round(h * .45 - size / 2) + size / 2 };
 }
+/** The upper edge of the heading. The same sizes as `--first-size` and `--first-edge` in home.css. */
+export function headingAt(w: number, h: number) {
+  const between = (low: number, value: number, high: number) => Math.max(low, Math.min(value, high));
+  const size = w <= 860 ? between(34, w * .112, 88) : between(44, Math.min(w * .083, h * .145), 120);
+  return h - between(28, h * .05, 52) - 2 * .96 * size;
+}
 let sized = '', shape = { scale: (_: number) => 1, y: (_: number) => 0, x: 0 };
 function shapeFor(w: number, h: number) {
   if (sized === `${w}:${h}`) return shape;
   const tall = isTall(w, h), { size, x, y } = landing(w, h);
   // Pixels for one block. A cloud seen from a corner is about 88 blocks wide.
-  const cloud = Math.min(w * (tall ? 1.16 : .9) / 88, h * .7 / 42), many = Math.min(w * (tall ? .84 : .78) / COLUMNS, h * .48 / ROWS), one = Math.min(w * (tall ? .8 : .69) / DEPTH, h * .48 / ROWS);
+  // At rest it reaches 17.5 blocks up and at most 21 down from its middle, so it stands clear of the heading.
+  const free = headingAt(w, h) - 30, cloud = Math.min(w * (tall ? 1.16 : .9) / 88, free / 38.5), many = Math.min(w * (tall ? .84 : .78) / COLUMNS, h * .48 / ROWS), one = Math.min(w * (tall ? .8 : .69) / DEPTH, h * .48 / ROWS);
   const between = Math.min(w * (tall ? 1 : .82) / 84, h * .74 / 46), rising = Math.min(between, h * .74 / 62), logo = size / LOGO;
   sized = `${w}:${h}`;
-  shape = { x, scale: curve([[0, cloud], [.145, many * .93], [.245, many * 1.1], [.35, between], [.45, one * .93], [.55, one * 1.1], [.7, rising], [.88, logo * .76], [1, logo]]),
-    y: curve([[0, h * (tall ? .37 : .365)], [.145, h * .475], [.245, h * .44], [.45, h * .475], [.55, h * .44], [.88, h * .49], [1, y]]) };
+  shape = { x, scale: curve([[0, cloud], [.145, many * .93], [.245, many * 1.1], [.35, between], [.45, one * .93], [.55, one * 1.1], [.68, rising], [.775, logo * .62], [.86, logo * .7], [1, logo]]),
+    y: curve([[0, 16 + (free - 3.5 * cloud) / 2], [.145, h * .475], [.245, h * .44], [.45, h * .475], [.55, h * .44], [.86, h * .485], [1, y]]) };
   return shape;
 }
 /** Where the visitor stands. `opening` goes from 0 to 1 once, just after the page has loaded. `sway` and `lean` are the small movements on top, in degrees. */
 export function viewAt(s: number, w: number, h: number, opening = 1, sway = 0, lean = 0): View {
   const { scale, y, x } = shapeFor(w, h);
-  return { turn: (turning(s) - 12 * (1 - opening) + sway) * DEGREE, tilt: (tilting(s) + 3 * (1 - opening) + lean) * DEGREE, scale: scale(s), x, y: y(s), scatter: loosening(s), close: closing(s), room: 1 - step(s, .76, .93) };
+  return { turn: (turning(s) - 12 * (1 - opening) + sway) * DEGREE, tilt: (tilting(s) + 3 * (1 - opening) + lean) * DEGREE, scale: scale(s), x, y: y(s), scatter: loosening(s), close: closing(s), room: 1 - step(s, .72, .868) };
 }
 export const finalSize = landing;
 
 /** How clearly each of the three statements shows. */
-export const statementsAt = (s: number) => [step(s, .115, .155) * (1 - step(s, .25, .295)), step(s, .425, .47) * (1 - step(s, .56, .61)), step(s, .87, .93)];
+export const statementsAt = (s: number) => [step(s, .115, .155) * (1 - step(s, .25, .295)), step(s, .425, .47) * (1 - step(s, .56, .61)), step(s, .835, .89)];
 /** The banknote: how far the strips have turned, and the slow push that never stops. */
 export const noteAt = (s: number) => ({ turned: clamp((s - .06) / .8), size: .925 + .115 * s, tilt: -2.4 * (1 - s) });
 export const sidesAt = (s: number) => [1 - step(s, .3, .44), step(s, .5, .64)];

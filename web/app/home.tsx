@@ -1,6 +1,6 @@
 import simulation from './simulation.json';
 import type { PublicPayment } from './facts';
-import { LIMIT_SHEETS, Box, Envelope, Route, Stack } from './draw';
+import { LIMIT_SHEETS, Box, Envelope, Route, Slip, Stack, Tape, TillFace } from './draw';
 import { ClosedBlock, EightShops, EqualParts, GiftSlips, HiddenList, Records, SHARED } from './home/pictures';
 import { move, settle, useScrub } from './home/scrub';
 import { Story } from './home/story';
@@ -10,6 +10,8 @@ import './home/home.css';
 const LIMIT = 12_300, FIRST = 10_800, SHEET = LIMIT / LIMIT_SHEETS;
 /** The space between UAH and the number never breaks. */
 const uah = (amount: number) => `UAH\u00a0${amount.toLocaleString('en-GB')}`;
+/** About how many dollars, as fixed text. The rate and its date are in docs/DATA.md. Only Home shows dollars, because every other page shows the exact amounts on the chain. */
+const Usd = ({ children }: { children: string }) => <small className="usd">about&nbsp;${children}</small>;
 const access = [
   ['Family', 'Its own size, limit, payments and total', 'Any other family’s record'],
   ['Agency', 'How many people it covers in total, and its own refund', 'Which families it covers, or any family’s payment'],
@@ -49,11 +51,12 @@ function TwoAgencies() {
   }, { sticky: true, from: .7, to: .3 });
   return <section className="two-agencies on-sand" ref={ref} aria-labelledby="example"><div className="hold"><div className="wrap">
     <div className="section-top"><h2 id="example">One person, two&nbsp;agencies</h2>
-      <p className="lead">The limit is {uah(LIMIT)} for one person. The first agency has already paid {uah(FIRST)}. Now a second one offers {uah(LIMIT)}. One sheet is {uah(SHEET)}.</p></div>
+      <div className="top-words"><p className="lead">Amounts are in Ukrainian hryvnia (UAH). The limit is {uah(LIMIT)} <Usd>273</Usd> for one person. The first agency has already paid {uah(FIRST)} <Usd>240</Usd>. Now a second one offers {uah(LIMIT)}. One sheet is {uah(SHEET)}.</p>
+      <p className="small">{uah(LIMIT)} for three months is UNHCR’s 2026 rate for one person in Ukraine.</p></div></div>
     <div className="cases">{cases.map(({ name, result, tone, text }, i) => <div className="case" key={name}>
       <div className="case-picture"><Stack room={room} layers={[{ sheets: first, tone: 'ink' }, ...i === 1 ? [] : [{ sheets: second, tone: 'blue' as const }], ...i === 0 ? [{ sheets: first, tone: 'hot' as const }] : []]} open={i === 1 ? second : 0} openTone="red">
         {i === 1 && <g className="refused">{Array.from({ length: second }, (_, n) => <Box key={n} w={84} d={84} h={4.7} z={(first + 5 + n) * 5.4} tone="blue" odd={n % 2 > 0}/>)}</g>}</Stack></div>
-      <div className="case-words"><h3>{name}</h3><p className={`result ${tone}`}>{result}</p><p>{text}</p></div></div>)}</div>
+      <div className="case-words"><h3>{name}</h3><p className={`result ${tone}`}>{result}{i === 1 && <> <Usd>33</Usd></>}</p><p>{text}</p></div></div>)}</div>
   </div></div></section>;
 }
 
@@ -103,10 +106,12 @@ function Rules({ onActivity }: { onActivity: () => void }) {
 }
 
 const UNIT = 10_000, axis = { left: 200_000, right: 1_150_000 }, place = (amount: number) => `${(amount + axis.left) / (axis.left + axis.right) * 100}%`;
+const columns = ['Paid above the limit', 'Still owed to families', 'Records shown to other agencies'];
 function Scale() {
   const ref = useScrub<HTMLDivElement>((progress, chart) => chart.querySelectorAll<HTMLElement>('.sheets').forEach(bar => { bar.style.clipPath = `inset(0 ${bar.classList.contains('owed') ? 0 : (1 - settle(progress / .9)) * 100}% 0 ${bar.classList.contains('owed') ? (1 - settle((progress - .3) / .6)) * 100 : 0}%)`; }), { from: .8, to: .35 });
   return <section className="at-scale on-ink" aria-labelledby="scale"><div className="wrap">
-    <div className="section-top"><h2 id="scale">The same three rules at&nbsp;scale</h2><p className="lead">In a simulation matched to WFP’s published totals, AEGIS stopped the same overlap without showing any agency another’s records.</p></div>
+    <div className="section-top"><h2 id="scale">The same three rules at&nbsp;scale</h2><div className="top-words"><p className="lead">In a simulation matched to WFP’s published totals, AEGIS stopped the same overlap without showing any agency another’s records.</p>
+      <p className="small">WFP’s report counted about $35 million of double payments prevented by WFP’s own system in Ukraine in four months of 2022.</p></div></div>
     <div className="chart" ref={ref} aria-hidden="true">
       <p className="axis"><span style={{ right: `calc(100% - ${place(0)} + 14px)` }}>Still owed to families</span><span style={{ left: `calc(${place(0)} + 14px)` }}>Paid above the limit</span></p>
       {simulation.policies.map(({ policy, aboveLimit, stillOwed, visibleRecords }) => { const bad = aboveLimit.median > 0, owed = stillOwed.median > 0, value = bad ? aboveLimit : stillOwed;
@@ -117,8 +122,9 @@ function Scale() {
           {!bad && !owed && <span className="exact" style={{ left: place(0) }}/>}
           <b style={bad ? { left: place(0) } : { left: `calc(${place(0)} + 20px)` }} className={bad ? 'inside' : undefined}>{bad ? uah(aboveLimit.median) : owed ? `${uah(stillOwed.median)}, and ${visibleRecords.median} records shown` : 'Nothing above, nothing owed, no record shown'}</b></div></div>; })}
       <p className="small">One sheet is {uah(UNIT)}. The thin line holds 90 of 100 runs.</p></div>
-    <div className="table-scroll" tabIndex={0} role="group" aria-label="Simulation results"><table className="plain"><thead><tr><th scope="col">Rule</th><th scope="col">Paid above the limit</th><th scope="col">Still owed to families</th><th scope="col">Records shown to other agencies</th></tr></thead>
-      <tbody>{simulation.policies.map(policy => <tr key={policy.policy}><th scope="row">{policy.policy}</th><td className="uah">{uah(policy.aboveLimit.median)}</td><td className="uah">{uah(policy.stillOwed.median)}</td><td>{policy.visibleRecords.median}</td></tr>)}</tbody></table></div>
+    <div className="table-scroll" tabIndex={0} role="group" aria-label="Simulation results"><table className="plain results" role="table"><thead><tr><th scope="col">Rule</th>{columns.map(name => <th scope="col" key={name}>{name}</th>)}</tr></thead>
+      <tbody>{simulation.policies.map(({ policy, aboveLimit, stillOwed, visibleRecords }) => <tr key={policy} role="row"><th scope="row" role="rowheader">{policy}</th>
+        {[uah(aboveLimit.median), uah(stillOwed.median), visibleRecords.median].map((value, i) => <td key={i} role="cell" className="uah" data-name={columns[i]}>{value}</td>)}</tr>)}</tbody></table></div>
     <p className="small">Middle result of {simulation.runs} runs with {simulation.households.toLocaleString('en-GB')} synthetic families, {simulation.overlapHouseholds} of them offered aid twice. The overlap total comes from WFP’s 2022 Ukraine figures, scaled down 1,000 times. Family sizes are our assumption, and so is a partial first payment of {simulation.firstShare}% for {simulation.partialShare}% of the overlapping families. “Shared records” is our model of a duplicate check, not a description of a real system. The zeros for AEGIS follow from its payment rule. They are not a finding.</p>
   </div></section>;
 }
@@ -127,7 +133,7 @@ function Access() {
   return <section className="access" aria-labelledby="access"><div className="wrap"><div className="section-top"><h2 id="access">Who can see&nbsp;what</h2><p className="lead">The same payment, as five people see it. Only the family’s own wallet opens it.</p></div>
     <div role="table" aria-labelledby="access" className="five"><div role="row" className="sr-only"><span role="columnheader">Who</span><span role="columnheader">Can see</span><span role="columnheader">Cannot see</span></div>
       {access.map(([who, can, cannot]) => <div role="row" key={who} className={who === 'Family' ? 'opens' : undefined}>
-        <svg viewBox="-6 -44 60 104" aria-hidden="true" focusable="false">{who === 'Family' && <><path className="lid" d="M0 0L24 -27L48 0Z"/><path className="letter" d="M5 -34H43V40H5Z"/><text x="24" y="-18">This payment</text><text className="sum" x="24" y="-7">UAH 1,500</text></>}<Envelope open={who === 'Family'}/></svg>
+        <svg viewBox="-6 -44 60 104" aria-hidden="true" focusable="false">{who === 'Family' && <><path className="lid" d="M0 0L24 -27L48 0Z"/><path className="letter" d="M5 -34H43V40H5Z"/><text x="24" y="-20">UAH</text><text x="24" y="-7.500">1,500</text></>}<Envelope open={who === 'Family'}/></svg>
         <p role="rowheader" className="who">{who}</p><p role="cell"><b>Sees</b> {can}</p><p role="cell"><b>Never sees</b> {cannot}</p></div>)}</div>
   </div></section>;
 }
@@ -137,9 +143,10 @@ function TryIt({ demo, onActivity }: { demo: boolean; onActivity: () => void }) 
     <div className="doors">
       {/* A plain link, because the family page's browser rules start with a full page load. */}
       {demo && <a className="door door-main" href="/family?demo"><Stack layers={[{ sheets: first, tone: 'ink' }, { sheets: second, tone: 'blue' }]}/><span><b>View as a demo family</b><span>Open one encrypted record over Nym. No wallet needed.</span></span></a>}
-      <button className="door" onClick={onActivity}><b>See live activity</b><span>Every step on BSC testnet, and nothing about who was paid.</span></button>
-      <a className="door" href="/gifts"><b>Private gifts</b><span>Six counted gifts without a sender, and one public answer.</span></a>
-      <a className="door" href="/shop"><b>A shop’s till</b><span>Check a payment by its number, as a shop does.</span></a>
+      <button className="door" onClick={onActivity}><span><b>See live activity</b><span>Every step on BSC testnet, and nothing about who was paid.</span></span><Tape count={6} rounds={[0, 1, 2]} done={() => true}/></button>
+      <a className="door" href="/gifts"><span><b>Private gifts</b><span>Six counted gifts without a sender, and one public answer.</span></span>
+        <svg className="door-slips" viewBox="0 0 324 170" aria-hidden="true" focusable="false"><Slip x={0} y={14}/><Slip x={152} y={0}/></svg></a>
+      <a className="door" href="/shop"><span><b>A shop’s till</b><span>Check a payment by its number, as a shop does.</span></span><TillFace number="1"/></a>
     </div></div></section>;
 }
 

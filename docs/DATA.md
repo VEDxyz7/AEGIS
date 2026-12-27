@@ -12,6 +12,18 @@ Use WFP's 2022 rate only in the 2022 simulation. It was UAH 2,220 per person per
 
 Use UAH 12,300 per person for three months only in the live demo and its validation fixtures. UNHCR Ukraine introduced that rate in April 2026. The demo uses a prior receipt of UAH 10,800, the earlier rate, and shows a top-up of UAH 1,500. Keep the two rate sets separate. [UNHCR source PDF](https://data.unhcr.org/es/documents/download/123546) · [UNHCR Ukraine rate](https://help.unhcr.org/ukraine/unified-cash-transfer-uct/) · [UNICEF Q2 rate update](https://www.unicef.org/media/183551/file/Ukraine-Humanitarian-Situation-Report-No-61%2CJanuary-June-2026.pdf.pdf#page=8)
 
+## Dollars on the home page
+
+Only Home shows dollars, beside UAH, always with the word “about”. The rate is **44.95 UAH for one dollar**, the National Bank of Ukraine's official rate for 25 December 2026. The values are fixed text, and the site never loads a rate.
+
+| UAH | At 44.95 | On Home |
+| ---: | ---: | --- |
+| 12,300 | 273.64 | about $273, so that the two parts below add up |
+| 10,800 | 240.27 | about $240 |
+| 1,500 | 33.37 | about $33 |
+
+Do not convert the simulation, and do not show dollars on any other page. The $35 million on Home is WFP's own figure from the table above, USD 35,044,157.
+
 ## Synthetic dataset
 
 - Use a documented seed, stable ordering and fictional organisations. Each offer record has a household ID, organisation, category, currency, amount, start and end. Keep assumed household sizes in the synthetic roster so the same records can be evaluated against per-person limits.

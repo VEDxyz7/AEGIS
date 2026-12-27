@@ -5,17 +5,16 @@ import { JsonRpcProvider, ZeroHash } from 'ethers';
 import { money, wallet, withDemoFamily, withWallet, type Address, type WalletSession } from '../chain';
 import { isNotReady } from '../family';
 import { pause } from '../family/cash';
-import { uah } from '../parts';
+import { formatDate, uah } from '../parts';
 import { readPayment } from '../shopcode';
 import { switchNetwork } from '../network';
 import { Footer, PageHeader } from '../site';
 import { CENT, loadShops, shopName, shopsContract, wholeCents, type Shops } from '../shops';
 
-type Props = { chainId: number; rpc: string; file: string; demoShops: { key: string; number: number }[] };
+type Props = { chainId: number; rpc: string; file: string; demoShops: { key: string; number: number }[]; /** There is a demo family, for the footer. */ demo: boolean };
 type Who = { number: number; address?: string; key?: string };
 type Row = { number: number; amount: bigint; time: bigint };
 const TOGETHER = 20;
-const formatTime = (stamp: bigint) => new Date(Number(stamp) * 1000).toLocaleString('en-GB', { timeZone: 'UTC', dateStyle: 'medium', timeStyle: 'short' }) + ' UTC';
 const problems: Record<string, string> = {
   none: 'A wallet extension is needed to open a shop’s till.',
   network: 'Switch your wallet to the shops’ network and try again.',
@@ -24,7 +23,7 @@ const problems: Record<string, string> = {
   wallet: 'The active wallet changed. Connect the shop’s wallet again.',
 };
 
-export default function Till({ chainId, rpc, file, demoShops }: Props) {
+export default function Till({ chainId, rpc, file, demoShops, demo }: Props) {
   const [shops, setShops] = useState<Shops | 'none' | 'failed'>();
   const [who, setWho] = useState<Who>();
   const [busy, setBusy] = useState(false);
@@ -49,8 +48,8 @@ export default function Till({ chainId, rpc, file, demoShops }: Props) {
     return () => { for (const event of events) source?.removeListener?.(event, changed); };
   }, [leave]);
 
-  if (typeof shops !== 'object') return <Frame chainId={chainId} display={<>
-    {shops === undefined && <p className="loading" role="status">Loading the shops.</p>}
+  if (typeof shops !== 'object') return <Frame chainId={chainId} demo={demo} display={<>
+    {shops === undefined && <p className="screen" role="status">Loading the shops.</p>}
     {shops === 'none' && <p className="screen">No shops are set up yet.</p>}
     {shops === 'failed' && <p className="error" role="alert">The shops could not be loaded. <button className="text" onClick={() => void start()}>Try again</button></p>}</>}/>;
   const contract = shopsContract(shops.contract, provider), at = shops.contract as Address;
@@ -124,10 +123,10 @@ export default function Till({ chainId, rpc, file, demoShops }: Props) {
   /** The amount is the largest thing on the display. The sentence stays whole for everyone who hears it read out. */
   const [, before, amount, after] = /^(Payment \d+: )(.+?)( for your shop\.)$/.exec(answer) ?? [];
   const contractUrl = chainId === 97 ? `https://testnet.bscscan.com/address/${shops.contract}` : undefined;
-  return <Frame chainId={chainId} contractUrl={contractUrl} display={<>
+  return <Frame chainId={chainId} demo={demo} contractUrl={contractUrl} display={<>
     {who && <h2>{shopName(shops, who.number)}</h2>}
     {busy ? who && <p className="status working" role="status">Checking access and decrypting. Approve the request if your wallet asks.</p>
-      : answer ? <p className={`answer ${amount ? 'yes' : ''}`} role="status">{amount ? <><span>{before}</span><strong>{amount}</strong><span>{after}</span></> : answer}</p>
+      : answer ? <p className={`answer ${amount ? 'yes' : ''}`} role="status">{amount ? <><span>{before}</span><strong style={{ '--letters': amount.length } as React.CSSProperties}>{amount}</strong><span>{after}</span></> : answer}</p>
       : <p className="screen">{who ? 'Type the payment number.' : 'Which shop is this?'}</p>}</>}>
     {!who && <>
       <p className="lead">Connect the shop’s wallet to open its payments.</p>
@@ -142,20 +141,20 @@ export default function Till({ chainId, rpc, file, demoShops }: Props) {
       <button className="outline" disabled={busy} onClick={() => void showLatest()}>Show my payments</button>
       {latest && <><p className="waiting-sum">Waiting for the next pay-out: <b>{uah(money(latest.waiting))}</b></p>
         {latest.rows.length ? <table className="plain"><thead><tr><th scope="col">Payment</th><th scope="col">Amount</th><th scope="col">Time</th></tr></thead>
-          <tbody>{latest.rows.map(({ number, amount, time }) => <tr key={number}><th scope="row">{number}</th><td className="uah">{money(amount)}</td><td>{formatTime(time)}</td></tr>)}</tbody></table>
+          <tbody>{latest.rows.map(({ number, amount, time }) => <tr key={number}><th scope="row">{number}</th><td className="uah">{money(amount)}</td><td>{formatDate(time)}</td></tr>)}</tbody></table>
           : <p>None of these payments was for your shop.</p>}</>}</div>
       {who.key && <p className="small">This is a demo shop. It uses a public test key that can only open this shop’s own numbers.</p>}
       <p><button className="text" onClick={() => leave()}>Leave this till</button></p></>}
   </Frame>;
 }
 
-function Frame({ chainId, contractUrl, display, children }: { chainId: number; contractUrl?: string; display: React.ReactNode; children?: React.ReactNode }) {
+function Frame({ chainId, demo, contractUrl, display, children }: { chainId: number; demo: boolean; contractUrl?: string; display: React.ReactNode; children?: React.ReactNode }) {
   return <>
     <PageHeader/>
     <main id="content" className="till-page">
       <div className="till"><div className="display on-ink"><div className="display-top"><h1>Shop till</h1><p className="connection">Normal connection</p></div>{display}</div>
         <div className="keys">{children ?? <p>A family pays one of the made-up shops and tells it a number. The shop checks that number here.</p>}</div></div>
     </main>
-    <Footer local={chainId === 31337} contractUrl={contractUrl}/>
+    <Footer local={chainId === 31337} contractUrl={contractUrl} demo={demo}/>
   </>;
 }

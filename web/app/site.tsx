@@ -33,3 +33,16 @@ export function Footer({ local, contractUrl, demo, inside, onView }: FooterProps
       <li><a href="https://github.com/VEDxyz7/AEGIS" target="_blank" rel="noreferrer">Source code</a></li></ul>}
   </div></footer>;
 }
+
+/**
+ * The server sends Home and, out of sight, the four other views. Before the first picture, this script marks which one the address asks for, and these rules show it.
+ * It gives Home its full length, because the scroll story starts later and nobody who has scrolled already may lose the place.
+ * It also remembers the last button that somebody clicks before React has started, so that click is not lost.
+ * Both stand in the page itself, so they work before the style file and React arrive.
+ */
+const others = views.slice(1).map(view => view.toLowerCase());
+export const chooseView = `{const view=location.hash.slice(1);if(${JSON.stringify(others)}.includes(view))document.documentElement.dataset.view=view;
+if(window.WebGL2RenderingContext&&!matchMedia('(prefers-reduced-motion: reduce)').matches)document.documentElement.dataset.tall='';
+let early;const note=event=>{early=event.target.closest?.('button')};addEventListener('click',note,true);window.earlyClick=()=>{removeEventListener('click',note,true);return early}}`;
+export const viewRules = `.first-view,[data-view] .home{display:none}[data-view] .mast nav [aria-current]::after{opacity:0}${others.map((view, i) =>
+  `[data-view=${view}] .first-view[data-for=${view}]{display:flex}[data-view=${view}] .mast nav :nth-child(${i + 2})::after{opacity:1!important}`).join('')}`;

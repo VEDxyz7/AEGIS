@@ -21,7 +21,7 @@ export function ClosedBlock() {
     <path className="belt" d="M-546,-245L-474,-281L290,101L218,137Z"/>
     <g className="tiles-in">{plate('in in-3', -454, 'New offer')}{plate('in in-2', -360, 'Already paid')}{plate('in in-1', -266, 'Limit')}</g>
     <Box className="block" x={-80} y={-42} w={140} d={140} h={168} tone="sand"/>
-    <path className="slot" d="M22,30L66,8V-18L22,4Z"/><text className="engraved" transform="matrix(1 .5 0 1 -166 -92)">The contract</text>
+    <path className="slot" d="M22,30L66,8V-18L22,4Z"/><text className="engraved" transform="matrix(1 .5 0 1 -26 -34)"><tspan x="-136" y="-4">The</tspan><tspan x="-136" y="27">contract</tspan></text>
     <g className="tiles-out">{plate('out', 92, 'Payment')}</g>
   </svg>;
 }

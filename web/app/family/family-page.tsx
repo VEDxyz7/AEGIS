@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } fro
 import { Wallet, computeAddress, isHexString } from 'ethers';
 import { contract, money, rpcProvider, type Programme } from '../chain';
 import { hiddenPayment } from '../shopcode';
-import { Route, type RouteState } from '../draw';
+import { Route, TornCard, type RouteState } from '../draw';
 import { FamilyPile, uah } from '../parts';
 import { loadShops, wholeCents, type Shops } from '../shops';
 import { Footer, PageHeader } from '../site';
@@ -185,18 +185,18 @@ export default function FamilyPage({ chainId, rpc, logRpc, sponsorRpc, programme
   const cashStep = cash.step === 'ask' && !hasWallet ? 'start' : cash.step;
 
   const local = chainId === 31337;
-  const route: RouteState = phase === 'connecting' ? 'drawing' : phase === 'ready' ? 'on' : phase === 'failed' || phase === 'refused' ? 'broken' : 'waiting';
+  const route: RouteState = phase === 'connecting' ? 'drawing' : phase === 'ready' ? 'on' : phase === 'failed' ? 'broken' : 'waiting';
   return <>
     <PageHeader current="Family"/>
     <main id="content" className="private-page">
-      <div className="halves"><div className="half">
+      <div className="halves"><div className={phase === 'none' || phase === 'refused' || phase === 'failed' ? 'half' : 'half steady'}>
       <h1>Your support</h1>
       {phase === 'none' && <div className="empty"><p className="lead">This page opens your own record over a private connection.</p>
         <p>Open the link on your family card. It asks for your PIN. Do not share the link or the PIN, because together they open your key. The key stays in this tab and is never sent to this website.</p>
         <p>The private connection uses Nym. It hides your internet address from the services that look up your record.</p>
         {isHexString(demoKey, 32) && <div className="actions"><a className="button" href="/family?demo">View as a demo family</a></div>}</div>}
       {phase === 'refused' && <><p className="error" role="alert">This card link can’t be used. Ask for a new card with a PIN.</p><p>Nothing was sent, and your money is not affected.</p></>}
-      <ConnectionStatus phase={phase} newRoute={newRoute} local={local}/>
+      {(phase === 'starting' || phase === 'connecting' || phase === 'ready') && <div className="status-place"><ConnectionStatus phase={phase} newRoute={newRoute} local={local}/></div>}
       {phase === 'failed' && <p className="error" role="alert">{unknown?.kind === 'pay' ? 'The private connection failed after your payment was sent. It may have gone through. Open the link on your card again. “Your payments” then shows whether the money arrived.'
         : pay.step === 'done' ? record?.payments?.some(({ number }) => number === pay.number) ? 'The private connection has ended. Your payment is finished.' : 'The private connection has ended. Open the link on your card again. “Your payments” then shows whether the money arrived.'
         : cash.step === 'done' ? 'The private connection has ended. Your transfer is complete.'
@@ -210,8 +210,8 @@ export default function FamilyPage({ chainId, rpc, logRpc, sponsorRpc, programme
         <p className="hint" id="pin-help">{secondTry && 'The page changed to another private route, so it needs your PIN again. '}It has 8 digits, in two groups of four.</p>
         {pinState === 'wrong' && <p className="error" role="alert">That PIN isn’t right. Try again.</p>}
         <button disabled={pin.length !== PIN_DIGITS || pinState === 'checking'}>{pinState === 'checking' ? 'Checking' : 'Open my record'}</button></form>}
-      {phase === 'ready' && key && !record && !problem && <p className="status working" role="status">Opening your record. Over the private connection this can take a minute or two.</p>}
       {(phase === 'connecting' || phase === 'ready') && !record && !problem && <Steps at={phase === 'connecting' ? 0 : key ? 1 : undefined}/>}
+      <div className="messages">{phase === 'ready' && key && !record && !problem && <p className="status working" role="status">Opening your record. Over the private connection this can take a minute or two.</p>}</div>
       {problem && phase === 'ready' && <p className="error" role="alert">{problem} {!place.current && problem.startsWith('This') ? null : <button className="text" onClick={() => void read(key!, demo)}>Try again</button>}</p>}
 
       {record && <>
@@ -223,7 +223,8 @@ export default function FamilyPage({ chainId, rpc, logRpc, sponsorRpc, programme
         {!hasWallet && !working && phase === 'ready' && !(pay.step === 'done' && pay.unopened) && <p className="notice" role="status">Zama is still working on the newest amounts. Your money is safe. Try again in a few minutes. <button className="text" onClick={() => void tryWallet()}>Try again</button></p>}
       </>}
       </div>
-      <div className="half on-sand">{record && record.limit > 0n ? <FamilyPile record={record}/> : <figure className="way"><Route state={route}/><figcaption><span>{phase === 'refused' ? 'Your card' : 'This tab'}</span><span>Nym</span><span>The servers</span></figcaption></figure>}</div></div>
+      <div className={phase === 'starting' ? 'half on-sand early' : 'half on-sand'}>{record && record.limit > 0n ? <FamilyPile record={record}/> : phase === 'refused' ? <figure className="way single"><TornCard/><figcaption>No connection was started.</figcaption></figure>
+        : <figure className="way"><Route state={route}/><figcaption><span>This tab</span><span>Nym</span><span>The servers</span></figcaption></figure>}</div></div>
 
       {record && <div className="wrap money-actions">
         <section aria-labelledby="cash"><h2 id="cash">Get my cash</h2>

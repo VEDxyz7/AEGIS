@@ -1,5 +1,27 @@
 # Progress
 
+## Approved design finished — 27 December 2026
+
+The 15 faults from the outside review and the point about UAH are fixed, with 17 more that turned up on the way. No protected file changed, nothing was sent to a public network, and nothing was committed. [Every fault](screenshots/polish/AUDIT.md#round-3-finishing-the-approved-design) · [How it is built](WEB_APP.md#the-look)
+
+| Check | Result |
+| --- | --- |
+| `sh design/check-backend.sh` | RESULT: everything passed. 175 contract, 7 simulation and 127 website tests, and the build |
+| Browser tests again, in three copies at the same time as the contract tests | 127 of 127 passed. The till test that failed on a slow computer then passed 6 of 6 times with ten busy processes |
+| Layout shift, production build, every page at 1470, 1440 and 390 px | 0.002 or less. 0.003 or less on a slow connection with a late font. Before: up to 0.44 |
+| The whole logo in the scroll story | 0.79 of a screen on a laptop and 0.92 on a phone. Before: 0.32 and 0.46 |
+| Slowest part of the story | 39% of the average speed on a laptop, 43% on a phone |
+| Pictures with the processor slowed 6 times, Chrome on an Apple M4 | 95 of 100 within 16.7 ms while scrolling, at full sharpness |
+| Without a graphics card (software rendering) | Middle time 83 ms at first, 17 ms after four steps down. With the processor also slowed 6 times: 33 ms |
+| `nym-report.mjs --probe` on the production build | 5 of 5 visits connected over real Nym, in 9 to 78 seconds. Every service answered, the address was cleared and every escape was blocked |
+| WebKit 26.5 and Firefox 153 | All pages open, and the story runs. `/family` and `/gifts/check` connected over real Nym in both. On the local site the demo family's record opened in both |
+| Chrome DevTools, phone, Slow 4G, processor slowed 6 times | Home: largest picture after 2.7 s, before 5.2 s. Activity: 1.5 s. No layout shift. Lighthouse 100 for accessibility, best practices and SEO on both |
+| Console of every production page | No errors. Nym's library writes one warning |
+
+- **Decisions:** messages stand at the bottom of the window. The header stays in sight on every page. "List", "family size" and "total" replace "roster", "household size" and "aggregate" on the site. The contract keeps its names.
+- **Known rough edges:** without a graphics card the first three seconds of Home are not smooth. The order of the four amounts on the Family tab stays, because a test fixes it.
+- **Not tested:** a real phone, a real iPhone or Safari itself, a screen reader with a person, a real MetaMask after these changes, a shop payment or a cash collection in WebKit and Firefox, and the shared link on Vercel.
+
 ## New look of the website, version 2 — 27 December 2026
 
 Look, words and motion only, after the new rules in [DESIGN](../DESIGN.md). No protected file changed, nothing was sent to a public network, and nothing was committed. [How it is built](WEB_APP.md#the-look) · [Audit](screenshots/polish/AUDIT.md) · pictures [before](screenshots/polish/before) and [after](screenshots/polish/after)

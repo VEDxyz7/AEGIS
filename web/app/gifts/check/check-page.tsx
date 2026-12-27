@@ -13,9 +13,9 @@ import { openGift, type Gift } from '../open';
 import { cleanCode, receiptWallet } from '../receipt';
 import { answerText, loadRound, taz } from '../round';
 
-type Props = { chainId: number; rpc: string; file: string; example?: string };
+type Props = { chainId: number; rpc: string; file: string; example?: string; demo: boolean };
 
-export default function CheckPage({ chainId, rpc, file, example }: Props) {
+export default function CheckPage({ chainId, rpc, file, example, demo }: Props) {
   const [address, setAddress] = useState('');
   const [checking, setChecking] = useState(false);
   const [gift, setGift] = useState<Gift>();
@@ -83,8 +83,8 @@ export default function CheckPage({ chainId, rpc, file, example }: Props) {
       <div className="wrap"><div className="check-words"><h1>Check my gift</h1>
         <p className="lead">The check uses a private connection, so the services that look up your gift cannot see your internet address.</p>
         <Route state={phase === 'connecting' ? 'drawing' : phase === 'ready' ? 'on' : phase === 'failed' ? 'broken' : 'waiting'}/>
-        <ConnectionStatus phase={phase} newRoute={newRoute} local={local}/></div>
-      <div className="paper-slip"><p className="slip-head">Gift receipt</p>
+        <div className="status-place"><ConnectionStatus phase={phase} newRoute={newRoute} local={local}/></div></div>
+      <div className={phase === 'failed' || phase === 'none' ? 'paper-slip short' : 'paper-slip'}><p className="slip-head">Gift receipt</p>
       {phase === 'none' && <p className="notice">No gift round is live yet.</p>}
       {unread && <p className="error" role="alert">The gift round could not be loaded. <button className="text" onClick={() => void start()}>Try again</button></p>}
       {phase === 'failed' && <p className="error" role="alert">{gift ? 'The private connection has ended. The result below was already checked.'
@@ -106,6 +106,6 @@ export default function CheckPage({ chainId, rpc, file, example }: Props) {
       </div></div>
       {(phase === 'connecting' || phase === 'ready' || phase === 'failed') && <div className="wrap contacted"><Contacted local={local}/></div>}
     </main>
-    <Footer local={local} inside/>
+    <Footer local={local} demo={demo} inside/>
   </>;
 }

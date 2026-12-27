@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { MARK } from '../site';
 import type { Banknote } from './banknote';
 import type { LogoShape, Sculpture } from './sculpture';
+import { createSharpness } from './sharpness';
 import { clamp, finalSize, isTall, paced, sidesAt, statementsAt, step, viewAt } from './timeline';
 
 const OPENING_MS = 1900;
@@ -43,7 +44,7 @@ export function Story({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     const calm = matchMedia('(prefers-reduced-motion: reduce)');
-    const choose = () => setLive(!calm.matches && hasWebGl());
+    const choose = () => { const able = !calm.matches && hasWebGl(); if (able) document.documentElement.dataset.tall = ''; else delete document.documentElement.dataset.tall; setLive(able); };
     choose();
     calm.addEventListener('change', choose);
     return () => calm.removeEventListener('change', choose);
@@ -73,15 +74,19 @@ export function Story({ children }: { children: React.ReactNode }) {
     const pen = noteCanvas.current!.getContext('2d', { alpha: false })!;
     let sculpture: Sculpture | undefined, banknote: Banknote | undefined, stopped = false, pending = 0, openedAt = 0;
     let width = 0, height = 0, roomTop = 0, roomLength = 1, noteTop = 0, noteLength = 1;
+    /** True while one picture asks for the next. Only then does the time between two pictures say something about the computer. */
+    let looping = false;
     let drawn = '', drawnNote = '', last = 0, clock = 0, idle = 0, scrolledAt = 0;
+    const sharpness = createSharpness(), rest = () => { sharpness.rest(); last = performance.now(); };
     const mouse = { x: 0, y: 0 }, aim = { x: 0, y: 0 };
     const show = (element: HTMLElement, amount: number) => { const next = amount.toFixed(3); if (element.style.opacity !== next) element.style.opacity = next; };
 
     function paint(now: number) {
       pending = 0;
       if (stopped) return;
-      const y = Math.max(0, scrollY), passed = Math.min(64, now - last), alive = document.documentElement.dataset.idle !== 'off';
-      last = now;
+      const y = Math.max(0, scrollY), passed = Math.min(64, now - last), alive = document.documentElement.dataset.idle !== 'off' && !sharpness.tired;
+      if (sculpture && looping && now - openedAt > 700 && y <= noteTop && sharpness.watch(now - last)) sculpture.resize(width, height, pixelRatio());
+      last = now; looping = false;
       if (y <= noteTop + 1) {
         const s = paced(clamp((y - roomTop) / roomLength)), opening = sculpture ? 1 - (1 - clamp((now - openedAt) / OPENING_MS)) ** 3 : 0;
         // The small movements are strongest while the scroll rests, and never stop with a jerk.
@@ -91,14 +96,16 @@ export function Story({ children }: { children: React.ReactNode }) {
         const state = `${s}:${opening}:${width}:${height}`;
         if (sculpture && (alive || drawn !== state)) { sculpture.draw(s, opening, clock, idle, mouse); drawn = state; }
         statementsAt(s).forEach((amount, i) => show(titles[i], amount));
-        // The heading scrolls away with the page and fades, so MANY has the picture to itself.
-        show(heading, 1 - step(y - roomTop, height * .05, height * .3)); show(sign, 1 - step(y - roomTop, 0, height * .12));
+        // The heading stays low, sinks a little and is gone within a tenth of a screen, so no block ever runs through it.
+        const left = clamp((y - roomTop) / (height * .11));
+        show(heading, 1 - step(left, .08, 1)); show(sign, 1 - step(left, 0, .8));
+        const sunk = `translateY(${(left * height * .025).toFixed(1)}px)`; if (heading.style.transform !== sunk) heading.style.transform = sunk;
         // The last blocks and the logo's own file are the same picture here, so nobody sees the change.
-        const view = viewAt(s, width, height), end = viewAt(1, width, height), whole = sculpture ? step(s, .905, .925) : 0;
+        const view = viewAt(s, width, height), end = viewAt(1, width, height), whole = sculpture ? step(s, .868, .884) : 0;
         show(logo, whole);
         logo.style.transform = `translateY(${view.y - end.y}px) rotate(${180 - view.turn * 180 / Math.PI}deg) scale(${view.scale / end.scale})`;
         shine.style.transform = `translateX(${(clock / 7.5 % 1 * 3.2 - 1.1) * 100}%)`; show(shine, .26 * idle * whole);
-        if (sculpture && (opening < 1 || alive)) ask();
+        if (sculpture && (opening < 1 || alive)) { looping = true; ask(); }
       }
       if (banknote && y > noteTop - height - 1 && y < noteTop + noteLength + height + 1) {
         const s = clamp((y - noteTop) / noteLength), state = `${s}:${width}:${height}`;
@@ -126,12 +133,12 @@ export function Story({ children }: { children: React.ReactNode }) {
       // A resized canvas is empty, so it is filled before the browser shows it.
       paint(performance.now());
     }
-    const pixelRatio = () => Math.min(devicePixelRatio || 1, isTall(width, height) ? 1.5 : 2);
+    const pixelRatio = () => Math.min(devicePixelRatio || 1, isTall(width, height) ? 1.5 : 2) * sharpness.share;
     /** Still pictures take over, at the same place in the story. */
     const giveUp = () => {
       if (stopped) return;
       const inRoom = scrollY > height * .6 && scrollY < noteTop, passed = titles.findLastIndex(title => Number(title.style.opacity) > .5);
-      setLive(false);
+      delete document.documentElement.dataset.tall; setLive(false);
       if (inRoom) requestAnimationFrame(() => stage.current?.querySelectorAll('.views li')[Math.max(0, passed)]?.scrollIntoView());
     };
     const lost = (event: Event) => { event.preventDefault(); giveUp(); };
@@ -161,11 +168,11 @@ export function Story({ children }: { children: React.ReactNode }) {
     const waiting = requestAnimationFrame(() => requestAnimationFrame(() => { if (!stopped) void start().catch(giveUp); }));
     const size = new ResizeObserver(measure);
     size.observe(frame);
-    addEventListener('scroll', scrolled, { passive: true }); addEventListener('pointermove', moved, { passive: true });
+    addEventListener('scroll', scrolled, { passive: true }); addEventListener('pointermove', moved, { passive: true }); document.addEventListener('visibilitychange', rest);
     return () => {
       stopped = true;
       cancelAnimationFrame(waiting); cancelAnimationFrame(pending); size.disconnect();
-      removeEventListener('scroll', scrolled); removeEventListener('pointermove', moved); picture.removeEventListener('webglcontextlost', lost);
+      removeEventListener('scroll', scrolled); removeEventListener('pointermove', moved); document.removeEventListener('visibilitychange', rest); picture.removeEventListener('webglcontextlost', lost);
       delete frame.dataset.ready; sculpture?.dispose();
       for (const element of [...titles, ...captions, logo, heading, sign, shine]) element.removeAttribute('style');
     };
@@ -175,7 +182,7 @@ export function Story({ children }: { children: React.ReactNode }) {
     <section className="room" ref={room} aria-labelledby="title">
       <div className="opening"><div ref={words}>{children}</div><p className="scroll-sign" aria-hidden="true">Scroll<i/></p></div>
       <div className="stage" ref={stage}>
-        <img className="cloud" src="/home/cloud.webp" width="1440" height="760" alt="" fetchPriority="low"/>
+        <picture><source media="(max-aspect-ratio: 94/100)" srcSet="/home/cloud-small.webp"/><img className="cloud" src="/home/cloud.webp" width="1440" height="760" alt=""/></picture>
         {/* A new canvas for every start, because a browser never gives a lost one back. */}
         {live && <canvas ref={canvas} aria-hidden="true"/>}
         <ol className="views">{statements.map(({ image, seen, title, text }) => <li key={title}>

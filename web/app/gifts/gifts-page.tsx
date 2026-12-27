@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { rpcProvider } from '../chain';
 import { Slips } from '../draw';
+import { Later } from '../parts';
 import { Footer, PageHeader } from '../site';
 import { answerText, giftsContract, loadRound, rateText, taz } from './round';
 
@@ -21,12 +22,14 @@ async function readResult(file: string, chainId: number, rpc: string): Promise<S
 }
 
 /** Public facts only, over a normal connection. Checking one gift happens on /gifts/check, which uses Nym. */
-export default function GiftsPage({ chainId, rpc, file }: { chainId: number; rpc: string; file: string }) {
+export default function GiftsPage({ chainId, rpc, file, demo }: { chainId: number; rpc: string; file: string; demo: boolean }) {
   const [state, setState] = useState<State>('loading');
   const load = useCallback(() => { setState('loading'); void readResult(file, chainId, rpc).catch(() => 'failed' as const).then(setState); }, [chainId, file, rpc]);
   useEffect(load, [load]);
 
-  const [question, answer] = typeof state === 'object' ? answerText(state.answer).split(/(?<=:) /) : [];
+  // The question and the four lines have their place from the start. While a value is unknown, the page says so.
+  const round = typeof state === 'object' ? state : undefined, unknown = state === 'none' ? 'No round yet' : <Later failed={state === 'failed'}/>;
+  const [question, reply] = answerText(round?.answer ?? 0n).split(/(?<=:) /), answer = round && reply;
   const contractUrl = chainId === 97 && typeof state === 'object' ? `https://testnet.bscscan.com/address/${state.address}` : undefined;
   return <>
     <PageHeader/>
@@ -39,16 +42,16 @@ export default function GiftsPage({ chainId, rpc, file }: { chainId: number; rpc
           {state === 'none' && <p>No gift round is live yet.</p>}
           {state === 'failed' && <p className="error" role="alert">The gift round could not be loaded. <button className="text" onClick={load}>Try again</button></p>}
           {typeof state === 'object' && <p><span>{state.opened ? 'One public total' : 'The total is still closed'}</span> <b>{state.opened ? taz(state.total) : 'Sealed'}</b></p>}</div></div></div>
-      {typeof state === 'object' && <section aria-labelledby="result" className="wrap gifts-result"><h2 id="result" className="sr-only">Public result</h2>
-        <p className="statement answer-line"><span>{question}</span> <strong className={answer && answer.length > 5 ? 'long' : undefined}>{answer}</strong></p>
+      <section aria-labelledby="result" className="wrap gifts-result"><h2 id="result" className="sr-only">Public result</h2>
+        <p className="statement answer-line"><span>{question}</span> <strong className={answer?.length === 4 || answer?.length === 3 ? undefined : 'long'}>{answer ?? unknown}</strong></p>
         <div><table className="plain"><tbody>
-          <tr><th scope="row">Gifts counted</th><td>{String(state.count)}</td></tr>
-          <tr><th scope="row">Counting</th><td>{state.closed ? 'Closed' : 'Still open'}</td></tr>
-          <tr><th scope="row">Made-up exchange rate</th><td>{state.closed ? rateText(state.rate) : 'Set when counting closes'}</td></tr>
-          <tr><th scope="row">Total of all gifts</th><td>{state.opened ? taz(state.total) : 'Not opened by the agency'}</td></tr>
+          <tr><th scope="row">Gifts counted</th><td>{round ? String(round.count) : unknown}</td></tr>
+          <tr><th scope="row">Counting</th><td>{round ? round.closed ? 'Closed' : 'Still open' : unknown}</td></tr>
+          <tr><th scope="row">Made-up exchange rate</th><td>{round ? round.closed ? rateText(round.rate) : 'Set when counting closes' : unknown}</td></tr>
+          <tr><th scope="row">Total of all gifts</th><td>{round ? round.opened ? taz(round.total) : 'Not opened by the agency' : unknown}</td></tr>
         </tbody></table>
-        {contractUrl && <p><a href={contractUrl} target="_blank" rel="noreferrer">See the contract on BscScan</a></p>}</div>
-      </section>}
+        {chainId === 97 && <p className="contract-line">{contractUrl && <a href={contractUrl} target="_blank" rel="noreferrer">See the contract on BscScan</a>}</p>}</div>
+      </section>
       <section aria-labelledby="giving" className="giving on-ink"><div className="wrap"><h2 id="giving">How giving works</h2>
         <ol className="steps">
           <li><span>The donor gets a receipt code and writes it down.</span></li>
@@ -61,6 +64,6 @@ export default function GiftsPage({ chainId, rpc, file }: { chainId: number; rpc
         <p><a className="button" href="/gifts/check">Check my gift</a></p>
         <p className="small">You cannot give on this website. The agency is made up, the coins are test coins and the exchange rate is made up.</p></div></section>
     </main>
-    <Footer local={chainId !== 97} contractUrl={contractUrl}/>
+    <Footer local={chainId !== 97} contractUrl={contractUrl} demo={demo}/>
   </>;
 }
