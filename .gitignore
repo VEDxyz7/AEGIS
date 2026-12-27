@@ -1,28 +1,36 @@
 .DS_Store
 node_modules/
-artifacts/
-cache/
-coverage/
-dist/
-/contracts/types/
-/aegis-review.zip
-/contracts/family-roster.json
-/contracts/deployments/*
-!/contracts/deployments/testnet-*.json
+
+# Private: keys, card links and fee journals of the operator
 .env
 .env.*
 !.env.example
+/contracts/family-roster.json
+/contracts/fee-journals/
+/contracts/deployments/*
+!/contracts/deployments/testnet-*.json
+
+# Made by the tools
+artifacts/
+cache/
+/contracts/types/
 .next/
+*.tsbuildinfo
+/web/next-env.d.ts
 /web/.playwright-fixture.json
 /web/playwright-report/
 /web/test-results/
 /web/public/test-events/
 /web/public/events/*
 !/web/public/events/*.json
-*.tsbuildinfo
-/web/next-env.d.ts
 /web/public/encryption/
-/contracts/fee-journals/
-# Several hundred working pictures of the redesign. The audit beside them stays.
-/docs/screenshots/polish/before/
-/docs/screenshots/polish/after/
+
+# Working files on one computer
+/*.zip
+/AGENTS.md
+/CLAUDE.md
+/web/AGENTS.md
+/.agents/
+/.claude/
+/tasks/
+/design/

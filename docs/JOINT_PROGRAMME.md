@@ -1,59 +1,65 @@
 # Joint programme
 
-**Prototype, unaudited, test tokens, made-up people and fictional agencies.** The small programme is finished on testnet; the 200-person programme has run locally only.
+Several registration desks, one hidden list. A person who registers at two desks keeps **one** limit, and nobody is told who it is. When the programme closes, agencies that helped the same family share the cost equally.
 
-Three desks encrypt keyed ID tags for `Enrolment`; IDs and the list key stay off-chain. The first card keeps its size and gains later desks' agencies. Later cards get encrypted zero sizes. Every card enters `AegisFair` and every round. Families receive the gap immediately; refunds later split each family's cost equally, capped by offers. Refunds/reports require both group thresholds. **Limit: 12,300 per person; 1 test token = 1 UAH.**
+Two joint programmes finished on BSC testnet, with 14 and with 200 families. **Prototype without an outside audit, test tokens, made-up people and agencies.** Limit: UAH 12,300 for one person, where 1 test token = 1 UAH.
 
-| Offers | Original costs | Fair costs |
+## How it works
+
+1. **Register.** Each desk turns an ID number into a keyed tag on its own computer, then sends the tag, the family size and the agencies in encrypted form to [`Enrolment.sol`](../contracts/contracts/Enrolment.sol). The ID number never leaves the desk, and the list key never goes on the chain.
+2. **Compare.** The contract compares the hidden tags of different desks, in one fixed public order. The first card of a person keeps its size and gains the agencies of the later ones. A repeated card gets an encrypted size of zero.
+3. **Pay.** Every card goes through every round of [`AegisFair.sol`](../contracts/contracts/AegisFair.sol), also a repeated one. A family gets the open part of its limit at once.
+4. **Split.** After closing, the contract works out what each shared family should have cost each agency and sends the difference back. It makes no difference which agency paid first.
+5. **Report.** An agency can show its donors two numbers: what the programme cost it, and how many people it helped.
+
+| Offers | Paid at first | Cost after the split |
 | --- | --- | --- |
-| 10,800; 12,300 | 10,800; 1,500 | 6,150 each |
-| 10,800; 12,300; 12,300 | 10,800; 1,500; 0 | 4,100 each |
-| 2,000; 12,300; 12,300 | 2,000; 10,300; 0 | 2,000; 5,150; 5,150 |
+| 10,800 and 12,300 | 10,800 and 1,500 | 6,150 each |
+| 10,800, 12,300 and 12,300 | 10,800, 1,500 and 0 | 4,100 each |
+| 2,000, 12,300 and 12,300 | 2,000, 10,300 and 0 | 2,000, 5,150 and 5,150 |
 
-| Role | Visibility |
+## Who can see what
+
+| Role | Sees |
 | --- | --- |
-| Desk | Its own inputs; no other desk's entry or match |
-| Card holder | Own size, limit and total; repeated cards see zero |
-| Agency | Own covered-people total, refund and report; may publish its report |
-| Auditor | Group totals/repeats; an earlier-card index only after its desk requests review |
-| Public | Addresses, progress, funding answers and optional thresholded totals |
+| Desk | What it typed itself. No other desk's entry, and never a match |
+| Card holder | The card's own size, limit and total. A repeated card sees zero |
+| Agency | Its own number of covered people, its refund and its report. It decides whether to publish the report |
+| Auditor | Group counts, held amounts and the number of repeated cards. One earlier card, only after the desk of a card without a limit asks for a review |
+| Everyone | Addresses, progress, funding answers and the numbers that were opened |
 
-## Small live result
+A refund and a report are released only if at least `minGroup` families cost the agency its whole offer and at least `minGroup` were shared. Otherwise both are an encrypted zero, and the auditor can explain it. [All access rights](PRIVACY.md#joint-programme)
 
-Reported 24 December 2026: **14 people, 20 cards, all 17 checks PASS** (Yash). Agent 2 independently checked public receipts: **103 calls to the two contracts; zero failures**. Deployment/provisioning transactions are separate. [Public deployment record](../contracts/deployments/testnet-joint-small.json)
+## Live results
 
-| Contract | Address |
-| --- | --- |
-| Programme | `0xAE8b33DB6F328A986350367929efE75301b2e4A3` |
-| Enrolment | `0x1D071dd6E3D952C85Ef048B94e0Eb5aaB47707B1` |
+| | 14 families | 200 families |
+| --- | ---: | ---: |
+| Cards | 20 | 230 |
+| Comparisons | 132 | 17,607 |
+| Repeated cards | 6 | 30 |
+| Payment steps | 60 | 690 |
+| Transactions, none failed | 133 | 765 |
+| Gas | 115,670,015 | 2,951,955,447 |
+| Fees in test BNB | 0.0116 | 0.2952 |
+| Private check | 17 of 17 passed | 16 of 16 passed |
+| Agency 1's public report | UAH 107,700, 18 people | UAH 2,271,250, 346 people |
 
-Interior single-card calls cost the same for paid and unpaid cards: **633,309 gas for agency 1; 607,920 for agencies 2/3**. First/last calls are excluded. Registration used **634,788–682,146 gas**. This live evidence replaces reliance on plaintext mock gas for this small run.
+- **Paid or not, the gas is the same.** In the small programme a payment cost 633,309 gas in agency 1's round and 607,920 in the other two, whether the hidden amount was zero or not. The first and the last card of a round are left out. The large programme paid nine cards at a time, so it has no figure for one card.
+- **Registering** one card cost 634,788 to 682,146 gas in the small programme.
 
-## Budget and recovery
+[Addresses, transactions and all checks](TESTNET_RESULTS.md#joint-programme-200-families)
 
-Testnet planning uses **650,000 per registration**, **125,000 per comparison**, and **3,500,000 per card for sending plus three payment rounds**. The old 380,000 registration estimate could exhaust a desk with 81 cards. Local mock estimates stay higher. An agency needs **3,000,000**: in the small run each paid at most 1,606,137. At 0.1 gwei, full budgets including 30% and spare gas limits are **0.03374 test BNB small / 0.43100 large**, of which about **0.00207 in each agency's wallet**.
+## Limits
 
-Before a fresh `start` saves a deadline or sends any deployment, it checks the deployer's deployment reserve plus all desk/keeper deficits and transfer fees; agency fee wallets must also cover their budgets. A shortage prints the exact missing test BNB and sends nothing. `budget` prints the combined deployer pool needed. Once funded, `start` tops up desks. Before any of its writes, `enrol` rechecks remaining desk/keeper deficits, transfer fees and deployer reserve, then tops up both roles. Completed work lowers the target; an interrupted mined top-up is not repeated. Avoid concurrent signing commands. A missed enrolment deadline requires a new run.
+- All desks must use the same kind of ID. A wrong or different number gets a second limit. Repeats at the same desk are checked there, off the chain.
+- Desks must check people. A dishonest desk can invent a family, or register someone else's number first. A family without a limit can ask its desk for a review.
+- A desk that keeps a card can see its limit. Everyone can see which desk gave out a card, so a desk must not stand for one small place.
+- The number of comparisons grows with the square of the list. A larger programme needs smaller lists, such as one per district. The contract accepts at most 1,000 cards.
+- Small groups often have their refund and report held back. Rounding can leave a few base units for the treasury.
 
-## Live commands — Yash only
+## Commands for the operator
 
-The small sequence below documents the completed run; a new run needs a fresh `--record` path. Its closing time is one hour. Only the small run pays singly for gas measurement.
-
-```sh
-cd contracts
-npm run joint -- budget --network testnet
-npm run joint -- start --close-in 3600 --network testnet --confirm-testnet
-npm run joint -- enrol --network testnet --confirm-testnet
-npm run joint -- pay --batch 1 --network testnet --confirm-testnet
-npm run joint -- close --network testnet --confirm-testnet
-node --env-file-if-exists=.env scripts/verify-joint.ts --network testnet
-npm run joint -- report --agency 1 --network testnet --confirm-testnet
-# Optional auditor publication; ensure its wallet has test BNB for gas
-npm run joint -- repeats --network testnet --confirm-testnet
-node scripts/aegis.ts export-events --record deployments/testnet-joint-small.json
-```
-
-For the large programme, group 10 and five-hour closing:
+All commands run in `contracts/` with the operator's private test wallets. Only commands with `--confirm-testnet` send transactions. Without `--network testnet` they use a [local chain](TESTNET_RUNBOOK.md#rehearse-on-this-computer).
 
 ```sh
 npm run joint -- budget --programme joint --network testnet
@@ -64,21 +70,12 @@ npm run joint -- close --programme joint --network testnet --confirm-testnet
 node --env-file-if-exists=.env scripts/verify-joint.ts --programme joint --network testnet
 npm run joint -- report --programme joint --agency 1 --network testnet --confirm-testnet
 npm run joint -- repeats --programme joint --network testnet --confirm-testnet
-node scripts/aegis.ts export-events --record deployments/testnet-joint.json
+npm run aegis -- export-events --record deployments/testnet-joint.json
 ```
 
-Large batches mean its verifier reports single-payment gas **not measured**. Enrolment must finish 30 minutes before closing; increase `start --close-in` if needed. Delays use **120-second demo timing**. Retry the same command/record after interruption. Defaults compare 50, send 4, pay 9.
-
-The read-only export writes [joint-small.json](../web/public/events/joint-small.json) or `joint.json`. Repeats remain `null` until auditor publication; each report remains `null` until its agency opens it. Values come from Zama public decryption, never the expected model. The refreshed small file has 95 programme events, 60 ciphertext payment references and one opened report; repeats remain unopened. Agent 2 sent no public transaction.
-
-## Checks and limits
-
-See the [current handover](../tasks/AGENT_2_SHOPS.md#handover) for the final contract/simulation counts, including fresh-start funding rejection, fee recovery, lagging-server behaviour and export privacy. The earlier 200-person/230-card local rehearsal stayed below 20M HCU and 16,777,216 gas. Large testnet execution and the new live keeper top-up are **not tested**.
-
-- Desks must use the same ID kind. Wrong/different IDs get another limit; same-desk repeats are checked off-chain.
-- Desks must check people. A dishonest desk can invent a family or enrol someone else's number first. A family with no limit requests review through its desk; only the auditor learns the earlier card.
-- A desk retaining a card can see its limit. Issuing desks are public, so they must not represent small places.
-- Comparisons grow quadratically; larger programmes need smaller lists, such as districts.
-- Small groups often have refunds/reports held. Rounding can leave treasury dust.
-
-Drafts awaiting Yash's approval: “Each desk keeps its own list. AEGIS finds a person who is on two of them, and no desk or agency is told who it is.” “It makes no difference which agency pays first. When the programme closes, agencies that helped the same family pay equal parts.”
+- **The small programme** uses the same commands without `--programme joint`, `--close-in 3600` with `start`, and `--batch 1` with `pay`, which allows the gas check.
+- **A new run needs its own record.** Add `--record <new file>` to every command. The records of the finished runs are in [`contracts/deployments/`](../contracts/deployments/).
+- **Time.** The large programme closes after five hours by default. Registering must end 30 minutes before that. Choose a later closing time with `start --close-in <seconds>`.
+- **After an interruption,** repeat the same command with the same record. Finished work is not sent twice. Never run two signing commands at once.
+- **Fees.** `budget` prints what the deployer needs, with 30% spare. `start` and `enrol` check this before they send anything, and fill up the desks and the keeper.
+- **The export** only reads. A report or the number of repeats stays `null` in the saved file until its owner opens it. The values come from Zama's public answer, never from the plan.
