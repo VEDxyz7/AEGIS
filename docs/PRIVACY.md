@@ -1,6 +1,16 @@
 # Privacy
 
-[AGENTS.md](../AGENTS.md#privacy-rules) defines the privacy rules for all components. Ciphertext handles are public. Zama access control governs who can decrypt them. Keep plaintext and user decryption signatures within the authorised session. Public UI, telemetry, logs and persistent storage must remain free of decrypted values.
+AEGIS shows each person only what belongs to them. On the chain, every private number is a reference to an encrypted value. Everyone can see the reference. Zama's access list decides who can open the value.
+
+## The rules
+
+1. Every registered family goes through every round with the same calls and events. A family that an agency does not cover receives an encrypted zero.
+2. The contracts never branch, stop, skip or write an event because of an encrypted value. Only an answer that Zama has signed for the public may do that, and only the ones [listed below](#public-decryption).
+3. An agency cannot open any family's payment, total or coverage, and cannot choose families.
+4. A family opens only its own record. The auditor sees totals of agencies only, apart from one [review](#joint-programme) that a family's own desk asks for.
+5. The contracts record the amount that the token reports as sent, even if it differs from the amount that was asked for.
+6. Opened values stay in the session of the person who may see them. They are never logged, stored or shown elsewhere.
+7. Every new access right and every new public answer needs a written reason in this file and a test of who is refused.
 
 ## Access
 
@@ -19,7 +29,7 @@ Member, agency, registrar, auditor and treasury addresses are distinct within th
 
 ## Demo family key
 
-The website can publish the key of one synthetic family so judges can see a real decryption without a wallet. That family's record is public by choice. No new on-chain access is granted, and every other family stays closed to that key. The key signs decryption requests only. [Details](WEB_APP.md#view-as-a-demo-family)
+The website can publish the key of one made-up family, so that anyone can see a real decryption without a wallet. That family's record is public by choice. No new on-chain access is granted, and every other family stays closed to that key. The key signs decryption requests only. [Details](WEB_APP.md#view-as-a-demo-family)
 
 ## The family page
 
@@ -111,9 +121,9 @@ These are the approved public results. Any other needs a written reason here and
 | What a programme cost one agency, and how many people it helped | `AegisFair.sol` | That agency, after settlement | Both are zero unless the refund rule below is met |
 | How many people were on two lists | `Enrolment.sol` | The auditor, after the list is locked | Zero unless it is five or more |
 
-In a payment round, only the funding answer may change what happens next. Only after `FHE.checkSignatures` verifies the result for the current funding handle may the clear result drive the round state or its funding event. It activates fully funded rounds and allows an underfunded agency to retry. Deposit amounts, offers, other values used to compute the result and family records retain their access restrictions. Document the purpose and intended audience for each new grant and test denials, including denial of the underlying values when publishing a result.
+In a payment round, only the funding answer may change what happens next, and only after `FHE.checkSignatures` has verified it for the current deposit. A yes starts the round. A no lets the agency try again. The deposit, the offer and all family records stay closed.
 
-Cancellation uses the same confidential token transfer for an actual deposit and for zero. Its event contains only the agency index. The agency can read its own returned deposit through the token, with the usual denial rules for family data.
+A cancelled round returns the deposit with the same confidential transfer, whether the deposit was real or zero. The event names only the agency.
 
 ## Joint programme
 
@@ -133,27 +143,33 @@ Nobody can read a tag, a match or another desk's entry. Everyone can see which d
 
 ## Refund status
 
-The first agency to pay normally has zero reduced families and zero unused funding, so no refund is released. A positive unused balance can also be held for privacy. Use the same neutral [agency message](PRODUCT.md#refund-status) for both outcomes. The agency and public views must avoid distinguishing the cause through text, error state or status. The auditor can confirm the aggregate outcome privately.
+The first agency to pay normally has zero reduced families and zero unused funding, so no refund is released. A positive unused balance can also be held for privacy. So the website shows the same sentence in both cases:
+
+> No refund released. Either everything was spent or the amount is held for privacy. The auditor can confirm.
+
+The auditor can open the unspent amount and confirm it to the agency, which the agency needs for its own accounts. Held money goes to the agreed treasury after a public delay, in one pooled transfer.
 
 ## Threats and checks
 
-Treat agencies, other families and chain observers as potential snoops. Expect invalid and repeated calls from public callers. Trust the independent registrar for identity checks and coverage assignment, and the configured token and Zama for transfer and proof behaviour. See the [audit results](REPORT_1.md#security-findings) for open design risks.
+Agencies, other families and everyone who watches the chain may be curious, and anyone may send wrong or repeated calls. AEGIS trusts the independent registrar to check people and assign agencies, and it trusts the token and Zama to work as they promise. **No outside audit has taken place.** All tests named here run with `npm test` in `contracts/` or `web/`. The live checks are in the [testnet results](TESTNET_RESULTS.md).
 
-| Threat | Local check and follow-through |
+| Threat | What the tests check |
 | --- | --- |
 | Agency or other wallet opens a family's receipt, balance, total or coverage | Denial checks cover size, limit, totals, receipts, coverage, agency aggregates and unauthorised round information. Families can read their own data. Deployment and enrolment reject overlapping addresses for privileged roles and family wallets. |
-| Observer infers coverage from calls, wallet lists or event shape | Event comparisons cover wallet activity within a batch. A one-family trace test compares call and event sequences across different coverage and payment cases. Live official-token traces still need verification. |
-| Forged funding proof, short funding or replay | The local mock rejects a forged result, tests a one-unit shortfall with no debit and a successful retry, and rejects stale batches and a second funded round. Official-token behaviour still needs live verification. |
+| Observer infers coverage from calls, events or gas | Tests compare the calls and events of families with different coverage and payments. On BSC testnet, single payments cost the same gas for paid and unpaid families, up to 4 units apart. [Measured](TESTNET_RESULTS.md#fifty-families) |
+| Forged funding proof, short funding or replay | A forged result is refused. A deposit that is one unit short moves no money, and the agency can try again. Old batches and a second funded round are refused. |
 | Agency picks targets or pads coverage to isolate someone | The tests reject unauthorised or late enrolment. Funding applies one capped rate to the round. |
-| Competing rounds exceed a family limit | Twenty seeded confirmation orders check three-agency transfers against a plain integer model. Out-of-order batches are rejected and an awaiting proof leaves confirmed rounds free to process. The 50-family fixture compares each [simulated payment](DATA.md#contract-parity) with the actual local token receipt. |
+| Competing rounds exceed a family limit | Twenty seeded confirmation orders check three-agency transfers against a plain integer model. Out-of-order batches are rejected and an awaiting proof leaves confirmed rounds free to process. A programme with 50 families compares each payment with the [simulation's rule](DATA.md#same-rule-in-both-places). |
 | Small or lopsided refund leaks a payment, or settlement repeats | Local checks cover both refund outcomes, zero-size exclusion, indistinguishable neutral settlement, repeated calls and the pooled treasury transfer. |
-| Browser shares decrypted data across sessions | The local browser suite checks signed contract scopes, account switching, reload, storage, URL and console output. The app uses in-memory permits and discards them after each action. The BSC wallet and relayer path still needs verification. [Session privacy](WEB_APP.md#session-privacy) |
+| Browser shares decrypted data across sessions | Browser tests check which contracts a signature covers, changing the account, reloading, storage, the address bar and the console. The site keeps access in memory and drops it after each action. [Session privacy](WEB_APP.md#session-privacy) |
 
 ## Known limits
 
 - Only payments made through AEGIS count.
 - In `Aegis.sol` alone, two wallets for one family get two limits, and the registrar must catch duplicate identities off-chain. `Enrolment.sol` closes this for cards from different desks.
-- The registrar knows who covers whom and must be independent. Someone with outside knowledge of a family and the agency criteria can still infer coverage.
+- The registrar knows who covers whom and must be independent. Without that, AEGIS moves the trust to one place instead of removing it. Someone with outside knowledge of a family and the agency criteria can still infer coverage.
 - An aggregate refund can reveal one payment to an agency that already knows all the others. Thresholds reduce this risk. Small programmes will often have refunds held.
 - An agency can combine its covered-person count with prior household-size or coverage knowledge. The count and a released refund also reveal aggregate spending. Demo wallets, fixture sizes and coverage are synthetic and reproducible for verification.
 - Converting to public tokens reveals the amount.
+- Wallet addresses, times and the order of rounds are public.
+- If the token refuses a transfer to one wallet, or is paused, a round can stop. The test token has a pause switch.

@@ -74,7 +74,7 @@ MetaMask suggests "GoChain Testnet" and warns about the symbol. Ignore both, bec
 ### 4. Connect, and see the wrong network
 
 1. In MetaMask, choose the **Registrar** account.
-2. Open `http://127.0.0.1:3000/#registrar`. The home page shows its top bar only after the animation, so this link saves you the scroll.
+2. Open `http://127.0.0.1:3000/#registrar`. This link goes straight to the registrar's page.
 3. Click **Connect wallet**. MetaMask says "Connect this website with MetaMask".
 4. Click the account in that request, tick all four accounts, click **Save**, then **Connect**.
 5. **Wrong network.** MetaMask starts on Ethereum, so the page says "Switch your wallet to the programme network to continue."
@@ -263,17 +263,15 @@ This file does not name the private amounts of 4.5 and 4.8. `npm run verify-live
 | Needed in the wallet, because the site sets a gas limit of 500,000. MetaMask may show about this much | About 0.00005 |
 | Really paid, as for Agency 1's report: 116,200 gas at 0.1 gwei | About 0.000012 |
 
-On 24 December 2026, Agency 2 and Agency 3 each held about 0.0025 test BNB, which is enough. Test BNB has no value.
+Test BNB has no value.
 
 Press Ctrl+C in the terminal when you are done.
 
 ## What was tried before you
 
-24 December 2026, with MetaMask 13.61.1 in a separate, invisible test browser and a new throwaway wallet.
-
 | Part | Tried | Not tried |
 | --- | --- | --- |
-| A | Every step from 4 to 11 with real MetaMask, except 5.3 and the end of 6.3, which ran with a simulated wallet. Also "Start again" | A normal, visible Chrome window. The copy icon in MetaMask. MetaMask in a small pop-up window instead of at the side |
-| B | Step 4.1 on the Family page, and step 4.2. The shop page opens and finds the shops. Step 4.10 with the public demo family, which opened in about 5 seconds | Every step with an agency's, the registrar's or a shop's wallet, and the transaction in step 5. Their texts come from the page's code and from Part A |
+| A | On 25 December 2026 the operator did every step from 3 to 11 with a real MetaMask, and all of them worked as written. A day earlier the same steps ran with MetaMask 13.61.1 in an automated browser | MetaMask in a small pop-up window instead of at the side. A real MetaMask with the finished design of 27 December, which changed the look but not these steps |
+| B | Step 4.1 on the Family page and step 4.2. The shop page opens and finds the shops. Step 4.10 with the public demo family, which opened in about 5 seconds | Every step with an agency's, the registrar's or a shop's wallet, and the transaction in step 5. Their texts come from the page's code and from Part A |
 
 MetaMask changes its screens often. If a button has another name, look for the same meaning.

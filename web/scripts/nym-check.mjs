@@ -62,6 +62,6 @@ try {
     route(mixFetch, mixGetUrl); ok = await measure('Nym', 5) && ok; console.log('requests sent through Nym:', Object.fromEntries(seen)); seen.clear();
   }
   route(direct, directGetUrl); const plainOk = await measure('direct', 5); if (process.argv.includes('--direct')) { ok = plainOk; console.log('requests:', Object.fromEntries(seen)); }
-  console.log(ok ? 'PASS' : 'FAIL: read the problem column. Stop and tell Yash.');
+  console.log(ok ? 'PASS' : 'FAIL: read the problem column.');
 } catch (error) { ok = false; console.error('FAIL:', String(error?.message ?? error).slice(0, 300)); }
 process.exit(ok ? 0 : 1);

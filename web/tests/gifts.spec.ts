@@ -73,7 +73,7 @@ test('the public page shows a finished round, an unfinished round and no round',
   await expect(row('Counting')).toHaveText('Closed');
   await expect(row('Made-up exchange rate')).toHaveText('1 TAZ = 100,000 test tokens');
   await expect(row('Total of all gifts')).toHaveText('0.04845 TAZ');
-  // Giving stays on Agent 2's local page, so no Zcash address may appear here.
+  // Giving stays on the local page in zcash-test, so no Zcash address may appear here.
   expect(await page.content()).not.toMatch(/utest1|uregtest1|ztestsapling|\btm[1-9A-HJ-NP-Za-km-z]{33}\b|zcash:/);
   await expect(page.getByRole('link', { name: 'Check my gift' })).toHaveAttribute('href', '/gifts/check');
 

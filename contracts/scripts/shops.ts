@@ -172,7 +172,7 @@ export async function shopsCommand(args = process.argv.slice(2), hooks: any = {}
       if ((await c.token()).toLowerCase() !== state.token.toLowerCase() ||
         JSON.stringify((await c.shopList()).map(x => x.toLowerCase())) !== JSON.stringify(state.shops.map(s => s.address.toLowerCase())))
         throw new OperatorError('Reserved address does not contain the expected shops');
-      state.contract = state.address; // Publish Agent 1's sync field only after the deployment is confirmed.
+      state.contract = state.address; // The website copies this field, so it is saved only after the deployment is confirmed.
       saveJoint(file, state);
       log('Shops ready. Public deployment record saved.'); return state;
     }

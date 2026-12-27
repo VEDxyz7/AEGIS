@@ -1,37 +1,78 @@
 # Architecture
 
-One deployment represents one programme, expense and period. The working components are the [AEGIS contract](../contracts/contracts/Aegis.sol), an ERC-7984 token, Zama encryption and decryption, the [keeper](../contracts/scripts/keeper.ts) and an [offline simulator](../simulation/). The [four-screen web app](WEB_APP.md) reads programme state and uses the connected wallet for role actions. Local tests use the unrestricted mint in `MockCUSD`. The working contracts use `ZamaMultiChainConfig`.
+One contract is one programme: one kind of cost, one period, one fixed set of rules. Everything that could tell something about a family is encrypted with Zama's FHEVM and stays encrypted while the contract calculates.
 
-## Contract lifecycle
+| Part | Where | What it does |
+| --- | --- | --- |
+| Programme | [`Aegis.sol`](../contracts/contracts/Aegis.sol) | One hidden limit per family, several paying agencies |
+| Joint programme | [`AegisFair.sol`](../contracts/contracts/AegisFair.sol), [`Enrolment.sol`](../contracts/contracts/Enrolment.sol) | Several registration desks, one hidden list, and a fair split of the cost. [Details](JOINT_PROGRAMME.md) |
+| Shops | [`Shops.sol`](../contracts/contracts/Shops.sol) | Several shops behind one public address. [Details](SPENDING.md) |
+| Gifts | [`Gifts.sol`](../contracts/contracts/Gifts.sol) | Counts Zcash gifts and proves where their value went. [Details](GIFTS.md) |
+| Operator commands and keeper | [`contracts/scripts/`](../contracts/scripts/) | Run a programme, continue after an interruption, and check the result |
+| Website | [`web/`](../web/) | Shows public activity and opens private numbers for their owner. [Details](WEB_APP.md) |
+| Simulation | [`simulation/`](../simulation/) | Compares three rules with made-up families, offline. [Data](DATA.md) |
+| Zcash tools | [`zcash-test/`](../zcash-test/) | The donor's page and a wallet that can only look |
 
-The constructor fixes the token, distinct programme roles, per-person cap, `minGroup`, closing time and sweep delay. Deployment and enrolment need independently controlled multisig roles in production. See [role permissions](PRIVACY.md#access).
+Money is a confidential token of the ERC-7984 standard. On BSC testnet this is Zama's test token cUSDCMock. Local tests use `MockCUSD.sol`, which anyone can mint.
+
+## One programme, step by step
 
 | Stage | Functions and state |
 | --- | --- |
-| Roster | Registrar calls `enrol(wallet, size, coverage, proof)` before `lock()`. Enrolment sets the encrypted household limit and zero initial total. Lock grants each agency access to its own encrypted covered-people aggregate. |
-| Funding | An agency sets AEGIS as token operator and calls `fund(offer, proof)`. It requests the capped rate × covered people, records the token's returned amount and enters `AwaitingProof`. A verified yes enters `Active`. A verified no returns to `None` for retry within the funding window. All-or-zero funding depends on the token. |
-| Recovery | From `closesAt + cancelDelay`, anyone can call `cancelUnconfirmed(agency)` on an awaiting round. It enters `Cancelled` before the token call and returns the recorded deposit. A cancelled round rejects proofs and is excluded from sweep. |
-| Processing | A verified yes appends the agency to the public processing queue. `processingRound()` returns its head. Anyone can call `process(agency, expectedNext, count)` for that round. Every household gets one token transfer. The last batch enters `Done`, grants aggregate access to the auditor and advances the queue. A round awaiting proof is outside the queue. |
-| Settlement | Anyone can call `settle(agency)` after closing once no round is active or awaiting proof. A `Done` round selects its refund in ciphertext using the two household thresholds and enters `Settled`. `sweep()` sends a pooled transfer to the treasury once the delay has elapsed and all started rounds are settled or cancelled. |
-| Reads | `householdCount`, `householdSizeOf`, `limitOf`, `receivedOf`, `coverageOf` and `roundOf` expose public state and ciphertext handles. Zama permissions control decryption. |
+| Register | The registrar calls `enrol` for each wallet with an encrypted family size and one encrypted yes or no per agency, then `lock`. The contract works out the hidden limit. After the lock each agency can open its own number of covered people |
+| Fund | An agency allows the contract to move its tokens and calls `fund` with an encrypted offer for one person. The contract collects exactly the offer times the covered people, or nothing. Zama signs one public yes or no, and `confirmFunding` checks the signature. After a no, the agency can try again |
+| Pay | Anyone can call `process` for the next families of the round. Every family gets exactly one token transfer, covered or not. The amount is the smaller of the offer and what is left under the limit |
+| Settle | After closing, anyone can call `settle`. The contract sends the unspent money back only if at least `minGroup` families were paid in full and at least `minGroup` were reduced. Otherwise it sends an encrypted zero |
+| Sweep | After a public delay, `sweep` sends all money that was held back to the agreed treasury, in one pooled transfer |
+| Recover | If the proof for a deposit never arrives, `cancelUnconfirmed` returns the deposit after closing and a public delay |
 
-Encrypted inputs are bound to the contract and sender. The keeper reads the public queue head and its household cursor. An awaiting proof must be confirmed or cancelled for settlement to proceed. An agency can choose when to fund, so agencies must agree their intended order off-chain and coordinate proof confirmation. See the [approved funding disclosure](PRIVACY.md#public-decryption).
+The rules of a programme are fixed when it is deployed: token, roles, limit for one person, `minGroup`, closing time and delays. In a real programme the deployer and the registrar must be wallets that several people control together. The demo uses delays of two minutes. A real one would use about 30 days for the sweep and one day for a recovery.
 
-## Per-person change
+## Why the numbers cannot go wrong
 
-Enrolment clamps the encrypted `euint8` size to 10 and stores the family limit and covered people per agency. Zero-size families have zero covered people and are excluded from both refund groups. The capped rate × covered people determines funding and the household offer. The token's returned amount determines the full-payment count and updates the family total. A batch must name the current public cursor, which rejects stale or repeated work. See [decryption permissions](PRIVACY.md#access).
+- **The total never passes the limit.** Each request is at most what is left, and the contract adds the amount that the token reports as sent, not the amount that was asked for. Tests check this with 20 random orders of three agencies.
+- **The sums fit.** A family counts at most 10 people. A programme holds at most 100,000 families. The constructor refuses a limit that could make any sum larger than an encrypted 64-bit number.
+- **Nothing is paid twice.** `process` names the position it expects. A repeated or old call fails.
+- **Rounds run one after another,** in the order in which their funding was confirmed. A round that still waits for its proof does not block the others. Agencies agree on their order outside the contract.
+- **No hidden value steers a public step.** The contract never stops, skips or writes an event because of an encrypted number. [Privacy](PRIVACY.md)
 
-The public roster ceiling is 100,000 households. The constructor requires `cap <= uint64.max / 100000 / 10 / agencyCount`, so the sum of the maximum deposits, any covered-people total and each family limit fit in encrypted `uint64`. The cursor fits in `uint32`. At six decimals, the demo cap is 12,300,000,000 base units per person and 123,000,000,000 for ten people. The remaining-room subtraction uses the invariant `received <= limit`. It holds because every request is at most the remaining room and the configured token reports at most the request. Local tests check this invariant across 20 seeded confirmation orders and varying batch sizes.
+## Versions
 
-## Sweep delay
+All versions are pinned. Node 24 runs the TypeScript scripts directly.
 
-The sweep and unconfirmed-funding delays are public immutable constructor settings. The production configuration uses 30 days for sweep and one day for cancellation. The demo uses two minutes for each. Sweep requires each started round to be settled or cancelled.
+| Package | Version |
+| --- | --- |
+| Solidity | 0.8.28, Cancun, optimizer with 800 runs |
+| `@fhevm/solidity` | 0.14.9 |
+| `@fhevm/sdk` | 0.14.10 |
+| `@fhevm/hardhat-plugin-v3` | 0.14.2 |
+| `@zama-fhe/sdk` | 3.10.0 |
+| `@openzeppelin/confidential-contracts` | 0.5.3 |
+| Hardhat | 3.25.0 |
+| Next.js, React | 16.5.3, 19.3.1 |
+| `@nymproject/mix-fetch` | 3.1.2 |
+| `@rhea-finance/zcash-wallet-adapter` | 0.2.13 |
 
-## Versions and network checks
+OpenZeppelin's package asks for `@fhevm/solidity` 0.11.1. We use it with 0.14.9 through an override in `package.json`. Our tests and the live runs cover this combination, but OpenZeppelin does not officially support it.
 
-- Baseline Hardhat config uses Solidity 0.8.28, Cancun, optimizer runs 800 and local chain 31337. The [manifest](../reference/package.json) and [lockfile](../reference/package-lock.json) pin the baseline dependency set, including FHEVM Solidity 0.11.1, Hardhat plugin and mock-utils 0.4.2, OpenZeppelin confidential contracts 0.5.3 and relayer SDK 0.4.1. Both reference contracts use Ethereum configuration.
-- Use the [migration plan](MIGRATION.md#version-pins) for package pins and the [sourced BSC testnet settings](MIGRATION.md#bsc-testnet-settings) for chain configuration and addresses. Recheck the addresses against Zama's official docs and confirm the deployed contracts before use. Never invent an address.
+A second override lifts `zod` to 4.6.7, because the older version had a [known weakness](https://github.com/advisories/GHSA-mrhx-c7xc-m3w5). Some development tools still report others. They are not part of the website or the contracts.
 
-## Packages
+## BSC testnet
 
-`contracts/` owns the Hardhat, CLI and keeper dependencies. `simulation/` runs offline as a separate package. `web/` owns its Next.js, browser SDK and development test dependencies. Both immutable [reference](../reference/) and [migration reference](../migration-reference/) remain available for baseline evidence.
+Chain ID **97**. The contracts use `ZamaMultiChainConfig`, which picks the right addresses by chain. The Zama relayer is `https://relayer.testnet.zama.org`. `npm run aegis -- check-network` in `contracts/` reads these contracts and sends nothing.
+
+| Zama component | Address |
+| --- | --- |
+| Access list (ACL) | `0x9Adac873Ae2f737AF011f0778305Cff0B220ac36` |
+| FHEVM executor | `0x24f6bBCd97E2FE90E43cb9C32B89A9828d8Ece08` |
+| Input verifier | `0xDd378841F0125656b97818d9d371e1027Df4c424` |
+| KMS verifier | `0x1F7CAD0c05fDED5F988683AdfDB4F242b310cdcB` |
+| Protocol config | `0xC320dd3d4e15D8E4c20dff42fE09Aa936A88b3ED` |
+| Compute limit (HCU) | `0x7bDfa66E82659de3e47C6bc69E97B82f7142441E` |
+| Gateway, decryption | `0x5D8BD78e2ea6bbE41f26dFe9fdaEAa349e077478` |
+| Gateway, input check | `0x483b9dE06E4E4C7D35CCf5837A1668487406D955` |
+| Confidential token registry | `0x84c5B9669b1BA109D31096c64AFEF1473Ac4Db43` |
+| Test token cUSDCMock | `0xbD875FBC6048461f703691793049Da082CeF9e78` |
+| Its public test token USDCMock | `0xf468c93b4f9c5fc72698d0674b7c5c61ced124dc` |
+
+Sources: [Zama's chain table](https://docs.zama.org/protocol/solidity-guides/foundry/reference/chains-and-rpc#testnet-bnb_smart_chain_testnet), [Zama's protocol registry](https://github.com/zama-ai/protocol-registry/blob/main/testnet.md#bsc-testnet-bsc_testnet) and [Zama's launch on BNB Chain](https://www.zama.org/post/zama-is-now-multichain-bringing-confidentiality-to-the-bnb-chain-ecosystem). The addresses of our own contracts are in the [testnet results](TESTNET_RESULTS.md).

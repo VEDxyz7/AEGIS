@@ -1,8 +1,12 @@
 # Operator checklist
 
-This guide runs AEGIS on BSC testnet. Everything uses synthetic families and test money, where **1 test token = 1 UAH**. Only Yash runs commands that contain `--confirm-testnet`.
+This guide runs a programme of your own on BSC testnet, with made-up families and test money, where **1 test token = 1 UAH**. "The operator" is the person who runs these commands and holds the test wallets. Only commands with `--confirm-testnet` send transactions.
 
-Set aside about four hours. Most of it is waiting for public deadlines. The laptop must stay awake and online, and each command must keep running until it prints `"status":"complete"`. If one stops, see [when something stops](#when-something-stops). Times marked "about" are estimates until the first live run.
+**Just trying it?** [Rehearse on this computer](#rehearse-on-this-computer) instead. It needs no test BNB and touches no public network.
+
+Set aside about four hours. Most of it is waiting for public deadlines. The computer must stay awake and online, and each command must keep running until it prints `"status":"complete"`. If one stops, see [when something stops](#when-something-stops). Our own runs took 47 minutes for the small programme and 2 hours and 2 minutes for the main one, from the first transaction to the last. [Results](TESTNET_RESULTS.md)
+
+**This repository already holds the records of our runs** in `contracts/deployments/`. For a run of your own, add `--record deployments/testnet-my-small.json` or another new path to every `full` command, and use that path in every later command.
 
 | Step | Time |
 | --- | --- |
@@ -15,7 +19,7 @@ Set aside about four hours. Most of it is waiting for public deadlines. The lapt
 ## 1. Install and create test wallets
 
 ```sh
-cd ~/Desktop/AEGIS/contracts
+cd contracts
 npm ci
 npm run build
 npm run wallets -- create --chain-id 97
@@ -104,7 +108,7 @@ npm run aegis -- export-events --record deployments/testnet-main.json
 
 Expect the same checks for 50 families. `Round 1 gas: not measured` is correct. Rounds 2 and 3 must say `PASS`: their averages may differ by at most 200 gas and their ranges must overlap.
 
-Then commit these four public files yourself: `contracts/deployments/testnet-small.json`, `contracts/deployments/testnet-main.json`, `web/public/events/small.json` and `web/public/events/main.json`.
+The deployment records and the saved activity hold public data only, so they may be published. The website reads the saved activity from `web/public/events/`.
 
 ## When something stops
 
@@ -123,18 +127,18 @@ It reads the saved record and the real chain state, then carries on from there. 
 | `Nonce conflict` | Another command or wallet app used the same wallet. Close it, wait a minute and resume. |
 | `Network timeout` | Check your internet, wait a minute and resume. If it keeps happening, wait 15 minutes. |
 | `Zama relayer failure` | Zama's encryption service did not answer. Wait a few minutes and resume. |
-| `Transaction reverted` | Resume once. If it happens again, stop and share the message and its transaction hash, which are public. |
+| `Transaction reverted` | Resume once. If it happens again, stop and look at the transaction on BscScan. |
 | `Programme closed` or `Funding stopped` | The funding deadline has passed or is under five minutes away. Start again with a new record, for example by adding `--record deployments/testnet-small-2.json`. Use that path in every later command. |
 | `This programme already has a saved record` | Use `--resume`. |
 | `No saved programme to resume` | Nothing was deployed. Run `full` without `--resume`. |
 | `Provisioning acceptance uncertain` | Resume. It checks the same transaction and does not send a second one. |
-| `Provisioning nonce already consumed` | Stop and share the message. Do not delete any file in `deployments/`. |
-| `Funding was rejected` | The agency's test balance was too low, so no money moved. Stop and share the message. |
+| `Provisioning nonce already consumed` | Stop. Do not delete any file in `deployments/`. Another program used the same wallet, so look at its transactions first. |
+| `Funding was rejected` | The agency's test balance was too low, so no money moved. Stop and check the agency's test tokens. |
 | `Preflight stopped` | Fix the lines marked `STOP`, then run preflight again. |
 | `No BNB server could supply` or `The programme is still running, or` | Only the check and the export say this. Wait a few minutes and run the same command again. Nothing was sent. |
 | `The BNB server refused a request` | Wait a minute and resume. |
 | `Missing file` | It names the file. Check the path, or run `npm run build` if it asks for that. |
-| `Unexpected failure` | Resume once. If it happens again, stop and ask for help. |
+| `Unexpected failure` | Resume once. If it happens again, stop. |
 
 Never share `.env`, `family-roster.json`, a private key or a recovery phrase, even when asking for help.
 
@@ -162,12 +166,11 @@ Each programme finishes in under a minute because the local clock skips the wait
 
 `full --resume` covers normal recovery. For one step at a time, use `enrol`, `prepare`, `fund`, `keeper`, `settle` or `sweep` with `--network testnet --confirm-testnet --programme <name> --record <file> --address <contract>`, and `--agency <0|1|2>` where it applies. `cancel --agency <0|1|2>` returns a deposit whose confirmation never arrived, once the programme has closed and two more minutes have passed.
 
-## Gas estimate
+## Gas
 
-| Programme | Local gas, 23 December | Estimated testnet gas | At 0.1 gwei |
+| Programme | Local gas | Gas on BSC testnet | Fee at 0.1 gwei |
 | --- | ---: | ---: | ---: |
-| Small, one family at a time | 45,761,866 | 47,892,522 | 0.0048 tBNB |
-| Main, batches of 6, 1 and 1 | 367,162,319 | 369,292,975 | 0.0369 tBNB |
-| Both | 412,924,185 | 417,185,497 | 0.0417 tBNB |
+| Small, one family at a time | 45,761,866 | 26,825,664 | 0.0027 tBNB |
+| Main, batches of 6, 1 and 1 | 367,162,319 | 190,849,439 | 0.0191 tBNB |
 
-The estimate removes the local-only token steps and allows 6M gas per programme for minting and wrapping. The network also requires each transaction's full gas limit upfront, so sharing keeps a spare limit in every wallet plus a 30% margin. That needs about 0.07 tBNB in the deployer at 0.1 gwei, and 0.1 leaves room for a higher price. Real gas and waiting times are not measured yet.
+The local chain does not really encrypt, so its gas is only a rough guide and was higher than the real one. The network asks for the full gas limit of each transaction before it runs. That is why sharing keeps a spare limit in every wallet and a margin of 30%, and why the deployer should hold 0.1 tBNB at the start.

@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { aegisPayment, seeded } from './model.ts';
 
-const wfp = JSON.parse(readFileSync(new URL('../../reference/data/wfp-ukraine-2022.json', import.meta.url), 'utf8'));
+const wfp = JSON.parse(readFileSync(new URL('../data/wfp-ukraine-2022.json', import.meta.url), 'utf8'));
 const counts = wfp.withCoordination;
 export const limitPerPerson = wfp.standardRate.perPersonPerPeriod as number;
 export const targets = Object.freeze({

@@ -1,4 +1,4 @@
-/* The AEGIS base: colours, type, controls, header and footer. The rules are in DESIGN.md. No page sets its own colours or type sizes. */
+/* The AEGIS base: colours, type, controls, header and footer. No page sets its own colours or type sizes. */
 :root {
   --paper: #fef5e7; --light: #fffaf1; --sand: #f3e4cb; --line: #dcc9aa;
   --ink: #141522; --soft: #5b5866; --blue: #0248e8; --deep: #042c80; --orange: #fe461d; --red: #c7240b;

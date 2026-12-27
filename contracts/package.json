@@ -1,5 +1,5 @@
 {
-  "name": "aegis-migration-reference",
+  "name": "aegis-contracts",
   "private": true,
   "type": "module",
   "devDependencies": {
