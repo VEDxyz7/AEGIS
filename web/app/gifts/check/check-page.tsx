@@ -7,13 +7,15 @@ import { ConnectionStatus, Contacted, secondTry, usePrivateConnection } from '..
 import { loadAgain } from '../../family/card';
 import { note } from '../../family/note';
 import { rpcProvider } from '../../chain';
+import { Route } from '../../draw';
+import { Footer, PageHeader } from '../../site';
 import { openGift, type Gift } from '../open';
 import { cleanCode, receiptWallet } from '../receipt';
 import { answerText, loadRound, taz } from '../round';
 
-type Props = { chainId: number; rpc: string; file: string; example?: string };
+type Props = { chainId: number; rpc: string; file: string; example?: string; demo: boolean };
 
-export default function CheckPage({ chainId, rpc, file, example }: Props) {
+export default function CheckPage({ chainId, rpc, file, example, demo }: Props) {
   const [address, setAddress] = useState('');
   const [checking, setChecking] = useState(false);
   const [gift, setGift] = useState<Gift>();
@@ -74,15 +76,17 @@ export default function CheckPage({ chainId, rpc, file, example }: Props) {
   }
 
   const local = chainId === 31337;
+  const [question, reply] = gift ? answerText(gift.answer).split(/(?<=:) /) : [];
   return <>
-    <a className="skip" href="#content">Skip to content</a>
-    <header className="mast"><div className="mast-inner"><a className="brand" href="/">AEGIS</a><a className="back" href="/gifts">Back to private gifts</a></div></header>
-    <main id="content" className="workspace family-page">
-      <h1>Check my gift</h1>
-      <p className="labels">{local ? 'Local rehearsal' : 'BSC testnet'}. Made-up agency and test coins.</p>
+    <PageHeader/>
+    <main id="content" className="check-page on-sand">
+      <div className="wrap"><div className="check-words"><h1>Check my gift</h1>
+        <p className="lead">The check uses a private connection, so the services that look up your gift cannot see your internet address.</p>
+        <Route state={phase === 'connecting' ? 'drawing' : phase === 'ready' ? 'on' : phase === 'failed' ? 'broken' : 'waiting'}/>
+        <div className="status-place"><ConnectionStatus phase={phase} newRoute={newRoute} local={local}/></div></div>
+      <div className={phase === 'failed' || phase === 'none' ? 'paper-slip short' : 'paper-slip'}><p className="slip-head">Gift receipt</p>
       {phase === 'none' && <p className="notice">No gift round is live yet.</p>}
       {unread && <p className="error" role="alert">The gift round could not be loaded. <button className="text" onClick={() => void start()}>Try again</button></p>}
-      <ConnectionStatus phase={phase} newRoute={newRoute} local={local}/>
       {phase === 'failed' && <p className="error" role="alert">{gift ? 'The private connection has ended. The result below was already checked.'
         : <>The private connection failed. <button className="text" onClick={() => loadAgain(undefined, false)}>Try again</button></>}</p>}
       {(phase === 'connecting' || phase === 'ready') && <>
@@ -91,15 +95,17 @@ export default function CheckPage({ chainId, rpc, file, example }: Props) {
             aria-describedby="code-help" readOnly={checking}/></label>
           <p className="hint" id="code-help">{secondTry && 'The page changed to another private route, so it needs your code again. '}Small letters, spaces and missing dashes are fine. The code stays in this tab.</p>
           <button disabled={checking}>{checking ? 'Checking' : 'Check my gift'}</button></form>
-        {example && <p><button className="outline" disabled={checking} onClick={() => void check(example)}>Try an example receipt</button> This code is public on purpose. It opens one test gift.</p>}</>}
-      {checking && phase === 'ready' && <p className="status" role="status">Looking for the gift. Over the private connection this can take a minute or two.</p>}
+        {example && !gift && !checking && <div className="example-code"><button className="text" disabled={checking} onClick={() => void check(example)}>Try an example receipt</button><p className="small">This code is public on purpose. It opens one test gift.</p></div>}</>}
+      {checking && phase === 'ready' && <p className="status working" role="status">Looking for the gift. Over the private connection this can take a minute or two.</p>}
       {problem === 'code' && <p className="error" role="alert">That receipt code isn’t right. It has 16 letters and digits.</p>}
       {problem === 'open' && phase === 'ready' && <p className="error" role="alert">Your gift could not be opened. Type your code and try again.</p>}
-      {gift && <section aria-labelledby="gift"><h2 id="gift">Result</h2>
+      {gift && <section aria-labelledby="gift" className="slip-answer"><h2 id="gift">Result</h2>
         {gift.zatoshi === undefined ? <><p className="statement" role="status">This gift has not been counted yet. Gifts are counted in groups, so try again later.</p>
-          <p>If you typed the code by hand, also check it for a mistake.</p></> : <p className="statement" role="status">Your gift of {taz(gift.zatoshi)} was counted.</p>}
-        <p>{answerText(gift.answer)}</p></section>}
-      {(phase === 'connecting' || phase === 'ready' || phase === 'failed') && <Contacted local={local}/>}
+          <p>If you typed the code by hand, also check it for a mistake.</p></> : <p className="statement counted" role="status">Your gift of <b>{taz(gift.zatoshi)}</b> was counted.</p>}
+        <p className="answer-small"><span>{question}</span> <b>{reply}</b></p></section>}
+      </div></div>
+      {(phase === 'connecting' || phase === 'ready' || phase === 'failed') && <div className="wrap contacted"><Contacted local={local}/></div>}
     </main>
+    <Footer local={local} demo={demo} inside/>
   </>;
 }

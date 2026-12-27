@@ -1,9 +1,9 @@
-import type { Metadata } from 'next';
 import { giftSettings, siteSettings } from '../../config';
 import CheckPage from './check-page';
+import { pageMetadata } from '../../metadata';
 
-export const metadata: Metadata = { title: 'AEGIS | Check my gift', description: 'Check your own gift over a private connection.', robots: { index: false } };
+export const metadata = pageMetadata('AEGIS | Check my gift', 'Check your own gift over a private connection.', true);
 export default function Page() {
-  const { chainId, rpc } = siteSettings();
-  return <CheckPage chainId={chainId} rpc={rpc} {...giftSettings()}/>;
+  const { chainId, rpc, demoKey } = siteSettings();
+  return <CheckPage chainId={chainId} rpc={rpc} {...giftSettings()} demo={!!demoKey}/>;
 }

@@ -49,7 +49,7 @@ test('a family card opens the record and leaves no key behind', async ({ page })
   await openCard(page, 17);
   await expect(values(page)).toHaveText(['UAH 12,300', 'UAH 10,800', 'UAH 1,500', 'UAH 0', 'UAH 12,300'], { timeout: 60_000 });
   await expect(page.getByText('Your limit is UAH 12,300. You had already received UAH 10,800, so this payment was UAH 1,500.')).toBeVisible();
-  await expect(page.getByText('Made-up families and test money.', { exact: false })).toBeVisible();
+  await expect(page.getByRole('contentinfo').getByText('Test money and made-up families on BSC testnet.')).toBeVisible();
   const { privateKey, address } = wallet(17);
   const left = await page.evaluate(() => JSON.stringify([location.href, { ...localStorage }, { ...sessionStorage }, history.state]) + document.body.innerText);
   expect(left.toLowerCase()).not.toContain(privateKey.slice(2).toLowerCase());
@@ -89,6 +89,10 @@ test('a link that holds a plain key is refused', async ({ page }) => {
     await expect(page.getByText('This card link can’t be used. Ask for a new card with a PIN.')).toBeVisible();
     await expect(page.getByLabel('Enter the PIN for your card')).toHaveCount(0);
     expect(await page.evaluate(() => location.href)).toMatch(/\/family$/);
+    // The picture says the same as the words: the card is not valid. It shows no broken route, because Nym did not fail.
+    await expect(page.locator('.torn')).toBeVisible();
+    await expect(page.locator('.route')).toHaveCount(0);
+    await expect(page.getByText('No connection was started.')).toBeVisible();
   }
   await page.waitForTimeout(1_000);
   expect(calls).toEqual([]);

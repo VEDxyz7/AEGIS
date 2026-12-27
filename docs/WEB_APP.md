@@ -1,6 +1,6 @@
 # Web app specification
 
-The site opens on **Home**, which explains the problem, one worked example, the simulation’s lead case and who can see what. **Activity**, **Registrar**, **Agency** and **Family** share a programme selector and network label. Home and Activity need no wallet. The other screens use the connected wallet for authorisation. Check the selected programme, chain ID and contract address before enabling actions. Label demo pages **Synthetic households**, **Test money · 1 test token = 1 UAH**, and **Demo timing · shortened recovery and sweep delays**, with the configured minutes beside the relevant timestamps. Show local rehearsals as local and use **BSC testnet** only for chain 97.
+The site opens on **Home**: a sculpture and a banknote that follow the scroll, then the main claim, one worked example, what keeps it private, the simulation’s lead case and who can see what. [How it is built](#the-look) **Activity**, **Registrar**, **Agency** and **Family** share a programme selector and network label. Home and Activity need no wallet. The other screens use the connected wallet for authorisation. Check the selected programme, chain ID and contract address before enabling actions. The footer of every page says “Test money and made-up families on BSC testnet.” Activity shows the shortened demo timing with the configured minutes. Show local rehearsals as local and use **BSC testnet** only for chain 97.
 
 ## Registrar
 
@@ -10,13 +10,13 @@ The site opens on **Home**, which explains the problem, one worked example, the 
 | --- | --- |
 | Wallet and programme | Connected registrar address, network, programme name and enrolled-wallet count. |
 | Family wallet | Required valid EVM address. Reject previously enrolled or reserved programme wallets with a generic validation error. |
-| Household size | Required whole number from 0 to 255. Show the effective cap of 10 before submitting. Explain that size zero receives no payment. |
+| Family size | Required whole number from 0 to 255. Show the effective cap of 10 before submitting. Explain that size zero receives no payment. |
 | Coverage | One required yes/no control per agency, with its fictional name. Controls start unselected. |
 | Roster status | Enrolment open or locked, with confirmed submissions and their transaction status. |
 
 **Actions and calls.** Read `registrar()`, `locked()`, `enrolled(wallet)`, `householdCount()` and `MAX_SIZE()`. Encrypt the `euint8` size and agency booleans client-side as one proof. Call `enrol(wallet, sizeHandle, coverageHandles, proof)`. Confirm the receipt and reset the form. Lock via a separate confirmation dialog and `lock()`.
 
-**States and copy.** Use “Connect the registrar wallet,” “Encrypting this enrolment,” “Approve enrolment in your wallet,” and “Family enrolled.” On a duplicate, show “This wallet is already enrolled.” On lock, show “The roster is locked. No more wallets can be added.” Keep an unsuccessful form in memory for retry and reread roster state on a timeout. The lock button is enabled only for the registrar with at least one enrolled wallet.
+**States and copy.** Use “Connect the registrar wallet,” “Encrypting this enrolment,” “Approve enrolment in your wallet,” and “Family enrolled.” On a duplicate, show “This wallet is already enrolled.” On lock, show “The list is locked. No more families can be added.” Keep an unsuccessful form in memory for retry and reread roster state on a timeout. The lock button is enabled only for the registrar with at least one enrolled wallet.
 
 **Keep private.** No names, identity documents or decrypted family payments. Size and coverage are visible only as the registrar’s live enrolment inputs. Do not recreate an eligibility list from chain or include those inputs in a receipt link, roster export or other screen.
 
@@ -34,7 +34,7 @@ The site opens on **Home**, which explains the problem, one worked example, the 
 
 **Actions and calls.** Read `agencyId(wallet)`, `locked()`, `closesAt()`, `cap()`, `cancelDelay()`, `roundOf(agency)`, `processingRound()`, and `householdCount()`. Read token operator approval and use `setOperator` if needed. Decrypt only the agency’s `covered` handle using its wallet. Encrypt the submitted offer with the agency wallet and use `fund(offerHandle, proof)`. The operator can relay the signed public result to `confirmFunding(agency, funded, proof)`. Offer `cancelUnconfirmed(agency)` only while awaiting proof once its public grace period has elapsed. Read the agency’s own settlement or cancellation transfer receipt from the token and decrypt its amount in-session.
 
-**States and copy.** Use “Waiting for the registrar to lock the roster,” “Encrypting your offer,” “Waiting for the funding proof,” “Earlier confirmed rounds are still processing,” and “This round was cancelled. You can check your returned deposit privately.” An above-limit submission requires acknowledging “Your offer is above the programme limit. Your per-person offer will be capped at [limit]. Your deposit will use the capped rate.” On rejected funding show “The deposit was not collected in full. Check your balance and operator approval before retrying.” On settlement with an authorised zero receipt show this normal status exactly:
+**States and copy.** Use “Waiting for the registrar to lock the list,” “Encrypting your offer,” “Waiting for the funding proof,” “Earlier confirmed rounds are still processing,” and “This round was cancelled. You can check your returned deposit privately.” An above-limit submission requires acknowledging “Your offer is above the programme limit. Your per-person offer will be capped at [limit]. Your deposit will use the capped rate.” On rejected funding show “The deposit was not collected in full. Check your balance and operator approval before retrying.” On settlement with an authorised zero receipt show this normal status exactly:
 
 > No refund released. Either everything was spent or the amount is held for privacy. The auditor can confirm.
 
@@ -86,6 +86,45 @@ The programme list adds a joint programme only when its file is in `public/event
 | Registrar | No form. Three desks registered the cards. |
 | Agency | After settlement, the agency opens its own two numbers in private. It can then publish them with `openReport()`, after a second question. |
 | Family | A card with the hidden size zero gets its own explanation and no amounts. |
+
+## The look
+
+The rules are in [DESIGN](../DESIGN.md), version 2. Both fonts and their licences are in `web/app/fonts/`.
+
+| File | What it does |
+| --- | --- |
+| `web/app/base.css` | Colours, type steps, buttons, fields, messages, header and footer. No page sets its own colours or type sizes. |
+| `web/app/pages.css`, `web/app/home/home.css` | The pages, and the home page. |
+| `web/app/site.tsx` | The one logo, the header of the separate pages, the footer, and the small script of the main page. See [the first picture](#the-first-picture). |
+| `web/public/brand/aegis-mark.svg` | A copy of `docs/brand/aegis-mark.svg`. The header, footer, browser tab, banknote and sculpture all read this file. A test compares it with the original. |
+| `web/app/draw.tsx`, `web/app/parts.tsx` | Our objects: sheets, stacks, envelopes, blocks, the private route, the ledger band and the rounds. Plain inline drawings, so the private pages can use them. |
+| `web/app/home/timeline.ts` | Turns the scroll position into a view. The points in `paced` come from the measured speed of all blocks, so no part of the story stands still. |
+| `web/app/home/sculpture.ts` | Three.js: one group of 2,248 blocks and one shader, with the idle movement. Loaded only on Home, after the first text. |
+| `web/app/home/story.tsx` | Starts and removes the scene, and hides the header during the story. Tests stop the idle movement with `data-idle="off"` on the `html` element. |
+| `web/app/home/scrub.ts`, `web/app/home/pictures.tsx` | The sections after the story, which build their pictures with the scroll. |
+| `web/app/facts.ts`, `web/app/outline.ts` | The server reads the saved files: one encrypted payment reference for the Zama section, and the numbers of every programme. |
+| `web/app/metadata.ts`, `web/public/brand/share.jpg` | Title, description and picture for shared links. |
+| `web/app/not-found.tsx` | The page for a wrong address. |
+| `web/app/home/sharpness.ts` | Lowers the sharpness of the sculpture step by step on a slow computer. It never goes up again during a visit. |
+| `web/app/network.ts` | "Switch network". It never sends a transaction. |
+| `design/stills/make.mjs` | Makes the still pictures, the share picture and the iPhone icon again. Run it after a change to the scene, the banknote or the heading. |
+
+- A picture never says more than the words beside it. An amount that is not known is never drawn: the pile stays closed.
+- One whole limit is 41 sheets. In the worked example one sheet is UAH 300.
+- Never import `web/app/home/` or Three.js in `/family`, `/gifts`, `/gifts/check` or `/shop`. A test checks this.
+- `/family` and `/gifts/check` have no link to another website, also not in the footer.
+- Words inside a drawing are at least 12 px on a phone and 13 px on a laptop, measured on the screen. A test checks this.
+- The heading of the first screen has three sizes in `home.css` and the same three in `headingAt` in `timeline.ts`. Change both together.
+- Only Home shows dollars. [Rate](DATA.md#dollars-on-the-home-page)
+
+### The first picture
+
+Nothing may move while a page loads. A test measures it for every page.
+
+- **Main page.** The server sends Home and, out of sight, the four other views with the numbers from the saved files. A script at the top of the page reads the `#` in the address and shows the right one before the first picture. React then keeps those elements.
+- **The same script** gives Home the full length of the scroll story, and remembers a button that somebody clicks before React has started.
+- **A value that is not here yet** keeps its place with `Later` from `parts.tsx`. It never looks like a zero.
+- **Dates** come from `formatDate` in `parts.tsx`. Never use a browser's own date format, because Safari's differs from the server's.
 
 ## Session privacy
 
@@ -178,7 +217,7 @@ A family pays one of eight made-up shops. Other people see only that its wallet 
 
 1. The section opens when the programme closes, like "Get my cash". Before that, the timing could show which agency paid.
 2. The family chooses a shop and types an amount with at most two decimals. The page checks it against the money in the wallet before anything is encrypted or sent.
-3. The page asks once more, then encrypts one number that holds the amount and the shop. Over Nym this takes one to three minutes.
+3. The page asks once more, then encrypts one number that holds the amount and the shop. Over Nym this often takes about half a minute, and sometimes longer.
 4. The card's key signs one transfer to the shared contract and pays the fee from the card's fee money. It goes to BNB's own server, not to the sponsor. The gas limit is the estimate plus a fifth.
 5. The page opens the family's own receipt and shows the payment number, which the family tells the shop.
 
@@ -266,7 +305,8 @@ Do this after both live programmes are checked and their files are exported and 
 3. Under **Settings → General**, set **Node.js Version** to 24.x.
 4. To offer the demo family, run `npm run -s wallets -- demo-key` in `contracts/` on your computer. It prints a public test key. Add it in Vercel as the environment variable `NEXT_PUBLIC_DEMO_FAMILY_KEY`. Copy no other key.
 5. To offer the two demo shops, check that `web/public/events/shops.json` is committed. Then add the two demo shop keys as `NEXT_PUBLIC_DEMO_SHOP_KEYS`.
-6. Choose **Deploy**. When it finishes, open the site and check Activity, the demo family, the refused request, `/shop`, and the dry run of "Pay a shop" on `/family?demo`.
+6. For the picture of a shared link, open **Environment Variables** in the project and switch on **Enable access to System Environment Variables**. The site then takes its own address from `VERCEL_PROJECT_PRODUCTION_URL` while it builds. Without it, a shared link has a title and no picture.
+7. Choose **Deploy**. When it finishes, open the site and check Activity, the demo family, the refused request, `/shop`, and the dry run of "Pay a shop" on `/family?demo`.
 
 The build needs internet access to Zama, because it downloads the two encryption files.
 

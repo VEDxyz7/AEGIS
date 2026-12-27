@@ -1,5 +1,60 @@
 # Progress
 
+## Approved design finished — 27 December 2026
+
+The 15 faults from the outside review and the point about UAH are fixed, with 17 more that turned up on the way. No protected file changed, nothing was sent to a public network, and nothing was committed. [Every fault](screenshots/polish/AUDIT.md#round-3-finishing-the-approved-design) · [How it is built](WEB_APP.md#the-look)
+
+| Check | Result |
+| --- | --- |
+| `sh design/check-backend.sh` | RESULT: everything passed. 175 contract, 7 simulation and 127 website tests, and the build |
+| Browser tests again, in three copies at the same time as the contract tests | 127 of 127 passed. The till test that failed on a slow computer then passed 6 of 6 times with ten busy processes |
+| Layout shift, production build, every page at 1470, 1440 and 390 px | 0.002 or less. 0.003 or less on a slow connection with a late font. Before: up to 0.44 |
+| The whole logo in the scroll story | 0.79 of a screen on a laptop and 0.92 on a phone. Before: 0.32 and 0.46 |
+| Slowest part of the story | 39% of the average speed on a laptop, 43% on a phone |
+| Pictures with the processor slowed 6 times, Chrome on an Apple M4 | 95 of 100 within 16.7 ms while scrolling, at full sharpness |
+| Without a graphics card (software rendering) | Middle time 83 ms at first, 17 ms after four steps down. With the processor also slowed 6 times: 33 ms |
+| `nym-report.mjs --probe` on the production build | 5 of 5 visits connected over real Nym, in 9 to 78 seconds. Every service answered, the address was cleared and every escape was blocked |
+| WebKit 26.5 and Firefox 153 | All pages open, and the story runs. `/family` and `/gifts/check` connected over real Nym in both. On the local site the demo family's record opened in both |
+| Chrome DevTools, phone, Slow 4G, processor slowed 6 times | Home: largest picture after 2.7 s, before 5.2 s. Activity: 1.5 s. No layout shift. Lighthouse 100 for accessibility, best practices and SEO on both |
+| Console of every production page | No errors. Nym's library writes one warning |
+
+- **Decisions:** messages stand at the bottom of the window. The header stays in sight on every page. "List", "family size" and "total" replace "roster", "household size" and "aggregate" on the site. The contract keeps its names.
+- **Known rough edges:** without a graphics card the first three seconds of Home are not smooth. The order of the four amounts on the Family tab stays, because a test fixes it.
+- **Not tested:** a real phone, a real iPhone or Safari itself, a screen reader with a person, a real MetaMask after these changes, a shop payment or a cash collection in WebKit and Firefox, and the shared link on Vercel.
+
+## New look of the website, version 2 — 27 December 2026
+
+Look, words and motion only, after the new rules in [DESIGN](../DESIGN.md). No protected file changed, nothing was sent to a public network, and nothing was committed. [How it is built](WEB_APP.md#the-look) · [Audit](screenshots/polish/AUDIT.md) · pictures [before](screenshots/polish/before) and [after](screenshots/polish/after)
+
+| Check | Result |
+| --- | --- |
+| `sh design/check-backend.sh`, once after rounds 3 and 4 together and once at the end | Both times: RESULT: everything passed |
+| Browser tests | 109: the 87 from before the polish, 7 for "Switch network", 13 for Home and 2 for the look |
+| No flat part in the scroll, 1024 × 768, every 24 px | Smallest change 2.18% of the picture, at 2,952 of 5,223 px. Version 1 had 0.000% |
+| Speed of the blocks | The slowest part moves at 44% of the average on a laptop and 40% on a phone |
+| Speed of the pictures, production build, Chrome on an Apple M4, with the idle movement | 95 of 100 under 7.7 ms at 1440 × 900 and 2x, with the graphics card finished. 7.9 ms with the processor slowed 4 times. No late picture |
+| Loading, phone size, processor slowed 4 times | Largest picture after 0.43 s, no layout shift |
+| Lighthouse, Home, phone | Accessibility 100, best practices 100 |
+| Contrast of all text | At least 4.5, large text at least 3, on nine pages |
+| `nym-report.mjs --probe` on the production build | 5 of 5 visits connected over real Nym, in 9 to 21 seconds. The address was cleared and every escape was blocked in all 5. In one visit, two services gave no answer in time |
+
+- **Changed tests, as planned:** the helper `select` focuses a tab before it clicks, because the header is hidden during the story. `family.spec.ts` looks for the new honest line in the footer.
+- **From the list in POLISH:** all five small fixes are done. The page now says that preparing a payment often takes about half a minute.
+- **Known rough edges:** the order of the four amounts on the Family tab. The simulation table can scroll sideways on very narrow phones.
+- **Not tested:** a real phone, Safari, Firefox, a screen reader with a person, a computer with a weak graphics card, and "Switch network" with a real MetaMask.
+
+## Live checks, 25 December 2026
+
+| Check | Result |
+| --- | --- |
+| Programme with 200 people on BSC testnet | Finished. 230 cards, 690 payments, all 16 checks passed. Agency 1's report and the number of repeated cards are public |
+| Payment 1 to a shop, checked again with the new checker | All 7 checks passed |
+| Fee money | 47 families hold 0.0005 test BNB each. Family 33 already had more. Families 2 and 43 have none, because their keys are public |
+| Preparing a shop payment over real Nym | 3 of 3 visits, median 98.4 seconds in total. [Result](NYM_REPORT.md#paying-a-shop) |
+| MetaMask test, part A | Yash did every step from 3 to 11 with a real MetaMask, and all of them worked as written. [Guide](METAMASK_TEST.md) |
+
+The technical work is finished. Next comes the polish. [Rules](POLISH.md)
+
 ## Uniform shop fees and checker — 24 December 2026
 
 - User decision: shop cards pay their own native fee. `shops sponsor` is retired; the earlier sponsor-probe question is superseded. [Current commands](SPENDING.md#live-checklist--yash-executes-writes)

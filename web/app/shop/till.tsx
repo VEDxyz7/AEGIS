@@ -5,14 +5,16 @@ import { JsonRpcProvider, ZeroHash } from 'ethers';
 import { money, wallet, withDemoFamily, withWallet, type Address, type WalletSession } from '../chain';
 import { isNotReady } from '../family';
 import { pause } from '../family/cash';
+import { formatDate, uah } from '../parts';
 import { readPayment } from '../shopcode';
+import { switchNetwork } from '../network';
+import { Footer, PageHeader } from '../site';
 import { CENT, loadShops, shopName, shopsContract, wholeCents, type Shops } from '../shops';
 
-type Props = { chainId: number; rpc: string; file: string; demoShops: { key: string; number: number }[] };
+type Props = { chainId: number; rpc: string; file: string; demoShops: { key: string; number: number }[]; /** There is a demo family, for the footer. */ demo: boolean };
 type Who = { number: number; address?: string; key?: string };
 type Row = { number: number; amount: bigint; time: bigint };
 const TOGETHER = 20;
-const formatTime = (stamp: bigint) => new Date(Number(stamp) * 1000).toLocaleString('en-GB', { timeZone: 'UTC', dateStyle: 'medium', timeStyle: 'short' }) + ' UTC';
 const problems: Record<string, string> = {
   none: 'A wallet extension is needed to open a shop’s till.',
   network: 'Switch your wallet to the shops’ network and try again.',
@@ -21,7 +23,7 @@ const problems: Record<string, string> = {
   wallet: 'The active wallet changed. Connect the shop’s wallet again.',
 };
 
-export default function Till({ chainId, rpc, file, demoShops }: Props) {
+export default function Till({ chainId, rpc, file, demoShops, demo }: Props) {
   const [shops, setShops] = useState<Shops | 'none' | 'failed'>();
   const [who, setWho] = useState<Who>();
   const [busy, setBusy] = useState(false);
@@ -46,10 +48,10 @@ export default function Till({ chainId, rpc, file, demoShops }: Props) {
     return () => { for (const event of events) source?.removeListener?.(event, changed); };
   }, [leave]);
 
-  if (typeof shops !== 'object') return <Frame chainId={chainId}>
-    {shops === 'none' && <p className="notice">No shops are set up yet.</p>}
-    {shops === 'failed' && <p className="error" role="alert">The shops could not be loaded. <button className="text" onClick={() => void start()}>Try again</button></p>}
-  </Frame>;
+  if (typeof shops !== 'object') return <Frame chainId={chainId} demo={demo} display={<>
+    {shops === undefined && <p className="screen" role="status">Loading the shops.</p>}
+    {shops === 'none' && <p className="screen">No shops are set up yet.</p>}
+    {shops === 'failed' && <p className="error" role="alert">The shops could not be loaded. <button className="text" onClick={() => void start()}>Try again</button></p>}</>}/>;
   const contract = shopsContract(shops.contract, provider), at = shops.contract as Address;
 
   /** Runs one request at a time, and drops its result if the shop changed meanwhile. */
@@ -70,6 +72,13 @@ export default function Till({ chainId, rpc, file, demoShops }: Props) {
     if (!number) throw new Error('stranger');
     return { number, address };
   }, leave);
+  /** The wallet then reports its new network, and the till starts again. */
+  async function changeNetwork() {
+    const source = wallet();
+    if (!source) return;
+    try { await switchNetwork(source, chainId, rpc); setProblem(''); }
+    catch (error) { setProblem((error as { code?: unknown }).code === 4001 ? 'You declined the wallet request. You can try again.' : 'The request could not be completed. Try again.'); }
+  }
   const session = <T,>(work: (session: WalletSession) => Promise<T>) => who!.key ? withDemoFamily({ rpc, chainId }, who!.key, work) : withWallet({ rpc, chainId }, who!.address!, work);
   /**
    * Opens this shop's part of 20 payments in a row: the latest 20, or an older group such as 21 to 40. The servers that answer can see
@@ -111,39 +120,41 @@ export default function Till({ chainId, rpc, file, demoShops }: Props) {
     return { rows: rows.filter(({ amount }) => amount > 0n), waiting: wholeCents(waiting + CENT - 1n) };
   }, setLatest);
 
-  return <Frame chainId={chainId}>
+  /** The amount is the largest thing on the display. The sentence stays whole for everyone who hears it read out. */
+  const [, before, amount, after] = /^(Payment \d+: )(.+?)( for your shop\.)$/.exec(answer) ?? [];
+  const contractUrl = chainId === 97 ? `https://testnet.bscscan.com/address/${shops.contract}` : undefined;
+  return <Frame chainId={chainId} demo={demo} contractUrl={contractUrl} display={<>
+    {who && <h2>{shopName(shops, who.number)}</h2>}
+    {busy ? who && <p className="status working" role="status">Checking access and decrypting. Approve the request if your wallet asks.</p>
+      : answer ? <p className={`answer ${amount ? 'yes' : ''}`} role="status">{amount ? <><span>{before}</span><strong style={{ '--letters': amount.length } as React.CSSProperties}>{amount}</strong><span>{after}</span></> : answer}</p>
+      : <p className="screen">{who ? 'Type the payment number.' : 'Which shop is this?'}</p>}</>}>
     {!who && <>
-      <p>Connect the shop’s wallet to open its payments.</p>
-      <div className="private-actions"><button disabled={busy} onClick={() => void connect()}>Connect the shop’s wallet</button>
-        {demoShops.map(shop => <button key={shop.number} className="outline" onClick={() => leave(shop)}>View as {shopName(shops, shop.number)}</button>)}</div></>}
-    {problem && <p className="error" role="alert">{problem}</p>}
+      <p className="lead">Connect the shop’s wallet to open its payments.</p>
+      <div className="stacked"><button disabled={busy} onClick={() => void connect()}>Connect the shop’s wallet</button></div>
+      {demoShops.length > 0 && <div className="stacked"><p className="small">Or open a demo shop, without a wallet.</p>{demoShops.map(shop => <button key={shop.number} className="outline" onClick={() => leave(shop)}>View as {shopName(shops, shop.number)}</button>)}</div>}</>}
     {who && <>
-      <h2>{shopName(shops, who.number)}</h2>
-      {who.key && <p className="notice">This is a demo shop. It uses a public test key that can only open this shop’s own numbers.</p>}
       <form className="form" onSubmit={check}><label>Payment number<input ref={input} inputMode="numeric" autoComplete="off"/></label>
-        <button disabled={busy}>Check this payment</button></form>
-      <h3>Latest payments</h3>
+        <button disabled={busy}>Check this payment</button></form></>}
+    {problem && <p className="error" role="alert">{problem}{problem === problems.network && <> <button className="outline" onClick={() => void changeNetwork()}>Switch network</button></>}</p>}
+    {who && <><div className="latest"><h3>Latest payments</h3>
       <p>Opens this shop’s part of the latest {TOGETHER} payments to all shops.</p>
-      <button disabled={busy} onClick={() => void showLatest()}>Show my payments</button>
-      {busy && <p className="status" role="status">Checking access and decrypting. Approve the request if your wallet asks.</p>}
-      {answer && <p className="statement" role="status">{answer}</p>}
-      {latest && <><p>Waiting for the next pay-out: {money(latest.waiting)}</p>
+      <button className="outline" disabled={busy} onClick={() => void showLatest()}>Show my payments</button>
+      {latest && <><p className="waiting-sum">Waiting for the next pay-out: <b>{uah(money(latest.waiting))}</b></p>
         {latest.rows.length ? <table className="plain"><thead><tr><th scope="col">Payment</th><th scope="col">Amount</th><th scope="col">Time</th></tr></thead>
-          <tbody>{latest.rows.map(({ number, amount, time }) => <tr key={number}><th scope="row">{number}</th><td>{money(amount)}</td><td>{formatTime(time)}</td></tr>)}</tbody></table>
-          : <p>None of these payments was for your shop.</p>}</>}
+          <tbody>{latest.rows.map(({ number, amount, time }) => <tr key={number}><th scope="row">{number}</th><td className="uah">{money(amount)}</td><td>{formatDate(time)}</td></tr>)}</tbody></table>
+          : <p>None of these payments was for your shop.</p>}</>}</div>
+      {who.key && <p className="small">This is a demo shop. It uses a public test key that can only open this shop’s own numbers.</p>}
       <p><button className="text" onClick={() => leave()}>Leave this till</button></p></>}
   </Frame>;
 }
 
-function Frame({ chainId, children }: { chainId: number; children: React.ReactNode }) {
+function Frame({ chainId, demo, contractUrl, display, children }: { chainId: number; demo: boolean; contractUrl?: string; display: React.ReactNode; children?: React.ReactNode }) {
   return <>
-    <a className="skip" href="#content">Skip to content</a>
-    <header className="mast"><div className="mast-inner"><a className="brand" href="/">AEGIS</a><a className="back" href="/">Back to the main site</a></div></header>
-    <main id="content" className="workspace family-page">
-      <h1>Shop till</h1>
-      <p className="labels">{chainId === 31337 ? 'Local rehearsal' : 'BSC testnet'}. Made-up shops and test money. 1 test token = 1 UAH.</p>
-      <p className="connection">Normal connection</p>
-      {children}
+    <PageHeader/>
+    <main id="content" className="till-page">
+      <div className="till"><div className="display on-ink"><div className="display-top"><h1>Shop till</h1><p className="connection">Normal connection</p></div>{display}</div>
+        <div className="keys">{children ?? <p>A family pays one of the made-up shops and tells it a number. The shop checks that number here.</p>}</div></div>
     </main>
+    <Footer local={chainId === 31337} contractUrl={contractUrl} demo={demo}/>
   </>;
 }

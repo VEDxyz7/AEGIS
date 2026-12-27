@@ -5,7 +5,7 @@ import { Contract, JsonRpcProvider } from 'ethers';
 const fixtures = () => JSON.parse(readFileSync('.playwright-fixture.json', 'utf8'));
 const shot = '../docs/screenshots';
 const names = ['Amber Commons', 'Birch Relief', 'Cedar Table'];
-const labels = { Home: 'Duplicate checks stop the second payment. AEGIS gets it right.', Activity: 'Programme activity', Registrar: 'Enrol families', Agency: 'Fund a round', Family: 'Your support' };
+const labels = { Home: 'One shared limit. No shared records.', Activity: 'Programme activity', Registrar: 'Enrol families', Agency: 'Fund a round', Family: 'Your support' };
 
 async function bridge(page: Page) {
   const data = fixtures();
@@ -56,8 +56,11 @@ async function saveScreenshot(page: Page, label: string) {
   await page.screenshot({ path: `${shot}/${label}.png`, fullPage: label.startsWith('registrar-') });
 }
 
+/** During the story on Home the header is hidden. It appears when the keyboard focus reaches it, so the tab is focused first. */
 async function select(page: Page, view: string) {
-  await page.getByRole('navigation').getByRole('button', { name: view, exact: true }).click();
+  const tab = page.getByRole('navigation').getByRole('button', { name: view, exact: true });
+  await tab.focus();
+  await tab.click();
 }
 
 test('real development-wallet workflow, denial and session cleanup', async ({ page }) => {
@@ -85,7 +88,7 @@ test('real development-wallet workflow, denial and session cleanup', async ({ pa
     const households = [[2, true, true, false], [1, true, false, true], [4, false, true, false], [3, false, false, true]];
     for (const [i, [size, ...coverage]] of households.entries()) {
       await page.getByLabel('Family wallet').fill(signers[8 + i]);
-      await page.getByLabel('Household size').fill(String(size));
+      await page.getByLabel('Family size').fill(String(size));
       for (const [a, flag] of coverage.entries()) await page.getByRole('group', { name: names[a] }).getByRole('radio', { name: flag ? 'Yes' : 'No' }).check();
       // A double click must submit once.
       if (i === 0) await page.getByRole('button', { name: 'Enrol wallet' }).dblclick();
@@ -94,9 +97,9 @@ test('real development-wallet workflow, denial and session cleanup', async ({ pa
       await expect(page.locator('aside .big')).toHaveText(String(i + 1));
       await expect(page.getByRole('alert').filter({ hasText: /\S/ })).toHaveCount(0);
     }
-    await page.getByRole('button', { name: 'Lock roster' }).click();
+    await page.getByRole('button', { name: 'Lock the list' }).click();
     await page.getByRole('button', { name: 'Confirm lock' }).click();
-    await expect(page.getByText('The roster is locked. No more wallets can be added.')).toBeVisible();
+    await expect(page.getByText('The list is locked. No more families can be added.')).toBeVisible();
 
     const keeper = await rpc.getSigner(2);
     const aegis = new Contract(data.small, ['function process(uint256,uint32,uint256)', 'function closesAt() view returns(uint64)', 'function settle(uint256)',

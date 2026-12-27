@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="270 283 714 714" role="img" aria-label="AEGIS">
+  <title>AEGIS</title>
+  <polygon fill="#fef5e7" stroke="#fef5e7" stroke-width="0.6" stroke-linejoin="round" points="601,435 511,595 614,595 662,681 518,681 414,873 561,751 780,750"/>
+  <polygon fill="#0248e8" stroke="#0248e8" stroke-width="0.6" stroke-linejoin="round" points="540,312 806,310 686,435 601,435 511,595 439,595 412,640 300,581"/>
+  <polygon fill="#042c80" stroke="#042c80" stroke-width="0.6" stroke-linejoin="round" points="300,581 412,640 347,749 300,716"/>
+  <polygon fill="#042c80" stroke="#042c80" stroke-width="0.6" stroke-linejoin="round" points="806,310 806,456 686,529 686,435"/>
+  <polygon fill="#141522" stroke="#141522" stroke-width="0.6" stroke-linejoin="round" points="439,595 614,595 662,681 518,681 414,873 307,820"/>
+  <polygon fill="#0b0c14" stroke="#0b0c14" stroke-width="0.6" stroke-linejoin="round" points="307,820 414,873 414,970"/>
+  <polygon fill="#141522" stroke="#141522" stroke-width="0.6" stroke-linejoin="round" points="601,435 686,435 686,529 806,456 952,538 734,667"/>
+  <polygon fill="#fe461d" stroke="#fe461d" stroke-width="0.6" stroke-linejoin="round" points="952,538 954,753 876,843 456,843 561,751 780,750 734,667"/>
+  <polygon fill="#c7240b" stroke="#c7240b" stroke-width="0.6" stroke-linejoin="round" points="414,873 456,843 594,843 414,970"/>
+  <polygon fill="#c7240b" stroke="#c7240b" stroke-width="0.6" stroke-linejoin="round" points="693,843 876,843 770,970"/>
+</svg>

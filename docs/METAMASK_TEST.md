@@ -74,11 +74,11 @@ MetaMask suggests "GoChain Testnet" and warns about the symbol. Ignore both, bec
 ### 4. Connect, and see the wrong network
 
 1. In MetaMask, choose the **Registrar** account.
-2. Open `http://127.0.0.1:3000` and click **Registrar** at the top of the page.
+2. Open `http://127.0.0.1:3000/#registrar`. The home page shows its top bar only after the animation, so this link saves you the scroll.
 3. Click **Connect wallet**. MetaMask says "Connect this website with MetaMask".
 4. Click the account in that request, tick all four accounts, click **Save**, then **Connect**.
 5. **Wrong network.** MetaMask starts on Ethereum, so the page says "Switch your wallet to the programme network to continue."
-6. Change the network to **AEGIS local**. The page now shows the form and "11 enrolled wallets". Those 11 families are made up, so that a refund is possible later.
+6. Click **Switch network** on the page and approve it in MetaMask, or change the network to **AEGIS local** yourself. The page now shows the form and "11 enrolled wallets". Those 11 families are made up, so that a refund is possible later.
 
 Leave the programme on **Main programme**. "Small programme" is empty in this test.
 
@@ -86,10 +86,10 @@ Leave the programme on **Main programme**. "Small programme" is empty in this te
 
 | Step | Wallet | Do this | MetaMask shows | The page says |
 | --- | --- | --- | --- | --- |
-| 5.1 | Registrar | Paste the address of your **Family** account. Household size `1`. Amber Commons **Yes**, Birch Relief **Yes**, Cedar Table **No**. Click **Enrol wallet**. In MetaMask, click **Cancel** | Transaction | "You declined the wallet request. You can try again." Your answers are still there |
+| 5.1 | Registrar | Paste the address of your **Family** account. Family size `1`. Amber Commons **Yes**, Birch Relief **Yes**, Cedar Table **No**. Click **Enrol wallet**. In MetaMask, click **Cancel** | Transaction | "You declined the wallet request. You can try again." Your answers are still there |
 | 5.2 | Registrar | Click **Enrol wallet** again, then **Confirm** | Transaction | "Family enrolled." and "12 enrolled wallets" |
 | 5.3 | Registrar | Fill in the same family again and click **Enrol wallet** | Nothing | "This wallet is already enrolled." |
-| 5.4 | Registrar | Click **Lock roster**, then **Confirm lock**, then **Confirm** | Transaction | "The roster is locked. No more wallets can be added." |
+| 5.4 | Registrar | Click **Lock the list**, then **Confirm lock**, then **Confirm** | Transaction | "The list is locked. No more families can be added." |
 
 The terminal then says "The other agency, Amber Commons, has now paid its deposit." Wait for that line.
 
@@ -236,7 +236,7 @@ These steps send no transaction and cost nothing. Opening an amount can take up 
 | 4.6 | Agency 1 | **Change the account in the middle,** while the amount of 4.5 is on the screen | Nothing | The amount disappears at once |
 | 4.7 | Agency 1 | Choose **Joint programme, 14 people**. Click **Open my report in private**, then **Confirm** | Signature | "Spent UAH 107,700 and helped 18 people" and "This report is public." |
 | 4.8 | Agency 2 or 3 | The same | Signature | Two numbers, or "Held back for privacy". Then "Only your agency can see this now." |
-| 4.9 | Registrar | Registrar page, **Main programme** | Nothing | "The roster is locked. No more wallets can be added." |
+| 4.9 | Registrar | Registrar page, **Main programme** | Nothing | "The list is locked. No more families can be added." |
 | 4.10 | A family's wallet, if you have one | Family page. Click **View my payments**, then **Confirm** | Signature | The family's own payments and limit |
 | 4.11 | Agency 1 | Open `http://127.0.0.1:3000/shop` and click **Connect the shop’s wallet**. This is the **wrong wallet** | Nothing | "This wallet is not one of the shops. Connect the shop’s own wallet." |
 | 4.12 | A shop's wallet, if you have one | Change the account and click **Connect the shop’s wallet**. Type `1`, click **Check this payment**, then **Confirm** | Signature | The amount of payment 1, or "This payment was not for your shop." |

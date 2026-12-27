@@ -37,4 +37,8 @@ When no refund is released, display this as a normal settlement status. Keep the
 
 **Simulation claim.** “In a simulation matched to WFP's published totals, AEGIS stopped the same overlap without showing any agency another's records.” State openly that the overlap size is set from WFP's own figure and that the shared-records policy is the model defined in [DATA](DATA.md#policies-and-measures).
 
+**Rate claim.** “UAH 12,300 for three months is UNHCR's 2026 rate for one person in Ukraine.” Never suggest that UNHCR uses AEGIS or works with us. [Source](DATA.md)
+
+**Size of the problem.** “WFP's report counted about $35 million of double payments prevented by WFP's own system in Ukraine in four months of 2022.” WFP's system prevented them, not AEGIS. [Source](DATA.md)
+
 Use only the claims authorised here in public material. Use the live testnet run as proof of function and the simulation to illustrate impact. The brief and project memory docs take precedence where the reference PDF differs. Never claim real money saved, priority over other systems, adoption by WFP or UNHCR, or that Building Blocks cannot do top-ups. Use fictional agency names in fixtures, screens and public material.
