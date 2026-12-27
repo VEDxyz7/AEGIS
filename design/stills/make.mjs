@@ -8,13 +8,14 @@ import { fileURLToPath } from 'node:url';
 const web = fileURLToPath(new URL('../../web/', import.meta.url)), need = createRequire(`${web}package.json`);
 const ts = need('typescript'), { chromium } = need('@playwright/test');
 const page = `<!doctype html><script type="importmap">{"imports":{"three":"/three/three.module.js"}}</script><style>
-@font-face{font-family:Sans;font-weight:700;src:url(/app/fonts/DMSans_700Bold.ttf)}@font-face{font-family:Mono;src:url(/app/fonts/DMMono_400Regular.ttf)}</style>`;
+@font-face{font-family:Sans;font-weight:100 900;src:url(/app/fonts/hanken-grotesk-latin-wght-normal.woff2)}</style>`;
 const server = createServer((request, response) => {
   const path = request.url.split('?')[0];
   try {
     if (path === '/') { response.setHeader('content-type', 'text/html'); response.end(page); return; }
     if (path.startsWith('/three/')) { response.setHeader('content-type', 'text/javascript'); response.end(readFileSync(`${web}node_modules/three/build/${path.slice(7)}`)); return; }
-    if (path.endsWith('.ttf')) { response.end(readFileSync(web + path.slice(1))); return; }
+    if (path.endsWith('.woff2')) { response.end(readFileSync(web + path.slice(1))); return; }
+    if (path.endsWith('.svg')) { response.setHeader('content-type', 'image/svg+xml'); response.end(readFileSync(`${web}public${path}`)); return; }
     const file = ['.ts', '.tsx'].map(end => web + path.slice(1) + end).find(name => { try { readFileSync(name); return true; } catch { return false; } });
     let text = readFileSync(file, 'utf8');
     // Blocks only, on nothing: the page's own paper shows behind them.
@@ -38,17 +39,19 @@ try {
       out.getContext('2d').drawImage(source, x, y, width, height, 0, 0, width, height);
       pictures[name] = out.toDataURL('image/webp', .9);
     };
-    const W = 1600, H = 1000, canvas = document.createElement('canvas'), scene = await createSculpture(canvas, 48);
+    const mark = new Image(); mark.src = '/brand/aegis-mark.svg'; await mark.decode();
+    const shapes = [...new DOMParser().parseFromString(await (await fetch(mark.src)).text(), 'image/svg+xml').querySelectorAll('polygon')].map(p => ({ colour: p.getAttribute('fill'), points: p.getAttribute('points').split(/[\s,]+/).map(Number) }));
+    const W = 1600, H = 1000, canvas = document.createElement('canvas'), scene = await createSculpture(canvas, shapes, 48);
     scene.resize(W, H, 1);
-    scene.draw(0, 1); keep('cloud', canvas, 1344, 717, 128, H * .365 - 358.5);
-    scene.draw(.2, 1); keep('many', canvas, 1320, 440, 140, H * .455 - 220);
-    scene.draw(.53, 1); keep('one', canvas, 1320, 440, 140, H * .455 - 220);
+    scene.draw(0, 1); keep('cloud', canvas, 1440, 760, 80, H * .39 - 380);
+    scene.draw(.2, 1); keep('many', canvas, 1320, 440, 140, H * .4555 - 220);
+    scene.draw(.51, 1); keep('one', canvas, 1320, 440, 140, H * .4555 - 220);
     scene.dispose();
-    await Promise.all([document.fonts.load('bold 70px Sans'), document.fonts.load('17px Mono')]);
-    const note = createBanknote({ sans: 'Sans', mono: 'Mono' }), paper = document.createElement('canvas');
+    await Promise.all([document.fonts.load('600 72px Sans'), document.fonts.load('500 16px Sans')]);
+    const note = await createBanknote('Sans', mark), paper = document.createElement('canvas');
     paper.width = 2000; paper.height = 1400;
-    const scale = noteScale(2000, 1400), w = Math.round(660 * scale), h = Math.round(320 * scale);
-    for (const [name, time] of [['note-agency', 0], ['note-family', 1]]) { note.draw(paper.getContext('2d'), 2000, 1400, time); keep(name, paper, w, h, 1000 - w / 2, 700 - h / 2); }
+    const scale = noteScale(2000, 1400) * 1.04, w = Math.round(660 * scale), h = Math.round(320 * scale);
+    for (const [name, side] of [['note-agency', 0], ['note-family', 1]]) { note.draw(paper.getContext('2d'), 2000, 1400, 1, side); keep(name, paper, w, h, 1000 - w / 2, 700 - h / 2); }
     return pictures;
   });
   mkdirSync(`${web}public/home`, { recursive: true });

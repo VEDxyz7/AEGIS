@@ -23,3 +23,6 @@ dist/
 /web/next-env.d.ts
 /web/public/encryption/
 /contracts/fee-journals/
+# Several hundred working pictures of the redesign. The audit beside them stays.
+/docs/screenshots/polish/before/
+/docs/screenshots/polish/after/

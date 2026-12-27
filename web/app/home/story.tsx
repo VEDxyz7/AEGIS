@@ -1,13 +1,14 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { Logo } from '../logo';
+import { MARK } from '../site';
 import type { Banknote } from './banknote';
-import type { Sculpture } from './sculpture';
-import { LOGO } from './size';
-import { clamp, isTall, noteTime, roomTime, sidesAt, statementsAt, step, viewAt } from './timeline';
+import type { LogoShape, Sculpture } from './sculpture';
+import { clamp, finalSize, isTall, paced, sidesAt, statementsAt, step, viewAt } from './timeline';
 
-const OPENING_MS = 1700;
+const OPENING_MS = 1900;
+/** The mark's own picture is 714 units wide, and its shapes fill 660 of them. */
+const MARK_BOX = { size: 714 / 660, left: (270 - 297) / 660, top: (283 - 311) / 660 };
 const statements = [
   { image: 'many', seen: 'From the front, 2,248 blocks spell MANY.', title: 'Many agencies.', text: 'Several aid agencies can help the same family.' },
   { image: 'one', seen: 'From the side, the same blocks spell ONE.', title: 'One shared limit.', text: 'A later payment fills only what is missing.' },
@@ -17,11 +18,6 @@ const views = [
   { image: 'note-agency', title: 'What the agency sees', seen: 'The agency’s side of the note says: agency, processed, amount hidden.' },
   { image: 'note-family', title: 'What the family sees', seen: 'The family’s side of the note says: family, UAH 1,500, second payment.' },
 ];
-/** The header is clear while the sculpture stands still behind it, and light over the dark section. */
-const setTone = (tone?: 'clear' | 'dark') => {
-  const { dataset } = document.documentElement;
-  if (dataset.tone !== tone) { if (tone) dataset.tone = tone; else delete dataset.tone; }
-};
 function hasWebGl() {
   try {
     const gl = document.createElement('canvas').getContext('webgl2');
@@ -29,10 +25,16 @@ function hasWebGl() {
     return !!gl;
   } catch { return false; }
 }
+/** Reads the logo's shapes from its file, so there is no second copy of them. */
+async function readMark(): Promise<LogoShape[]> {
+  const drawing = new DOMParser().parseFromString(await (await fetch(MARK)).text(), 'image/svg+xml');
+  return [...drawing.querySelectorAll('polygon')].map(shape => ({ colour: shape.getAttribute('fill')!, points: shape.getAttribute('points')!.split(/[\s,]+/).map(Number) }));
+}
 
 /**
- * The sculpture and the banknote. The scroll position is the only clock. The page starts with still pictures and every word in it.
- * It becomes a scene only if the browser can draw one and the visitor has not asked for less motion.
+ * The sculpture and the banknote. The scroll position sets the view, and a small idle movement lies on top of it.
+ * The page starts with still pictures and every word in it. It becomes a scene only if the browser can draw one and the visitor has not asked for less motion.
+ * Tests switch the idle movement off with data-idle="off" on the html element.
  */
 export function Story({ children }: { children: React.ReactNode }) {
   const [live, setLive] = useState(false);
@@ -47,51 +49,66 @@ export function Story({ children }: { children: React.ReactNode }) {
     return () => calm.removeEventListener('change', choose);
   }, []);
 
-  // The header's colour, with or without the scene.
+  // The header stays away until the banknote has left the screen.
   useEffect(() => {
-    const paint = () => {
-      const middle = 40, dark = note.current!.getBoundingClientRect(), first = room.current!.getBoundingClientRect();
-      setTone(dark.top <= middle && dark.bottom > middle ? 'dark' : live && first.bottom >= innerHeight - 1 ? 'clear' : undefined);
+    const page = document.documentElement;
+    const look = () => {
+      if (!note.current) return;
+      const past = note.current.getBoundingClientRect().bottom <= 72;
+      if (past === 'pastStory' in page.dataset) return;
+      if (past) { page.dataset.pastStory = ''; return; }
+      delete page.dataset.pastStory;
+      const focused = document.activeElement;
+      if (focused instanceof HTMLElement && focused.closest('.mast') && !focused.matches(':focus-visible')) focused.blur();
     };
-    paint();
-    addEventListener('scroll', paint, { passive: true }); addEventListener('resize', paint);
-    return () => { removeEventListener('scroll', paint); removeEventListener('resize', paint); setTone(); };
+    look();
+    addEventListener('scroll', look, { passive: true }); addEventListener('resize', look);
+    return () => { removeEventListener('scroll', look); removeEventListener('resize', look); delete page.dataset.pastStory; };
   }, [live]);
 
   useEffect(() => {
     if (!live) return;
-    const frame = stage.current!, picture = canvas.current!, logo = frame.querySelector<SVGElement>('.final-logo')!;
+    const frame = stage.current!, picture = canvas.current!, logo = frame.querySelector<HTMLElement>('.final-logo')!, shine = logo.querySelector<HTMLElement>('i')!, sign = room.current!.querySelector<HTMLElement>('.scroll-sign')!;
     const titles = [...frame.querySelectorAll<HTMLElement>('.views li')], heading = words.current!, captions = [...note.current!.querySelectorAll<HTMLElement>('.views li')];
     const pen = noteCanvas.current!.getContext('2d', { alpha: false })!;
     let sculpture: Sculpture | undefined, banknote: Banknote | undefined, stopped = false, pending = 0, openedAt = 0;
     let width = 0, height = 0, roomTop = 0, roomLength = 1, noteTop = 0, noteLength = 1;
-    let drawn = '', drawnNote = '';
-    const show = (element: HTMLElement | SVGElement, amount: number) => { element.style.opacity = amount.toFixed(3); };
+    let drawn = '', drawnNote = '', last = 0, clock = 0, idle = 0, scrolledAt = 0;
+    const mouse = { x: 0, y: 0 }, aim = { x: 0, y: 0 };
+    const show = (element: HTMLElement, amount: number) => { const next = amount.toFixed(3); if (element.style.opacity !== next) element.style.opacity = next; };
 
     function paint(now: number) {
       pending = 0;
       if (stopped) return;
-      const y = Math.max(0, scrollY);
+      const y = Math.max(0, scrollY), passed = Math.min(64, now - last), alive = document.documentElement.dataset.idle !== 'off';
+      last = now;
       if (y <= noteTop + 1) {
-        const t = roomTime((y - roomTop) / roomLength);
-        const opening = sculpture ? 1 - (1 - clamp((now - openedAt) / OPENING_MS)) ** 3 : 0;
-        const state = `${t}:${opening}:${width}:${height}`;
-        if (sculpture && drawn !== state) { sculpture.draw(t, opening); drawn = state; }
-        statementsAt(t).forEach((amount, i) => show(titles[i], amount));
+        const s = paced(clamp((y - roomTop) / roomLength)), opening = sculpture ? 1 - (1 - clamp((now - openedAt) / OPENING_MS)) ** 3 : 0;
+        // The small movements are strongest while the scroll rests, and never stop with a jerk.
+        if (alive) { clock += passed / 1000; idle += ((now - scrolledAt < 160 ? .35 : 1) - idle) * (1 - Math.exp(-passed / 420)); } else idle = clock = 0;
+        const follow = 1 - Math.exp(-passed / 260);
+        mouse.x += (aim.x - mouse.x) * follow; mouse.y += (aim.y - mouse.y) * follow;
+        const state = `${s}:${opening}:${width}:${height}`;
+        if (sculpture && (alive || drawn !== state)) { sculpture.draw(s, opening, clock, idle, mouse); drawn = state; }
+        statementsAt(s).forEach((amount, i) => show(titles[i], amount));
         // The heading scrolls away with the page and fades, so MANY has the picture to itself.
-        const left = 1 - step(y - roomTop, height * .04, height * .24);
-        show(heading, left); heading.style.pointerEvents = left < .2 ? 'none' : '';
-        // The last blocks and the logo are the same picture here, so nobody sees the change.
-        show(logo, sculpture ? step(t, .968, .982) : 0);
-        if (opening < 1 && sculpture) ask();
+        show(heading, 1 - step(y - roomTop, height * .05, height * .3)); show(sign, 1 - step(y - roomTop, 0, height * .12));
+        // The last blocks and the logo's own file are the same picture here, so nobody sees the change.
+        const view = viewAt(s, width, height), end = viewAt(1, width, height), whole = sculpture ? step(s, .905, .925) : 0;
+        show(logo, whole);
+        logo.style.transform = `translateY(${view.y - end.y}px) rotate(${180 - view.turn * 180 / Math.PI}deg) scale(${view.scale / end.scale})`;
+        shine.style.transform = `translateX(${(clock / 7.5 % 1 * 3.2 - 1.1) * 100}%)`; show(shine, .26 * idle * whole);
+        if (sculpture && (opening < 1 || alive)) ask();
       }
       if (banknote && y > noteTop - height - 1 && y < noteTop + noteLength + height + 1) {
-        const t = noteTime((y - noteTop) / noteLength), state = `${t}:${width}:${height}`;
-        if (drawnNote !== state) { banknote.draw(pen, width, height, t); drawnNote = state; }
-        sidesAt(t).forEach((amount, i) => show(captions[i], amount));
+        const s = clamp((y - noteTop) / noteLength), state = `${s}:${width}:${height}`;
+        if (drawnNote !== state) { banknote.draw(pen, width, height, s); drawnNote = state; }
+        sidesAt(s).forEach((amount, i) => show(captions[i], amount));
       }
     }
     function ask() { if (!pending && !stopped) pending = requestAnimationFrame(paint); }
+    const scrolled = () => { scrolledAt = performance.now(); ask(); };
+    const moved = (event: PointerEvent) => { if (event.pointerType === 'mouse') { aim.x = event.clientX / width * 2 - 1; aim.y = event.clientY / height * 2 - 1; } };
     function measure() {
       width = frame.clientWidth; height = frame.clientHeight;
       if (!width || !height) return;
@@ -102,8 +119,8 @@ export function Story({ children }: { children: React.ReactNode }) {
       const paper = noteCanvas.current!;
       paper.width = Math.round(width * ratio); paper.height = Math.round(height * ratio);
       pen.setTransform(paper.width / width, 0, 0, paper.height / height, 0, 0);
-      const { scale, x, y } = viewAt(1, width, height), size = Math.round(scale * LOGO);
-      logo.style.cssText = `width:${size}px;height:${size}px;left:${x - size / 2}px;top:${y - size / 2}px;opacity:0`;
+      const { size, x, y } = finalSize(width, height), left = x - size / 2, top = y - size / 2;
+      Object.assign(logo.style, { width: `${size * MARK_BOX.size}px`, height: `${size * MARK_BOX.size}px`, left: `${left + size * MARK_BOX.left}px`, top: `${top + size * MARK_BOX.top}px`, transformOrigin: `${-size * MARK_BOX.left + size / 2}px ${-size * MARK_BOX.top + size / 2}px` });
       drawn = drawnNote = '';
       cancelAnimationFrame(pending); pending = 0;
       // A resized canvas is empty, so it is filled before the browser shows it.
@@ -120,50 +137,54 @@ export function Story({ children }: { children: React.ReactNode }) {
     const lost = (event: Event) => { event.preventDefault(); giveUp(); };
 
     async function start() {
-      const [{ createSculpture, sharpnessFor }, { createBanknote }] = await Promise.all([import('./sculpture'), import('./banknote')]);
+      const mark = new Image();
+      mark.src = MARK;
+      const [{ createSculpture, sharpnessFor }, { createBanknote }, shapes] = await Promise.all([import('./sculpture'), import('./banknote'), readMark(), mark.decode()]);
       if (stopped) return;
-      const made = await createSculpture(picture, sharpnessFor(width, height, pixelRatio()));
+      const made = await createSculpture(picture, shapes, sharpnessFor(width, height, pixelRatio()));
       if (stopped) { made.dispose(); return; }
-      sculpture = made; openedAt = performance.now();
+      sculpture = made; openedAt = last = performance.now();
       picture.addEventListener('webglcontextlost', lost);
       measure();
       frame.dataset.ready = '';
-      const style = getComputedStyle(document.documentElement), fonts = { sans: style.getPropertyValue('--sans'), mono: style.getPropertyValue('--mono') };
-      await Promise.all([document.fonts.load(`bold 70px ${fonts.sans}`), document.fonts.load(`17px ${fonts.mono}`)]).catch(() => {});
+      const font = getComputedStyle(document.documentElement).getPropertyValue('--sans');
+      await Promise.all([document.fonts.load(`600 72px ${font}`), document.fonts.load(`500 16px ${font}`)]).catch(() => {});
       // Printing the note takes a moment, so it waits until the opening turn is over.
       await new Promise(resolve => setTimeout(resolve, scrollY > height ? 0 : OPENING_MS));
       if (stopped) return;
-      banknote = createBanknote(fonts); ask();
+      const printed = await createBanknote(font, mark);
+      if (stopped) return;
+      banknote = printed; ask();
     }
     measure();
     // Two frames later the first text is on the screen. Only then is Three.js loaded.
     const waiting = requestAnimationFrame(() => requestAnimationFrame(() => { if (!stopped) void start().catch(giveUp); }));
     const size = new ResizeObserver(measure);
     size.observe(frame);
-    addEventListener('scroll', ask, { passive: true });
+    addEventListener('scroll', scrolled, { passive: true }); addEventListener('pointermove', moved, { passive: true });
     return () => {
       stopped = true;
       cancelAnimationFrame(waiting); cancelAnimationFrame(pending); size.disconnect();
-      removeEventListener('scroll', ask); picture.removeEventListener('webglcontextlost', lost);
+      removeEventListener('scroll', scrolled); removeEventListener('pointermove', moved); picture.removeEventListener('webglcontextlost', lost);
       delete frame.dataset.ready; sculpture?.dispose();
-      for (const element of [...titles, ...captions, logo, heading]) element.removeAttribute('style');
+      for (const element of [...titles, ...captions, logo, heading, sign, shine]) element.removeAttribute('style');
     };
   }, [live]);
 
   return <div className="story" data-live={live || undefined}>
     <section className="room" ref={room} aria-labelledby="title">
-      <div className="opening" ref={words}>{children}</div>
+      <div className="opening"><div ref={words}>{children}</div><p className="scroll-sign" aria-hidden="true">Scroll<i/></p></div>
       <div className="stage" ref={stage}>
-        <img className="cloud" src="/home/cloud.webp" width="1344" height="717" alt="" fetchPriority="low"/>
+        <img className="cloud" src="/home/cloud.webp" width="1440" height="760" alt="" fetchPriority="low"/>
         {/* A new canvas for every start, because a browser never gives a lost one back. */}
         {live && <canvas ref={canvas} aria-hidden="true"/>}
         <ol className="views">{statements.map(({ image, seen, title, text }) => <li key={title}>
-          {image ? <img src={`/home/${image}.webp`} width="1320" height="440" alt="" loading="lazy"/> : <Logo className="still-logo"/>}
+          <img className={image ? undefined : 'still-logo'} src={image ? `/home/${image}.webp` : MARK} width={image ? 1320 : 714} height={image ? 440 : 714} alt="" loading="lazy"/>
           <p className="sr-only">{seen}</p><p className="spoken">{title}</p><p>{text}</p></li>)}</ol>
-        <Logo className="final-logo"/>
+        <div className="final-logo" aria-hidden="true"><img src={MARK} alt=""/><span><i/></span></div>
       </div>
     </section>
-    <section className="note" ref={note} aria-labelledby="two-views">
+    <section className="note on-ink" ref={note} aria-labelledby="two-views">
       <div className="stage">
         {live && <canvas ref={noteCanvas} aria-hidden="true"/>}
         <h2 id="two-views" className="spoken">One payment. Two views.</h2>

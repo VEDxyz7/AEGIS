@@ -23,7 +23,7 @@ One group of 2,248 blocks. It never changes its blocks, only the place you look 
 
 ## Known flaws to fix
 
-1. MANY can be read at time 0. Start from an angle where no word can be read.
+1. At time 0 MANY could be read. Start from an angle where no word can be read.
 2. The cloud gets too small between the words. It should fill at least 60% of the width.
 3. Straight gaps run through the cloud before the logo closes. They come from blocks that move in whole rows.
 4. The thin floor lines flicker. Remove them and keep the light and the shadow.
@@ -41,11 +41,21 @@ One group of 2,248 blocks. It never changes its blocks, only the place you look 
 
 ## Scroll
 
-- The scroll position is the only clock. The same position always shows the same picture, forwards and backwards.
+- The scroll position sets the view. The same position always leads to the same view, forwards and backwards. A small idle movement lies on top of it, see below.
+- **The scroll never stops having an effect.** There is no plateau, not even for MANY, ONE or the logo. The slowest part of the story still moves at least a third as fast as the average. While a word can be read, the view keeps drifting through it: a slow push closer, a turn of a degree or two that keeps the word whole, light and shadow moving on. Measure it: two scroll positions 24 px apart must always give two clearly different pictures.
+- Ease between the scenes with one smooth curve. Speed must not jump at the joins.
 - Use a tall section with a sticky frame, as in the reference. The browser keeps its normal scrolling. Never catch the wheel or touch events, and never change the scroll speed.
 - A little smoothing of the picture is fine: at most 150 ms behind the scroll. Do not smooth the page itself.
-- Draw only when the picture changes, and stop when the section is out of sight.
+- Draw while the scene is in sight, also for the idle movement. Stop when it is out of sight or the tab is hidden.
 - "Play story" may stay. It starts only after a click and stops as soon as the visitor scrolls, touches or presses a key.
+
+## Alive while nobody scrolls
+
+- The blocks always breathe a little. Each one drifts by up to a quarter of its size, with its own phase and a period of 5 to 9 seconds, and the whole cloud sways by about one degree.
+- While a word or the logo is whole, the drift goes only along the line of sight, so the shape stays exact. A slow wave of light passes over the faces instead.
+- A mouse may turn the view by up to two degrees, softly. Touch screens get none of this.
+- The idle movement fades in when the scroll rests and never fights it. It stops when the scene is out of sight, when the tab is hidden, and when less motion is asked for.
+- Tests can switch the idle movement off, so the same position gives the same picture.
 
 ## Limits
 
@@ -66,7 +76,7 @@ One group of 2,248 blocks. It never changes its blocks, only the place you look 
 ## Check your work
 
 1. Take pictures at 0, 10, 20, 35, 55, 70, 85 and 100% of the scroll, on 1440 × 900, 1024 × 768 and 390 × 844. Compare them with the reference.
-2. Scroll down, then up. The pictures at the same position must be the same.
+2. Switch the idle movement off, scroll down, then up. The pictures at the same position must be the same. Then check that two positions 24 px apart never look the same, all the way through the story.
 3. Measure with the Chrome DevTools performance trace, once with the processor slowed 4 times.
 4. Look at it with less motion turned on, and with WebGL turned off.
 5. Run `npm test` and `npm run build` in `web`.

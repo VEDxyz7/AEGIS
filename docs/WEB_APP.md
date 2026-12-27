@@ -1,6 +1,6 @@
 # Web app specification
 
-The site opens on **Home**: a sculpture and a banknote that follow the scroll, then the main claim, one worked example, what keeps it private, the simulation’s lead case and who can see what. [How it is built](#the-look) **Activity**, **Registrar**, **Agency** and **Family** share a programme selector and network label. Home and Activity need no wallet. The other screens use the connected wallet for authorisation. Check the selected programme, chain ID and contract address before enabling actions. Label demo pages **Synthetic households**, **Test money · 1 test token = 1 UAH**, and **Demo timing · shortened recovery and sweep delays**, with the configured minutes beside the relevant timestamps. Show local rehearsals as local and use **BSC testnet** only for chain 97.
+The site opens on **Home**: a sculpture and a banknote that follow the scroll, then the main claim, one worked example, what keeps it private, the simulation’s lead case and who can see what. [How it is built](#the-look) **Activity**, **Registrar**, **Agency** and **Family** share a programme selector and network label. Home and Activity need no wallet. The other screens use the connected wallet for authorisation. Check the selected programme, chain ID and contract address before enabling actions. The footer of every page says “Test money and made-up families on BSC testnet.” Activity shows the shortened demo timing with the configured minutes. Show local rehearsals as local and use **BSC testnet** only for chain 97.
 
 ## Registrar
 
@@ -89,19 +89,27 @@ The programme list adds a joint programme only when its file is in `public/event
 
 ## The look
 
-The rules are in [DESIGN](../DESIGN.md). Colours, type and space are CSS variables at the top of `web/app/workspace.css`, and every page uses them. Fonts and their licences are in `web/app/fonts/`.
+The rules are in [DESIGN](../DESIGN.md), version 2. Both fonts and their licences are in `web/app/fonts/`.
 
 | File | What it does |
 | --- | --- |
-| `web/app/logo.tsx` | The logo's shapes, once. The header, the sculpture and the banknote use them. `icon.svg` is the browser tab's copy. |
-| `web/app/home/timeline.ts` | Turns the scroll position into a view. The same position always gives the same picture. |
-| `web/app/home/sculpture.ts` | Three.js: one group of 2,248 blocks and one small shader. Loaded only on Home, after the first text. |
-| `web/app/home/banknote.ts` | The banknote, on a plain canvas. |
-| `web/app/home/story.tsx` | Starts and removes the scene. Without WebGL, or with less motion, it shows still pictures and the same words. |
-| `design/stills/make.mjs` | Makes those still pictures again. Run it after a change to the scene. |
-| `web/app/network.ts` | "Switch network". It uses `wallet_switchEthereumChain`, and `wallet_addEthereumChain` if the wallet does not know the network. It never sends a transaction. |
+| `web/app/base.css` | Colours, type steps, buttons, fields, messages, header and footer. No page sets its own colours or type sizes. |
+| `web/app/pages.css`, `web/app/home/home.css` | The pages, and the home page. |
+| `web/app/site.tsx` | The one logo, the header of the separate pages, and the footer. |
+| `web/public/brand/aegis-mark.svg` | A copy of `docs/brand/aegis-mark.svg`. The header, footer, browser tab, banknote and sculpture all read this file. A test compares it with the original. |
+| `web/app/draw.tsx`, `web/app/parts.tsx` | Our objects: sheets, stacks, envelopes, blocks, the private route, the ledger band and the rounds. Plain inline drawings, so the private pages can use them. |
+| `web/app/home/timeline.ts` | Turns the scroll position into a view. The points in `paced` come from the measured speed of all blocks, so no part of the story stands still. |
+| `web/app/home/sculpture.ts` | Three.js: one group of 2,248 blocks and one shader, with the idle movement. Loaded only on Home, after the first text. |
+| `web/app/home/story.tsx` | Starts and removes the scene, and hides the header during the story. Tests stop the idle movement with `data-idle="off"` on the `html` element. |
+| `web/app/home/scrub.ts`, `web/app/home/pictures.tsx` | The sections after the story, which build their pictures with the scroll. |
+| `web/app/facts.ts` | Reads one encrypted payment reference from the main programme's saved file, for the Zama section. |
+| `web/app/network.ts` | "Switch network". It never sends a transaction. |
+| `design/stills/make.mjs` | Makes the still pictures again. Run it after a change to the scene or the banknote. |
 
-Never import `web/app/home/` or Three.js in `/family`, `/gifts`, `/gifts/check` or `/shop`. A test checks this.
+- A picture never says more than the words beside it. An amount that is not known is never drawn: the pile stays closed.
+- One whole limit is 41 sheets. In the worked example one sheet is UAH 300.
+- Never import `web/app/home/` or Three.js in `/family`, `/gifts`, `/gifts/check` or `/shop`. A test checks this.
+- `/family` and `/gifts/check` have no link to another website, also not in the footer.
 
 ## Session privacy
 

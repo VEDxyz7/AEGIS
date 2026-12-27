@@ -74,11 +74,11 @@ MetaMask suggests "GoChain Testnet" and warns about the symbol. Ignore both, bec
 ### 4. Connect, and see the wrong network
 
 1. In MetaMask, choose the **Registrar** account.
-2. Open `http://127.0.0.1:3000` and click **Registrar** at the top of the page.
+2. Open `http://127.0.0.1:3000/#registrar`. The home page shows its top bar only after the animation, so this link saves you the scroll.
 3. Click **Connect wallet**. MetaMask says "Connect this website with MetaMask".
 4. Click the account in that request, tick all four accounts, click **Save**, then **Connect**.
 5. **Wrong network.** MetaMask starts on Ethereum, so the page says "Switch your wallet to the programme network to continue."
-6. Change the network to **AEGIS local**. The page now shows the form and "11 enrolled wallets". Those 11 families are made up, so that a refund is possible later.
+6. Click **Switch network** on the page and approve it in MetaMask, or change the network to **AEGIS local** yourself. The page now shows the form and "11 enrolled wallets". Those 11 families are made up, so that a refund is possible later.
 
 Leave the programme on **Main programme**. "Small programme" is empty in this test.
 

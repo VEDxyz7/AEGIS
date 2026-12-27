@@ -51,7 +51,7 @@ export function PayShop({ shops, record, pay, demo, free, checking, connected, o
         <button disabled={!free || !connected || spendable === undefined}>Pay</button></form></>}
     {(pay.step === 'ask' || pay.step === 'preparing' || pay.step === 'sending') && <>
       <p>Pay {money(pay.amount)} to {name(pay.shop)}? Only you and this shop will know. Other people can see that this wallet paid one of {words[shops.shops.length]} shops.</p>
-      {pay.step === 'preparing' && <p className="status working" role="status">Preparing your payment. Over the private connection this takes one to three minutes. You can do it before you go to the shop. Keep this page open.</p>}
+      {pay.step === 'preparing' && <p className="status working" role="status">Preparing your payment. Over the private connection this often takes about half a minute, and sometimes longer. You can do it before you go to the shop. Keep this page open.</p>}
       {pay.step === 'sending' && <p className="status working" role="status">Sending and waiting for confirmation. Keep this page open.</p>}
       <div className="private-actions"><button disabled={!free || !connected || spendable === undefined} onClick={() => onPay({ amount: pay.amount, shop: pay.shop })}>Yes, pay</button>
         <button className="text" disabled={pay.step !== 'ask'} onClick={onBack}>Not now</button></div></>}
@@ -60,8 +60,8 @@ export function PayShop({ shops, record, pay, demo, free, checking, connected, o
     {pay.step === 'demo' && <div role="status"><p className="notice">This is a public demo family, so nothing was paid. The payment was encrypted and prepared, and then the page stopped.</p>
       <button className="outline" onClick={onBack}>Back</button></div>}
     {pay.step === 'done' && <>
-      <div role="status">{opened?.amount === 0n ? <p className="notice">Nobody was paid, because the wallet did not hold enough money.</p> : <>
-        <p>Paid. Tell the shop this number: <strong>{String(pay.number)}</strong>.</p>
+      <div role="status" className="slip">{opened?.amount === 0n ? <p className="notice">Nobody was paid, because the wallet did not hold enough money.</p> : <>
+        <p className="pay-number">Paid. Tell the shop this number: <strong>{String(pay.number)}</strong><span className="sr-only">.</span></p>
         {opened ? <p>Your receipt: {money(opened.amount)} to {name(opened.shop)}.</p> : !pay.unopened && <p>Opening your receipt.</p>}</>}</div>
       {pay.unopened ? <p className="notice" role="status">The payment is complete. Your receipt is not ready yet, because Zama is still working on it. Try again in a few minutes. <button className="text" disabled={!free || !connected} onClick={onOpen}>Try again</button></p>
         : opened && <button className="outline" disabled={!free || !connected} onClick={onBack}>Make another payment</button>}</>}

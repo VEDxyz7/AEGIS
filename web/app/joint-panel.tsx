@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import type { JsonRpcProvider } from 'ethers';
 import { names, type Programme } from './chain';
+import { HiddenList } from './home/pictures';
 import { checkWithZama, readOpened, repeatsText, reportText, type Answer, type Checked, type JointData, type Opened } from './joint';
 
 const later = 'Opened after the saved file. Press “Check with Zama” to read it.';
@@ -38,18 +39,18 @@ export function JointPanel({ programme, saved, provider, rpc, chainId }: Props) 
   }
   const { desks, cards, comparisons, repeats } = saved.enrolment, result = checked && verdict(checked);
   return <>
-    <section aria-labelledby="hidden-list"><h2 id="hidden-list">One hidden list</h2>
+    <section className="found" aria-labelledby="hidden-list"><div className="found-picture on-sand matched"><HiddenList/></div><div className="found-words"><h2 id="hidden-list">One hidden list</h2>
       <dl className="summary"><div><dt>Desks</dt><dd>{desks}</dd></div><div><dt>Cards</dt><dd>{cards}</dd></div><div><dt>Comparisons</dt><dd>{comparisons.toLocaleString('en-GB')}</dd></div></dl>
       <p>All comparisons were done on encrypted data.</p>
       <p>Repeated cards: {line(repeats === null ? undefined : repeatsText(BigInt(repeats)), 'Not opened by the auditor', !!opened?.repeats,
         checked && { answer: checked.repeats.answer, text: checked.repeats.value === undefined ? undefined : repeatsText(checked.repeats.value) })}</p>
-      <p>No desk or agency is told which cards repeat.</p></section>
-    <section aria-labelledby="agency-reports"><h2 id="agency-reports">Agency reports</h2>
+      <p>No desk or agency is told which cards repeat.</p></div></section>
+    <section className="reports" aria-labelledby="agency-reports"><h2 id="agency-reports">Agency reports</h2>
       <ul>{names.map((name, i) => {
         const report = saved.reports[i], found = checked?.reports[i];
-        return <li key={name}>{name}: {line(report ? reportText({ spent: BigInt(report.spent), people: BigInt(report.people) }) : undefined, 'Not opened by the agency', !!opened?.reports[i],
+        return <li key={name} className={report ? reportText({ spent: BigInt(report.spent), people: BigInt(report.people) }).startsWith('Held') ? 'held' : 'opened' : 'closed'}>{name}: {line(report ? reportText({ spent: BigInt(report.spent), people: BigInt(report.people) }) : undefined, 'Not opened by the agency', !!opened?.reports[i],
           found && { answer: found.answer, text: found.value && reportText(found.value) })}
-          {report && chainId === 97 && <> · <a href={`https://testnet.bscscan.com/tx/${report.transaction}`} target="_blank" rel="noreferrer">View transaction</a></>}</li>;
+          {report && chainId === 97 && <> <a href={`https://testnet.bscscan.com/tx/${report.transaction}`} target="_blank" rel="noreferrer">View transaction</a></>}</li>;
       })}</ul>
       {!result && <p>Numbers above come from this site’s saved file. They have not been checked.</p>}
       <button className="outline" disabled={step === 'asking'} onClick={() => void check()}>Check with Zama</button>

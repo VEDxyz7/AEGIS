@@ -16,18 +16,18 @@ Layout, colours, type, spacing, pictures and motion on every page. The whole hom
 6. **Private amounts disappear** when the visitor changes the wallet, the programme or the page.
 7. **What the visitor types** in "Pay a shop" never becomes part of the page's HTML.
 8. **Contracts and `contracts/` are not part of the polish.**
-9. **Honest words:** keep "Made-up families and test money", "BSC testnet" and "(demo)" visible. Use only the claims in [PRODUCT.md](PRODUCT.md). Never say that agencies saved real money.
+9. **Honest words:** one short line in the footer of every page says "Test money and made-up families on BSC testnet." It is not needed anywhere else. Agency and shop names keep "(demo)" where they have it now. Use only the claims in [PRODUCT.md](PRODUCT.md). Never say that agencies saved real money.
 10. **Readable by everyone:** buttons stay real buttons, forms keep their labels, and keyboard use works. Visitors who ask for less motion, and phones, get a lighter version.
 
 ## Worth fixing during the polish
 
-Yash's MetaMask test on 25 December 2026 passed, and these came up:
+Yash's MetaMask test on 25 December 2026 passed, and these came up. All five are done:
 
 - [x] A **Switch network** button beside "Switch your wallet to the programme network to continue."
-- [ ] A hint when the site still shows an old account: "Is another account selected in MetaMask? Click Connect at the bottom of MetaMask."
-- [ ] The Activity page has 230 card rows for the large programme. Show a few, with a button for the rest.
-- [ ] Private gifts and the shop's till are linked only from the Activity page. Put them where a judge finds them.
-- [ ] "This takes one to three minutes" on the payment page. Three visits on 25 December prepared a payment in 17 to 24 seconds.
+- [x] A hint when the site still shows an old account: "Is another account selected in MetaMask? Click Connect at the bottom of MetaMask."
+- [x] The Activity page has 230 card rows for the large programme. Show a few, with a button for the rest.
+- [x] Private gifts and the shop's till are linked only from the Activity page. Put them where a judge finds them.
+- [x] "This takes one to three minutes" on the payment page. Three visits on 25 December prepared a payment in 17 to 24 seconds.
 
 ## After each larger change
 

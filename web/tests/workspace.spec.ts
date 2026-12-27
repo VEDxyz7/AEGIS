@@ -56,8 +56,11 @@ async function saveScreenshot(page: Page, label: string) {
   await page.screenshot({ path: `${shot}/${label}.png`, fullPage: label.startsWith('registrar-') });
 }
 
+/** During the story on Home the header is hidden. It appears when the keyboard focus reaches it, so the tab is focused first. */
 async function select(page: Page, view: string) {
-  await page.getByRole('navigation').getByRole('button', { name: view, exact: true }).click();
+  const tab = page.getByRole('navigation').getByRole('button', { name: view, exact: true });
+  await tab.focus();
+  await tab.click();
 }
 
 test('real development-wallet workflow, denial and session cleanup', async ({ page }) => {

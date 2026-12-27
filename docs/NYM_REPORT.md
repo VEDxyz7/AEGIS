@@ -1,6 +1,6 @@
 # Nym routing report
 
-This report covers the AEGIS family page, `/family`, the gift check, `/gifts/check`, and a [test of encryption over Nym](#can-the-page-encrypt-over-nym). On 23 December 2026 the demo family's record opened through real Nym in Chrome in 8 of 10 visits, with a median of 52.7 seconds from opening the page. The first visit ever measured took 74.5 seconds. The demo family is family 43, in the main programme. The "before" visit used family 2.
+This report covers the AEGIS family page, `/family`, [a payment to a shop](#paying-a-shop), the gift check, `/gifts/check`, and a [test of encryption over Nym](#can-the-page-encrypt-over-nym). On 23 December 2026 the demo family's record opened through real Nym in Chrome in 8 of 10 visits, with a median of 52.7 seconds from opening the page. The first visit ever measured took 74.5 seconds. The demo family is family 43, in the main programme. The "before" visit used family 2.
 
 | Item | Value |
 | --- | --- |
@@ -135,6 +135,22 @@ npm run build && npx next start
 node scripts/nym-report.mjs --gift --runs 3
 ```
 
+## Paying a shop
+
+**All three visits over real Nym prepared a payment**, on 25 December 2026. This was a production build in Chrome on this computer, with the public demo family on BSC testnet: `node scripts/nym-report.mjs --pay --runs 3`, one visit after another. Each visit opened the record, encrypted the shop and the amount, and made the proof. It stopped before signing, so no transaction was sent.
+
+| Visit | Connect | Open the record | Prepare, after "Yes, pay" | Total | Repeats, reloads and failures | Requests through Nym |
+| ---: | ---: | ---: | ---: | ---: | --- | --- |
+| 1 | 11.4 s | 62.7 s | 24.3 s | 98.4 s | Three reads repeated after 20 s with no answer | BNB 8, Zama 7, Sepolia 5 |
+| 2 | 83.8 s | 68.1 s | 17.2 s | 169.2 s | The first route timed out, so the page loaded itself again once. Then four reads repeated | BNB 9, Zama 7, Sepolia 5 |
+| 3 | 10.9 s | 55.1 s | 21.7 s | 87.7 s | One BNB read repeated | BNB 7, Zama 7, Sepolia 4 |
+| Median | 11.4 s | 62.7 s | 21.7 s | 98.4 s | | |
+
+- **Outside Nym:** only Nym's own directory, in every visit. The browser rules blocked nothing.
+- **No visit was free of repeats.** Without the repeated reads and the single reload, none of the three would have finished.
+- **Longest freeze:** 3.5 to 3.6 seconds on this computer. A phone was not tested.
+- **A real payment:** on 24 December 2026, family 33 paid a shop through this page over real Nym, and later opened its receipt. The time was not measured.
+
 ## Can the page encrypt over Nym?
 
 **Go. Yash decided this on 23 December 2026, because a wait of one to three minutes is acceptable.** The first rule was stricter: all three visits encrypt within two minutes of the connection, with nothing outside Nym. Visit 3 missed it by about 30 seconds. All three encrypted and nothing went outside Nym. In visit 3 the first Nym route died, the page loaded itself again, and the result came about 150 seconds after the first connection. Counted from the connection that did the work, every visit took 60 to 64 seconds.
@@ -164,7 +180,7 @@ What a family page would need:
 - **One more service than expected.** Zama's library checks the public key against a contract on Ethereum Sepolia before it encrypts. That server, `ethereum-sepolia-rpc.publicnode.com`, has to be on the gate's list. It took 4 requests, all through Nym.
 - The network given as a provider object. With a plain address the library stops waiting for a read after 10 seconds, which is too short for Nym.
 
-**Next.** Private spending has not been started. A contract and a task file come first. The weak part is Nym's reliability, which the family page already has.
+**Since then,** private spending was built this way. [Paying a shop](#paying-a-shop) has the results. The weak part is still Nym's reliability.
 
 ## Before the page was made faster: the first private decryption through Nym
 

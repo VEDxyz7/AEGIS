@@ -3,12 +3,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Wallet, computeAddress, isHexString } from 'ethers';
 import { contract, money, rpcProvider, type Programme } from '../chain';
-import { Logo } from '../logo';
 import { hiddenPayment } from '../shopcode';
+import { Route, type RouteState } from '../draw';
+import { FamilyPile, uah } from '../parts';
 import { loadShops, wholeCents, type Shops } from '../shops';
+import { Footer, PageHeader } from '../site';
 import { confirmCash, confirmPayment, feeOnCard, prepareCash, preparePayment, sendOnce, SMALLEST_PAYMENT_GAS, type Order } from './cash';
 import { clearLink, loadAgain, openCard, takeCard } from './card';
 import { ConnectionStatus, Contacted, secondTry, usePrivateConnection } from './connection';
+import { Hash } from './hash';
+import { Steps } from './steps';
 import { SEPOLIA, encryptNumber, warmUp } from './encrypt';
 import { kindOf, note } from './note';
 import { PayShop, type Pay } from './pay-shop';
@@ -181,56 +185,64 @@ export default function FamilyPage({ chainId, rpc, logRpc, sponsorRpc, programme
   const cashStep = cash.step === 'ask' && !hasWallet ? 'start' : cash.step;
 
   const local = chainId === 31337;
+  const route: RouteState = phase === 'connecting' ? 'drawing' : phase === 'ready' ? 'on' : phase === 'failed' || phase === 'refused' ? 'broken' : 'waiting';
   return <>
-    <a className="skip" href="#content">Skip to content</a>
-    <header className="mast"><div className="mast-inner"><a className="brand" href="/"><Logo/>AEGIS</a><a className="back" href="/">Back to the main site</a></div></header>
-    <main id="content" className="workspace family-page">
+    <PageHeader current="Family"/>
+    <main id="content" className="private-page">
+      <div className="halves"><div className="half">
       <h1>Your support</h1>
-      <p className="labels">{local ? 'Local rehearsal' : 'BSC testnet'}. Made-up families and test money. 1 test token = 1 UAH.</p>
-      {phase === 'none' && <div className="empty"><p className="intro">This page opens your own record over a private connection.</p>
+      {phase === 'none' && <div className="empty"><p className="lead">This page opens your own record over a private connection.</p>
         <p>Open the link on your family card. It asks for your PIN. Do not share the link or the PIN, because together they open your key. The key stays in this tab and is never sent to this website.</p>
         <p>The private connection uses Nym. It hides your internet address from the services that look up your record.</p>
-        {isHexString(demoKey, 32) && <p><a className="button" href="/family?demo">View as a demo family</a></p>}</div>}
-      {phase === 'refused' && <p className="error" role="alert">This card link can’t be used. Ask for a new card with a PIN.</p>}
+        {isHexString(demoKey, 32) && <div className="actions"><a className="button" href="/family?demo">View as a demo family</a></div>}</div>}
+      {phase === 'refused' && <><p className="error" role="alert">This card link can’t be used. Ask for a new card with a PIN.</p><p>Nothing was sent, and your money is not affected.</p></>}
       <ConnectionStatus phase={phase} newRoute={newRoute} local={local}/>
       {phase === 'failed' && <p className="error" role="alert">{unknown?.kind === 'pay' ? 'The private connection failed after your payment was sent. It may have gone through. Open the link on your card again. “Your payments” then shows whether the money arrived.'
         : pay.step === 'done' ? record?.payments?.some(({ number }) => number === pay.number) ? 'The private connection has ended. Your payment is finished.' : 'The private connection has ended. Open the link on your card again. “Your payments” then shows whether the money arrived.'
         : cash.step === 'done' ? 'The private connection has ended. Your transfer is complete.'
         : unknown ? 'The private connection failed after your transfer was sent. It may have gone through, and it cannot be paid twice. Open the link on your card again and check the money in your wallet.'
         : <>The private connection failed. Nothing was sent. <button className="text" onClick={() => loadAgain(card, false)}>Try again</button></>}</p>}
-      {demo && phase !== 'failed' && <p className="notice">This is a demo family. It uses a public test key for a synthetic family, so anyone can open this one record.</p>}
-      {card && !key && (phase === 'connecting' || phase === 'ready') && <form className="form" onSubmit={event => void unlock(event)}>
+      {phase === 'failed' && !record && !unknown && <p>Nym does not connect on every visit. Trying again builds a new route. Your record and your money are not affected.</p>}
+      {demo && phase !== 'failed' && <p className="demo-note">This is a demo family. It uses a public test key for a synthetic family, so anyone can open this one record.</p>}
+      {card && !key && (phase === 'connecting' || phase === 'ready') && <form className="form pin" onSubmit={event => void unlock(event)}>
         <label>Enter the PIN for your card<input ref={pinInput} inputMode="numeric" autoComplete="off" value={pin.replace(/^(\d{4})(\d)/, '$1 $2')} readOnly={pinState === 'checking'}
           aria-describedby="pin-help" onChange={event => setPin(event.target.value.replace(/\D/g, '').slice(0, PIN_DIGITS))}/></label>
         <p className="hint" id="pin-help">{secondTry && 'The page changed to another private route, so it needs your PIN again. '}It has 8 digits, in two groups of four.</p>
         {pinState === 'wrong' && <p className="error" role="alert">That PIN isn’t right. Try again.</p>}
         <button disabled={pin.length !== PIN_DIGITS || pinState === 'checking'}>{pinState === 'checking' ? 'Checking' : 'Open my record'}</button></form>}
       {phase === 'ready' && key && !record && !problem && <p className="status working" role="status">Opening your record. Over the private connection this can take a minute or two.</p>}
+      {(phase === 'connecting' || phase === 'ready') && !record && !problem && <Steps at={phase === 'connecting' ? 0 : key ? 1 : undefined}/>}
       {problem && phase === 'ready' && <p className="error" role="alert">{problem} {!place.current && problem.startsWith('This') ? null : <button className="text" onClick={() => void read(key!, demo)}>Try again</button>}</p>}
 
       {record && <>
-        <p className="statement">{explain(record)}</p>
-        {record.wallet !== undefined && record.wallet > record.total && <p>Your wallet also holds money from another programme.</p>}
+        <p className="statement">{uah(explain(record))}</p>
         <dl className="family-story"><div><dt>Your family limit</dt><dd>{money(record.limit)}</dd></div><div><dt>Received earlier</dt><dd>{money(record.earlier)}</dd></div>
           <div><dt>This payment</dt><dd>{money(record.now)}</dd></div><div><dt>Left under your limit</dt><dd>{money(record.limit - record.total)}</dd></div>
           <div className="total"><dt>Money in your wallet</dt><dd>{record.wallet === undefined ? working ? 'Checking' : 'Not ready yet' : money(wholeCents(record.wallet))}</dd></div></dl>
+        {record.wallet !== undefined && record.wallet > record.total && <p>Your wallet also holds money from another programme.</p>}
         {!hasWallet && !working && phase === 'ready' && !(pay.step === 'done' && pay.unopened) && <p className="notice" role="status">Zama is still working on the newest amounts. Your money is safe. Try again in a few minutes. <button className="text" onClick={() => void tryWallet()}>Try again</button></p>}
+      </>}
+      </div>
+      <div className="half on-sand">{record && record.limit > 0n ? <FamilyPile record={record}/> : <figure className="way"><Route state={route}/><figcaption><span>{phase === 'refused' ? 'Your card' : 'This tab'}</span><span>Nym</span><span>The servers</span></figcaption></figure>}</div></div>
+
+      {record && <div className="wrap money-actions">
         <section aria-labelledby="cash"><h2 id="cash">Get my cash</h2>
           {!agent ? <p>Collection is not set up yet.</p>
             : !record.closed ? <><p>Collection opens when the programme closes, so the timing cannot show which agency paid you.</p><button disabled>Get my cash</button></>
             : <>
               {(cashStep === 'start' || cashStep === 'error') && <><p>Give your money to a local shop and receive cash. You pay no fee.</p>
                 {cash.step === 'error' && <><p className="error" role="alert">{cash.text}</p>{cash.words && <p className="hash">The sponsor’s answer: {cash.words}</p>}</>}
-                <button disabled={phase !== 'ready' || !free || !hasWallet} onClick={() => { setCash({ step: 'ask' }); greet(); }}>Get my cash</button></>}
+                <button disabled={phase !== 'ready' || !free || !hasWallet} onClick={() => { setCash({ step: 'ask' }); greet(); }}>Get my cash</button>
+                {!hasWallet && <p className="hint">This opens as soon as the money in your wallet is shown.</p>}</>}
               {(cashStep === 'ask' || cashStep === 'sending') && <><p>Give all the money in your wallet ({money(wholeCents(record.wallet ?? 0n))}) to {SHOP}? They pay you in cash and will see the amount. Other people can see that this wallet collected, but not how much.</p>
                 {cash.step === 'sending' && <p className="status working" role="status">{demo ? 'Preparing the transfer.' : 'Sending and waiting for confirmation. Keep this page open.'}</p>}
                 <div className="private-actions"><button disabled={!free || phase !== 'ready'} onClick={() => void giveCash()}>Yes, give it to {SHOP}</button>
                   <button className="text" disabled={cash.step === 'sending'} onClick={() => setCash({ step: 'start' })}>Not now</button></div></>}
               {cash.step === 'waiting' && <><p className="notice" role="status">Your transfer was sent, and the answer has not arrived yet. Checking again cannot pay twice.</p>
-                <button disabled={phase !== 'ready' || !!working} onClick={() => void checkCash()}>Check again</button><p className="hash">{unknown?.hash}</p></>}
-              {cash.step === 'done' && <div role="status"><p>Show this code to {SHOP}</p><p className="code">{codeOf(cash.hash)}</p><p className="hash">{cash.hash}</p></div>}
+                <button disabled={phase !== 'ready' || !!working} onClick={() => void checkCash()}>Check again</button>{unknown && <Hash value={unknown.hash}/>}</>}
+              {cash.step === 'done' && <div role="status" className="slip"><p>Show this code to {SHOP}</p><p className="code">{codeOf(cash.hash)}</p><Hash value={cash.hash}/></div>}
               {cash.step === 'demo' && <div role="status"><p className="notice">This is a public demo family, so nothing was sent.</p>
-                {example && <><p>This is the code from a real collection by another synthetic family.</p><p className="code">{codeOf(example)}</p><p className="hash">{example}</p></>}</div>}
+                {example && <div className="slip"><p>This is the code from a real collection by another synthetic family.</p><p className="code">{codeOf(example)}</p><Hash value={example}/></div>}</div>}
             </>}
         </section>
         <section aria-labelledby="pay"><h2 id="pay">Pay a shop</h2>
@@ -240,8 +252,9 @@ export default function FamilyPage({ chainId, rpc, logRpc, sponsorRpc, programme
               onAsk={choice => setPay({ step: 'ask', ...choice })} onPay={choice => void payShop(choice)} onBack={() => setPay({ step: 'form' })}
               onCheck={() => void checkPayment()} onOpen={() => void step('pay', () => openReceipt((pay as { number: bigint }).number))}/>}
         </section>
-      </>}
-      {phase !== 'starting' && (key || (card && card !== 'refused')) && <Contacted local={local}/>}
+      </div>}
+      {phase !== 'starting' && (key || (card && card !== 'refused')) && <div className="wrap contacted"><Contacted local={local}/></div>}
     </main>
+    <Footer local={local} demo={isHexString(demoKey, 32)} inside/>
   </>;
 }
