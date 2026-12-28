@@ -18,7 +18,7 @@ function programme(label: string, name: 'main' | 'small', address?: string, bloc
 }
 
 /** Each joint programme is listed only once its activity file is there. Only the main page shows them, so `/family` keeps its own list. */
-export const jointProgrammes = () => [...jointProgramme('Joint programme, 14 people', 'joint-small'), ...jointProgramme('Joint programme, 200 people', 'joint')];
+export const jointProgrammes = () => [...jointProgramme('Joint programme, 14 families', 'joint-small'), ...jointProgramme('Joint programme, 200 families', 'joint')];
 function jointProgramme(label: string, name: 'joint-small' | 'joint') {
   const exported = `${eventsBase}/${name}.json`;
   try {

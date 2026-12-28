@@ -131,7 +131,7 @@ The refund is what Birch Relief saved, because Amber Commons had already helped 
 
 | Step | Wallet | Do this | MetaMask shows | The page says |
 | --- | --- | --- | --- | --- |
-| 9.1 | Agency | Next to **Programme**, choose **Joint programme, 14 people**. Click **Open my report in private**, then **Confirm** | Signature | "Spent UAH 246,000 and helped 34 people" and "Only your agency can see this now." |
+| 9.1 | Agency | Next to **Programme**, choose **Joint programme, 14 families**. Click **Open my report in private**, then **Confirm** | Signature | "Spent UAH 246,000 and helped 34 people" and "Only your agency can see this now." |
 | 9.2 | Agency | Click **Publish my report** | Nothing | "Everyone will see what you spent and how many people you helped. No family is shown. You cannot take it back." |
 | 9.3 | Agency | Click **Yes, publish it**. In MetaMask, click **Cancel** | Transaction | "You declined the wallet request. You can try again." Nothing is published |
 | 9.4 | Agency | Click **Yes, publish it** again, then **Confirm** | Transaction | "Your report is public now." and "This report is public." |
@@ -234,7 +234,7 @@ These steps send no transaction and cost nothing. Opening an amount can take up 
 | 4.4 | Agency 1 | Click **Reveal my refund** again, then **Confirm** | Signature | "No refund released. Either everything was spent or the amount is held for privacy. The auditor can confirm." |
 | 4.5 | Agency 2 or 3 | The same, in the **Main programme** | Signature | An amount in UAH |
 | 4.6 | Agency 1 | **Change the account in the middle,** while the amount of 4.5 is on the screen | Nothing | The amount disappears at once |
-| 4.7 | Agency 1 | Choose **Joint programme, 14 people**. Click **Open my report in private**, then **Confirm** | Signature | "Spent UAH 107,700 and helped 18 people" and "This report is public." |
+| 4.7 | Agency 1 | Choose **Joint programme, 14 families**. Click **Open my report in private**, then **Confirm** | Signature | "Spent UAH 107,700 and helped 18 people" and "This report is public." |
 | 4.8 | Agency 2 or 3 | The same | Signature | Two numbers, or "Held back for privacy". Then "Only your agency can see this now." |
 | 4.9 | Registrar | Registrar page, **Main programme** | Nothing | "The list is locked. No more families can be added." |
 | 4.10 | A family's wallet, if you have one | Family page. Click **View my payments**, then **Confirm** | Signature | The family's own payments and limit |

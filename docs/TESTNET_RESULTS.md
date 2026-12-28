@@ -146,7 +146,7 @@ Family 33 paid one of eight shops from its own page, over the real Nym network. 
 
 The seven points: one transaction, sent by the family itself. Its receipt names the right shop. Receipt, change and refund match the transfers. Each of the eight shops opens exactly its own part. Everyone else is refused. Nothing private is public. The family's balance fits all its transfers.
 
-Private check: `node --env-file-if-exists=.env scripts/verify-shops.ts --network testnet --payment 1 --family 33 --shop <number>`. The shop's number is left out here, because it is private.
+Private check: `node --env-file-if-exists=.env scripts/verify-shops.ts --network testnet --payment 1 --family 33 --shop <number>`. On the chain the shop stays hidden. The website's demo till opens this one test payment on purpose, with the public key of a demo shop.
 
 ## Gifts in Zcash
 

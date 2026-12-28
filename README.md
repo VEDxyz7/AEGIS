@@ -4,10 +4,10 @@
 
 AEGIS gives each family one encrypted limit that all aid agencies share. Every payment fills only what is still missing, and no agency learns what another one gave.
 
-<!-- Live site, video and X post. Add the links to the start of the next line, like this:
-[Live site](https://...) · [Video](https://...) · [Post on X](https://...) ·
+<!-- Video and X post: add them after the live site, like this:
+[Video](https://...) · [Post on X](https://...) ·
 -->
-[Contracts on BscScan](#contracts) · [The proof](#it-runs) · [Try it](#try-it) · [Documents](#documents-and-licence)
+**[Open the live site](https://aegis-xi-eight.vercel.app/)** · [Contracts on BscScan](#contracts) · [The proof](#it-runs) · [Try it](#try-it) · [Documents](#documents-and-licence)
 
 ## The problem
 
@@ -156,12 +156,12 @@ The money is Zama's confidential test token, [`cUSDCMock`](https://testnet.bscsc
 
 ### Without a wallet, in one minute
 
-On the website, these pages open for everyone:
+On [the live site](https://aegis-xi-eight.vercel.app/), these pages open for everyone:
 
-1. **Activity:** choose a joint programme. Every mark looks the same, whether a family was paid or not. **Check with Zama** compares the public numbers with the chain.
-2. **Family:** open the demo family's record. Then try to open another family's payment and see Zama refuse.
-3. **Private gifts:** six gifts counted, and the public answer.
-4. **`/shop`:** the till of a demo shop.
+1. **[Activity](https://aegis-xi-eight.vercel.app/#activity):** choose a joint programme. Every mark looks the same, whether a family was paid or not. **Check with Zama** compares the public numbers with the chain.
+2. **[Family](https://aegis-xi-eight.vercel.app/#family):** open the demo family's record. Then try to open another family's payment and see Zama refuse.
+3. **[Private gifts](https://aegis-xi-eight.vercel.app/gifts):** six gifts counted, and the public answer.
+4. **[Shop till](https://aegis-xi-eight.vercel.app/shop):** open City Pharmacy and type payment number 1. Then open Green Grocer with the same number, and see that the payment was not for that shop.
 
 ### On your own computer
 

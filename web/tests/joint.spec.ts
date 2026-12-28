@@ -15,7 +15,7 @@ const reports = (page: Page) => page.getByRole('region', { name: 'Agency reports
 const list = (page: Page) => page.getByRole('region', { name: 'One hidden list' });
 const check = (page: Page) => reports(page).getByRole('button', { name: 'Check with Zama' });
 const unchecked = 'Numbers above come from this site’s saved file. They have not been checked.';
-const open = async (page: Page, view: string, programme = 'Joint programme, 14 people') => {
+const open = async (page: Page, view: string, programme = 'Joint programme, 14 families') => {
   await page.goto(`/#${view}`);
   await page.getByLabel('Programme', { exact: true }).selectOption({ label: programme });
 };
@@ -59,12 +59,12 @@ test('each joint programme is listed only when its file exists, and only on the 
     expect(listed()).toEqual([[], main]);
     const small = JSON.parse(readFileSync('public/events/joint-small.json', 'utf8'));
     put('joint-small', small);
-    const first = { label: 'Joint programme, 14 people', address: small.address, block: small.startBlock, exported: '/events/joint-small.json', joint: true };
+    const first = { label: 'Joint programme, 14 families', address: small.address, block: small.startBlock, exported: '/events/joint-small.json', joint: true };
     expect(listed()).toEqual([[first], main]);
     put('joint', { ...small, chainId: 31337 }); // Another network's file is not this site's programme.
     expect(listed()).toEqual([[first], main]);
     put('joint', small);
-    expect(listed()).toEqual([[first, { ...first, label: 'Joint programme, 200 people', exported: '/events/joint.json' }], main]);
+    expect(listed()).toEqual([[first, { ...first, label: 'Joint programme, 200 families', exported: '/events/joint.json' }], main]);
   } finally { rmSync(dir, { recursive: true, force: true }); }
   // The address that a hosted build asks. This file runs with no chain setting, like a hosted build.
   expect(readFileSync('app/joint.ts', 'utf8')).toContain(`!== '31337' ? '${bscTestnet.aclContractAddress}'`);

@@ -47,7 +47,7 @@ test('words in drawings can be read: 12 pixels on a phone and 13 on a laptop, me
     for (const path of [...pages, '/family?demo', 'joint']) {
       await page.goto('about:blank');
       await page.goto(path === 'joint' ? '/#activity' : path);
-      if (path === 'joint') { await page.getByLabel('Programme', { exact: true }).selectOption({ label: 'Joint programme, 14 people' }); await expect(page.locator('.hidden-list')).toBeVisible(); }
+      if (path === 'joint') { await page.getByLabel('Programme', { exact: true }).selectOption({ label: 'Joint programme, 14 families' }); await expect(page.locator('.hidden-list')).toBeVisible(); }
       if (path === '/gifts') await expect(page.locator('.slips .blank').first()).toBeVisible();
       if (path === '/family?demo') await expect(page.locator('.pile')).toBeVisible({ timeout: 60_000 });
       const small = await page.evaluate(least => [...document.querySelectorAll<SVGTextElement>('svg text')].filter(node => node.checkVisibility()).map(node => {
