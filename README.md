@@ -4,10 +4,7 @@
 
 AEGIS gives each family one encrypted limit that all aid agencies share. Every payment fills only what is still missing, and no agency learns what another one gave.
 
-<!-- Video and X post: add them after the live site, like this:
-[Video](https://...) · [Post on X](https://...) ·
--->
-**[Open the live site](https://aegis-xi-eight.vercel.app/)** · [Contracts on BscScan](#contracts) · [The proof](#it-runs) · [Try it](#try-it) · [Documents](#documents-and-licence)
+**[Open the live site](https://aegis-xi-eight.vercel.app/)** · [Video](https://youtu.be/MWiNK3nF-iU) · [Post on X](https://x.com/parikh_u58223/status/2137707679644893468) · [Contracts on BscScan](#contracts) · [The proof](#it-runs) · [Try it](#try-it) · [Documents](#documents-and-licence)
 
 ## The problem
 
